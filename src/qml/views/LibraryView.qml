@@ -11,6 +11,7 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import "../theme"
 import "../widgets"
+import "../widgets/PosterSize.js" as PosterSize
 
 Item {
     id: libraryView
@@ -143,9 +144,20 @@ Item {
         bottomMargin: Theme.sp5
         leftMargin: Theme.sp4
         rightMargin: Theme.sp4
-        cellWidth: 178 + Theme.sp4 + nudge
-        cellHeight: 308   // 286 of card and 22 of air between rows
+        cellWidth: PosterSize.cardWidth(posterSize) + Theme.sp4 + nudge
+        cellHeight: PosterSize.cardHeight(posterSize) + 22   // the card and 22 of air between rows
+        readonly property int posterSize: libraryView.win ? libraryView.win.posterSize : 0
         WheelScroller { flick: grid }
+        // Ctrl+wheel resizes the posters, as in a file manager; it is the
+        // same setting as Settings › General › Poster size.
+        WheelHandler {
+            acceptedModifiers: Qt.ControlModifier
+            onWheel: function (ev) {
+                const next = PosterSize.stepped(grid.posterSize, ev.angleDelta.y)
+                if (next !== grid.posterSize && typeof settings !== "undefined") settings.set("posterSize", next)
+                ev.accepted = true
+            }
+        }
         // A GridView that changes width while hidden (in the list, while the
         // inspector slides in) keeps the columns it had, and forceLayout()
         // does nothing unless a layout is already pending: the last cards
@@ -234,7 +246,7 @@ Item {
         }
         Timer { id: introOff; interval: 1400; onTriggered: grid.introOn = false }
 
-        delegate: PosterTile { win: libraryView.win; controller: libraryView.controller }
+        delegate: PosterTile { win: libraryView.win; controller: libraryView.controller; posterSize: grid.posterSize }
     }
 
     // Empty-grid click → clear selection. Sits OVER the grid (z:2) and

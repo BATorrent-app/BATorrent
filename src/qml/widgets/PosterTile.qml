@@ -11,13 +11,15 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Controls.Basic
 import "../theme"
+import "PosterSize.js" as PosterSize
 
 Item {
     property var win
     property var controller
+    property int posterSize: 0   // PosterSize: small, medium, large
     id: tile
-    width: 178
-    height: 286
+    width: PosterSize.cardWidth(posterSize)
+    height: PosterSize.cardHeight(posterSize)
 
     required property int index
     required property string torrentName
@@ -163,7 +165,7 @@ Item {
     Rectangle {
         visible: tile.isGroup
         x: 16; y: -10
-        width: 178 - 32; height: 30
+        width: tile.width - 32; height: 30
         radius: Theme.radCard(10)
         color: Theme.stackBack
         border.color: Theme.hair; border.width: 1
@@ -172,7 +174,7 @@ Item {
     Rectangle {
         visible: tile.isGroup
         x: 8; y: -5
-        width: 178 - 16; height: 30
+        width: tile.width - 16; height: 30
         radius: Theme.radCard(10)
         color: Theme.stackMid
         border.color: Theme.hair; border.width: 1
@@ -181,8 +183,8 @@ Item {
 
     Item {
         id: posterWrap
-        width: 178
-        height: 237
+        width: tile.width
+        height: PosterSize.posterHeight(tile.posterSize)
         transform: Translate {
             id: posterShift
             y: tile.hovered ? -Theme.travel(3) : 0

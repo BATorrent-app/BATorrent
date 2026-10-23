@@ -171,6 +171,7 @@ Window {
     // redundant on the Downloads page)
     property bool showDownloadChip: true
     property bool menuBarAlways: false   // File, Torrent, Settings, Help always in the title strip
+    property int posterSize: 0           // the Downloads grid's posters: small, medium, large
     readonly property Item navHost: navBar
 
     // Selection/filter state lives on library. Leaf chrome takes `controller`
@@ -225,6 +226,7 @@ Window {
         function onChanged() {
             win.showDownloadChip = settings.getBool("showDownloadChip", true)
             win.menuBarAlways = settings.getBool("menuBarAlways", false)
+            win.posterSize = Number(settings.get("posterSize") || 0)
             // Read here too, not only at startup: the setup wizard writes this
             // one like the other three and promises the app follows along.
             var cm = settings.getBool("classicMode")
@@ -252,6 +254,7 @@ Window {
         if (typeof settings !== "undefined") {
             win.showDownloadChip = settings.getBool("showDownloadChip", true)
             win.menuBarAlways = settings.getBool("menuBarAlways", false)
+            win.posterSize = Number(settings.get("posterSize") || 0)
         }
         if (typeof settings === "undefined") {
             showSplash = true
