@@ -341,6 +341,7 @@
 <file>../src/qml/widgets/BtnFlat.qml</file>
 <file>../src/qml/widgets/TFld.qml</file>
 <file>../src/qml/widgets/TArea.qml</file>
+<file>../src/qml/widgets/EditMenu.qml</file>
 <file>../src/qml/widgets/TToggle.qml</file>
 <file>../src/qml/widgets/TChk.qml</file>
 <file>../src/qml/widgets/TChip.qml</file>

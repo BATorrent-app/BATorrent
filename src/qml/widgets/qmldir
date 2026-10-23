@@ -4,6 +4,7 @@ FavFolders 1.0 FavFolders.qml
 BtnFlat 1.0 BtnFlat.qml
 TFld 1.0 TFld.qml
 TArea 1.0 TArea.qml
+EditMenu 1.0 EditMenu.qml
 TToggle 1.0 TToggle.qml
 TChk 1.0 TChk.qml
 TChip 1.0 TChip.qml

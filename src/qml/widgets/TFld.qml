@@ -60,6 +60,13 @@ Rectangle {
             background: null
             padding: 0
             onEditingFinished: fld.edited(text)
+            // right click: Cut, Copy, Paste, Select all
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.RightButton
+                cursorShape: Qt.IBeamCursor
+                onClicked: function (m) { editMenu.openAt(input, m.x, m.y) }
+            }
         }
         Text {
             visible: fld.hint !== ""
@@ -83,4 +90,7 @@ Rectangle {
             }
         }
     }
+
+    property alias editMenu: editMenu
+    EditMenu { id: editMenu; target: input }
 }

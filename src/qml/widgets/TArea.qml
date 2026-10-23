@@ -36,4 +36,18 @@ Rectangle {
             padding: 0
         }
     }
+
+    // The whole box is the text box: a text cursor over all of it, and the
+    // edit menu on a right click anywhere (left clicks go to the text).
+    property alias field: input
+    property alias editMenu: editMenu
+    property alias textCursorArea: textCursorArea
+    MouseArea {
+        id: textCursorArea
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        cursorShape: Qt.IBeamCursor
+        onClicked: function (m) { editMenu.openAt(ta, m.x, m.y) }
+    }
+    EditMenu { id: editMenu; target: input }
 }
