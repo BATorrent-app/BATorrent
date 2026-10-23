@@ -82,23 +82,30 @@ QString QmlSessionBridge::normalizeClipboardMagnet(const QString &clip)
     return t.kind == AddKind::Magnet ? t.value : QString();
 }
 
-void QmlSessionBridge::smartPaste()
+QString QmlSessionBridge::smartPaste()
 {
     QString clip = QGuiApplication::clipboard()->text().trimmed();
-    if (clip.isEmpty()) { emit toast(tr_("toast_paste_none"), QString()); return; }
+    if (clip.isEmpty()) { emit toast(tr_("toast_paste_none"), QString()); return QString(); }
     QString magnet = normalizeClipboardMagnet(clip);
     if (!magnet.isEmpty()) {
         // no confirmation: the item shows in the activity chip and in Downloads
         addMagnetUri(magnet);
-        return;
+        return QString();
     }
-    if (clip.endsWith(QStringLiteral(".torrent"), Qt::CaseInsensitive)
-        && (clip.startsWith(QStringLiteral("http"), Qt::CaseInsensitive)
-            || clip.startsWith(QStringLiteral("file:"), Qt::CaseInsensitive))) {
-        addTorrentFile(clip);
-        return;
+    const AddTarget t = classifyAdd(clip);
+    if (t.kind == AddKind::TorrentFile) {
+        addTorrentFile(t.value);
+        return QString();
     }
+    // a download link or a .torrent on the web: the Add window shows it first
+    if (t.kind == AddKind::WebFile || t.kind == AddKind::TorrentUrl) return t.value;
     emit toast(tr_("toast_paste_none"), QString());
+    return QString();
+}
+
+QString QmlSessionBridge::clipboardMagnet() const
+{
+    return normalizeClipboardMagnet(QGuiApplication::clipboard()->text().trimmed());
 }
 
 QString QmlSessionBridge::clipboardMagnetIfNew()

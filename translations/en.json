@@ -1177,7 +1177,7 @@
   "toast_game_ready": "Ready to install",
   "toast_movie_ready": "Ready to watch",
   "toast_now": "now",
-  "toast_paste_none": "Copy a magnet link or .torrent URL first",
+  "toast_paste_none": "Copy a magnet, a download link or a .torrent first",
   "toast_play_now": "Play now",
   "toast_view_logs": "View logs",
   "tour_back": "Back",

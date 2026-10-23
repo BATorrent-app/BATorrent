@@ -1177,7 +1177,7 @@
   "toast_game_ready": "Kuruluma hazır",
   "toast_movie_ready": "İzlemeye hazır",
   "toast_now": "şimdi",
-  "toast_paste_none": "Önce bir magnet bağlantısı veya .torrent URL’si kopyalayın",
+  "toast_paste_none": "Önce bir magnet, bir indirme bağlantısı ya da bir .torrent kopyalayın",
   "toast_play_now": "Şimdi oynat",
   "toast_view_logs": "Günlükleri görüntüle",
   "tour_back": "Geri",

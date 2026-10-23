@@ -36,7 +36,10 @@ Item {
         context: Qt.ApplicationShortcut
         onActivated: {
             if (typingIn(host.activeFocusItem)) return
-            if (typeof session !== "undefined") session.smartPaste()
+            if (typeof session === "undefined") return
+            // a magnet is added at once; a download link opens Add to show what it is
+            var link = session.smartPaste()
+            if (link.length > 0) host.addDlg.openWithText(link)
         }
     }
 

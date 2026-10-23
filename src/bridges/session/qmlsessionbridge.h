@@ -240,11 +240,18 @@ public:
     Q_INVOKABLE void queueTopSelected();
     Q_INVOKABLE void queueBottomSelected();
     Q_INVOKABLE void stopSeedingSelected();
-    Q_INVOKABLE void smartPaste();
+    // Ctrl+V on Downloads. A magnet is added right away; a download link or a
+    // .torrent on the web comes back for the Add window to show first (a page's
+    // address would otherwise download its HTML). Empty when it was handled or
+    // there was no link to paste.
+    Q_INVOKABLE QString smartPaste();
     // Called when the main window regains focus: if the clipboard holds a magnet
     // link we haven't already surfaced, return it so QML can pop the Add-Magnet
     // dialog pre-filled. Empty string if there's nothing new.
     Q_INVOKABLE QString clipboardMagnetIfNew();
+    // The magnet on the clipboard, surfaced before or not: the Add button
+    // offers it again after its prompt was cancelled.
+    Q_INVOKABLE QString clipboardMagnet() const;
 
     // Convert a FileDialog url ("file:///C:/x" / "file:///x") to a native local
     // path. QML's naive `replace(/^file:\/\//,"")` left a leading slash before

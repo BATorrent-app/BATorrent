@@ -1177,7 +1177,7 @@
   "toast_game_ready": "Готово к установке",
   "toast_movie_ready": "Готово к просмотру",
   "toast_now": "сейчас",
-  "toast_paste_none": "Сначала скопируйте magnet-ссылку или URL .torrent",
+  "toast_paste_none": "Сначала скопируйте магнет-ссылку, ссылку на загрузку или .torrent",
   "toast_play_now": "Смотреть сейчас",
   "toast_view_logs": "Показать журнал",
   "tour_back": "Назад",

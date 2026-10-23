@@ -1224,6 +1224,45 @@ TEST_CASE("Session bridge: Copy gives a direct download's address and names it",
     CHECK(lines.at(1) == server.url().toString());
 }
 
+// Ctrl+V on a copied download link said "Copy a magnet link or .torrent URL
+// first". A link goes to the Add window, which shows what it is before adding
+// (a page's address would otherwise download its HTML); only text that is no
+// link at all gets the toast.
+TEST_CASE("Session bridge: Ctrl+V on a download link opens Add with it", "[bridge][session][clipboard]")
+{
+    app();
+    SessionManager session;
+    MetadataResolver resolver;
+    QmlSessionBridge bridge(&session, &resolver);
+    QSignalSpy toasts(&bridge, &QmlSessionBridge::toast);
+
+    const QString link = QStringLiteral("https://example.com/files/ABDownloadManager_1.11.1_windows_x64.exe");
+    QGuiApplication::clipboard()->setText(link);
+    CHECK(bridge.smartPaste() == link);
+    CHECK(toasts.isEmpty());
+
+    QGuiApplication::clipboard()->setText(QStringLiteral("just some words"));
+    CHECK(bridge.smartPaste().isEmpty());
+    CHECK(toasts.size() == 1);
+}
+
+// The copied magnet popped the Add prompt once; cancelled, the Add button came
+// up empty although the magnet was still on the clipboard.
+TEST_CASE("Session bridge: Add offers the copied magnet again after its prompt was cancelled", "[bridge][session][clipboard]")
+{
+    app();
+    SessionManager session;
+    MetadataResolver resolver;
+    QmlSessionBridge bridge(&session, &resolver);
+    const QString magnet = QStringLiteral("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Film");
+    QGuiApplication::clipboard()->setText(magnet);
+    CHECK(bridge.clipboardMagnetIfNew() == magnet);
+    CHECK(bridge.clipboardMagnetIfNew().isEmpty());   // the prompt is offered once
+    CHECK(bridge.clipboardMagnet() == magnet);          // the Add button still finds it
+    QGuiApplication::clipboard()->setText(QStringLiteral("not a link"));
+    CHECK(bridge.clipboardMagnet().isEmpty());
+}
+
 // After a film, the player offers the next one of its TMDB collection: the
 // library's copy when there is one, else what TMDB says comes next.
 TEST_CASE("Search util: filmAfter picks the next film of a collection", "[bridge][search][collection]")

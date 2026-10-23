@@ -1177,7 +1177,7 @@
   "toast_game_ready": "インストール可能",
   "toast_movie_ready": "視聴準備完了",
   "toast_now": "今",
-  "toast_paste_none": "先にマグネットリンクか .torrent URL をコピーしてください",
+  "toast_paste_none": "まずマグネットリンク、ダウンロードリンク、または .torrent をコピーしてください",
   "toast_play_now": "今すぐ再生",
   "toast_view_logs": "ログを表示",
   "tour_back": "戻る",

@@ -936,7 +936,7 @@ Window {
             win: win
             controller: library
             onOpenFile: openFileDlg.open()
-            onAddMagnet: addDlg.open()
+            onAddMagnet: win.openAdd()
             onAddLink: promptHttpDownload()
             onRemoveSelected: removeDlg.open()
             onOpenRss: win.showWin(rssWinLoader)
@@ -950,7 +950,7 @@ Window {
             Layout.fillHeight: true
             host: win
             controller: library
-            onAddMagnetRequested: addDlg.open()
+            onAddMagnetRequested: win.openAdd()
             onAddLinkRequested: promptHttpDownload()
             onFindRequested: win.currentPage = 1
             onFindTitleRequested: function (it) { win.currentPage = 1; searchPage.openTitle(it, 0) }
@@ -964,7 +964,7 @@ Window {
                     onFreeSpaceRequested: function (bytes) { makeRoomPanel.targetBytes = bytes; makeRoomPanel.open() }
                     onBackTo: function (page) { win.currentPage = page }
                     onPageWanted: { win.currentPage = 1; win.show(); win.raise(); win.requestActivate() }
-                    onAddMagnetRequested: addDlg.open()
+                    onAddMagnetRequested: win.openAdd()
                 }
                 // ----- page 2: HUB -----
                 HubView {
@@ -997,6 +997,13 @@ Window {
     readonly property Item appView: appBody
     property alias openFileDlg: overlays.openFileDlg
     property alias addDlg: overlays.addDlg
+    // The Add button: a magnet still on the clipboard comes with it, even after
+    // the prompt it popped by itself was cancelled.
+    function openAdd() {
+        var m = typeof session !== "undefined" ? session.clipboardMagnet() : ""
+        if (m.length > 0) addDlg.openWithText(m)
+        else addDlg.open()
+    }
     property alias addTorrentDlg: overlays.addTorrentDlg
     property alias removeDlg: overlays.removeDlg
     property alias makeRoomPanel: overlays.makeRoomPanel
