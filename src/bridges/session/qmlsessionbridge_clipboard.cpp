@@ -67,6 +67,20 @@ QString QmlSessionBridge::selectedCopyKind() const
          : magnets ? QStringLiteral("magnet") : QString();
 }
 
+bool QmlSessionBridge::selectedOnlyLinks() const
+{
+    return selectedCopyKind() == QLatin1String("link");
+}
+
+bool QmlSessionBridge::selectedOnlyFinishedLinks() const
+{
+    if (!selectedOnlyLinks()) return false;
+    const int n = m_session->torrentCount();
+    for (int r : copyRows(m_selectedRows, m_selectedIndex))
+        if (r >= 0 && r < n && !m_session->torrentAt(r).completed) return false;
+    return true;
+}
+
 void QmlSessionBridge::copyInfoHash()
 {
     if (!hasSelection()) return;

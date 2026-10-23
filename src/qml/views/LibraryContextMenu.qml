@@ -50,7 +50,9 @@ DMenu {
     readonly property bool done: session.selectedDataDone || session.selectedCompleted
     // a direct download (a link, not a torrent): once finished it shares
     // nothing, so there is nothing left to pause or resume
-    readonly property bool directDone: done && !multi && String(session.selectedInfoHash).indexOf("httpdl-") === 0
+    readonly property bool directDone: (session.selectedHash, session.selectedOnlyFinishedLinks())
+    // only direct downloads: the torrent-only actions (Advanced) leave the menu
+    readonly property bool onlyLinks: (session.selectedHash, session.selectedOnlyLinks())
     readonly property string markKey: isGame || cat === "Games" ? "mark_played"
                                      : (session.selectedHasVideo || cat === "Movies" || cat === "Series") ? "mark_watched"
                                      : "ctx_mark_completed_plain"
@@ -235,6 +237,8 @@ DMenu {
         sub: true
         title: (i18n.language, i18n.t("ctx_grp_advanced"))
         iconSrc: "qrc:/icons/ellipsis.svg"
+        hideWhenDisabled: true
+        enabled: !root.onlyLinks
         implicitWidth: 240
         DMenuItem { iconSrc: "qrc:/icons/folder-symlink.svg"; text: (i18n.language, i18n.t("ctx_move_storage")); onTriggered: setLocationDialog.open() }
         DMenuItem { iconSrc: "qrc:/icons/refresh.svg"; text: (i18n.language, i18n.t("ctx_force_recheck")); onTriggered: session.forceRecheckSelected() }

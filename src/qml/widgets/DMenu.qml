@@ -19,6 +19,9 @@ Menu {
     modal: !sub
     // the icon its row shows when this menu is a submenu
     property string iconSrc: ""
+    // a submenu whose row leaves the menu while it is disabled, as a
+    // DMenuItem's does (a direct download has no Advanced actions)
+    property bool hideWhenDisabled: false
     implicitWidth: 244
     padding: 6
     overlap: 6

@@ -240,6 +240,11 @@ public:
     Q_INVOKABLE void queueTopSelected();
     Q_INVOKABLE void queueBottomSelected();
     Q_INVOKABLE void stopSeedingSelected();
+    // Everything selected is a direct download (a link, not a torrent): the
+    // menu then hides what only a torrent has, and Pause has nothing to stop
+    // once they have all finished.
+    Q_INVOKABLE bool selectedOnlyLinks() const;
+    Q_INVOKABLE bool selectedOnlyFinishedLinks() const;
     // Ctrl+V on Downloads. A magnet is added right away; a download link or a
     // .torrent on the web comes back for the Add window to show first (a page's
     // address would otherwise download its HTML). Empty when it was handled or

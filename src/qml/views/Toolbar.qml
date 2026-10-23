@@ -39,6 +39,11 @@ Rectangle {
     // Resume when everything selected is paused, however many that is. Read
     // again on selection and once a second with the stats, since pausing
     // changes no selection.
+    readonly property bool finishedLinks: {
+        if (!hasSel || typeof session === "undefined") return false
+        var _ = [controller ? controller.selectedRows : null, session.selectedPaused, session.pausedCount]
+        return session.selectedOnlyFinishedLinks()
+    }
     readonly property bool resumes: {
         if (!hasSel || typeof session === "undefined") return false
         var _ = [controller ? controller.selectedRows : null, session.selectedPaused, session.pausedCount]
@@ -214,7 +219,8 @@ Rectangle {
             visible: !toolbar.empty
             label: (i18n.language, i18n.t(toolbar.resumes ? "tb_resume" : "tb_pause"))
             icon: toolbar.resumes ? "qrc:/icons/play.svg" : "qrc:/icons/pause.svg"
-            disabled: !toolbar.hasSel
+            // a finished direct download has nothing left to pause
+            disabled: !toolbar.hasSel || toolbar.finishedLinks
             onClicked: toolbar.resumes ? session.resumeSelected() : session.pauseSelected()
             // right-click: the same for everything, selected or not
             onRightClicked: allMenu.popup(pauseBtn, 0, pauseBtn.height + 4)

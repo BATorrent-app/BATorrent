@@ -16,8 +16,9 @@ MenuItem {
     property string iconSrc: subMenu && subMenu.iconSrc !== undefined ? subMenu.iconSrc : ""
     property string shortcutText: ""
     property string tone: ""
-    property bool hideWhenDisabled: false
-    readonly property bool shown: enabled || !hideWhenDisabled
+    // a submenu's row follows the submenu's own setting
+    property bool hideWhenDisabled: subMenu ? !!subMenu.hideWhenDisabled : false
+    readonly property bool shown: (enabled && (!subMenu || subMenu.enabled)) || !hideWhenDisabled
     visible: shown
     implicitHeight: shown ? 32 : 0
     implicitWidth: 244

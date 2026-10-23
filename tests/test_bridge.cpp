@@ -1224,6 +1224,41 @@ TEST_CASE("Session bridge: Copy gives a direct download's address and names it",
     CHECK(lines.at(1) == server.url().toString());
 }
 
+// A direct download's right-click menu offered re-check, re-announce, export
+// .torrent and seeding rules, and the toolbar offered Pause on one that had
+// finished: none of it does anything for a link. The menu and the toolbar ask
+// what the selection is made of.
+TEST_CASE("Session bridge: the selection says when it is only direct downloads", "[bridge][session][links]")
+{
+    app();
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    QDir().mkpath(tmp.path() + "/dl");
+    httptest::RangeServer server(httptest::makePayload(5000));
+    REQUIRE(server.listen(QHostAddress::LocalHost));
+    HttpDownloadManager http;
+    SessionManager inner;
+    while (inner.torrentCount() > 0) inner.removeTorrent(0, false, true);
+    inner.addTorrent(makeFixtureTorrent(tmp.path(), QStringLiteral("links")), tmp.path() + "/dl");
+    REQUIRE(pumpUntil([&] { return inner.torrentCount() == 1; }));
+    while (http.count() > 0) http.remove(http.at(0)->id(), false);
+    http.add(server.url(), tmp.path());
+    REQUIRE(pumpUntil([&] { return http.at(0)->state() == HttpDownload::State::Completed; }));
+    HttpMergeEngine merged(&inner, &http);
+    MetadataResolver resolver;
+    QmlSessionBridge bridge(&merged, &resolver);
+    REQUIRE(merged.torrentCount() == 2);   // the torrent, then the direct download
+
+    bridge.setSelectedRows({1});
+    CHECK(bridge.selectedOnlyLinks());
+    CHECK(bridge.selectedOnlyFinishedLinks());
+    bridge.setSelectedRows({0, 1});
+    CHECK_FALSE(bridge.selectedOnlyLinks());
+    CHECK_FALSE(bridge.selectedOnlyFinishedLinks());
+    bridge.setSelectedRows({0});
+    CHECK_FALSE(bridge.selectedOnlyLinks());
+}
+
 // Ctrl+V on a copied download link said "Copy a magnet link or .torrent URL
 // first". A link goes to the Add window, which shows what it is before adding
 // (a page's address would otherwise download its HTML); only text that is no
