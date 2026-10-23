@@ -7,8 +7,9 @@
 // the right: the main change with a picture of it and a way to try it, the
 // others in a line each, and the fixes apart from the news.
 //
-// The note and the release text are SINGLE-LANGUAGE literals in
-// releaseContent: auto-translating a personal message reads as fake. Key by
+// The note is a SINGLE-LANGUAGE literal in releaseContent: auto-translating a
+// personal message reads as fake. What changed (lead, items, fixes) is the
+// app talking, so from 5.0 on it goes through i18n like the rest. Key by
 // "major.minor" so hotfix bumps keep the release's message; an exact-version
 // key still wins. A release can carry date, lead {title, body, action, image},
 // items [{title, body, showMe, image}] and fixes []; older ones only have
@@ -36,33 +37,23 @@ ModalShell {
     readonly property string shortVer: appVer.split(".").slice(0, 2).join(".")
     readonly property string feedbackUrl: "https://docs.google.com/forms/d/e/1FAIpQLScdwLxWC-LB4wLuMI6_D3-QNPLNJPpzbob5LU0Y2yMnhaBFrg/viewform"
 
-    readonly property var releaseContent: ({
+    function t(key) { return i18n.t(key) }
+    readonly property var releaseContent: (i18n.language, {
         "5.0": {
             date: "2026-10-20",
-            lead: { title: "A new BATorrent",
-                    body: "Every screen was redone, and there are seven themes to pick from, each with its own type and art. Downloads, the player, Find and the HUB all look and work better.",
+            lead: { title: t("wn50_lead_t"), body: t("wn50_lead_b"),
                     action: "downloads",
                     image: "qrc:/images/whatsnew/themes.jpg" },
             items: [
-                { title: "A VPN inside the app", body: "Import a WireGuard file and only BATorrent goes through it. Nothing is installed on your computer, and it reconnects on its own.",
-                  image: "qrc:/images/whatsnew/vpn.jpg" },
-                { title: "Series, the way you watch them", body: "A show has its own page with what you have and what you've watched, episodes fold into one row, and the next one plays in the same window.",
-                  image: "qrc:/images/whatsnew/series.jpg" },
-                { title: "Collections", body: "A film's page shows the rest of its collection, your library keeps them together, and when one ends the player offers the next.",
-                  image: "qrc:/images/whatsnew/collections.jpg" },
-                { title: "A better player", body: "Picture in picture, languages, skip intro, and the wait before a stream happens inside it.",
-                  image: "qrc:/images/whatsnew/player.jpg" },
-                { title: "Games have a page", body: "Saves with a backup, the repack's extras, launch options, achievements and newer builds.",
-                  image: "qrc:/images/whatsnew/game.jpg" },
-                { title: "Updates say where they stand", body: "Settings › Updates shows your version, what's out and when it last checked. Crash reports can be turned off in Settings › Security." }
+                { title: t("wn50_vpn_t"), body: t("wn50_vpn_b"), image: "qrc:/images/whatsnew/vpn.jpg" },
+                { title: t("wn50_series_t"), body: t("wn50_series_b"), image: "qrc:/images/whatsnew/series.jpg" },
+                { title: t("wn50_col_t"), body: t("wn50_col_b"), image: "qrc:/images/whatsnew/collections.jpg" },
+                { title: t("wn50_player_t"), body: t("wn50_player_b"), image: "qrc:/images/whatsnew/player.jpg" },
+                { title: t("wn50_game_t"), body: t("wn50_game_b"), image: "qrc:/images/whatsnew/game.jpg" },
+                { title: t("wn50_upd_t"), body: t("wn50_upd_b") }
             ],
-            fixes: [
-                "Magnets could stall with the VPN on while direct downloads went on",
-                "Some films played sound over a black window",
-                "Deleted data could start downloading again on its own",
-                "Ctrl+A and Ctrl+V did nothing on Downloads after a visit to Find",
-                "Ratio and availability on the cards were not always right"
-            ],
+            fixes: [ t("wn50_fix_click"), t("wn50_fix_vpn"), t("wn50_fix_black"),
+                     t("wn50_fix_deleted"), t("wn50_fix_keys"), t("wn50_fix_ratio") ],
             note: "The biggest one yet: almost every screen was redrawn.<br><br>The VPN is new from the ground up. Only BATorrent goes through it, it installs nothing, and if it drops it comes back on its own.<br><br>Shows have their own page now, and a film knows the rest of its collection.<br><br>Thank you to everyone who ran the betas, and to <a href=\"https://github.com/TeoVeo\">TeoVeo</a>, whose reports shaped a lot of this one.<br><br><b>Found a bug or have an idea? <a href=\"https://docs.google.com/forms/d/e/1FAIpQLScdwLxWC-LB4wLuMI6_D3-QNPLNJPpzbob5LU0Y2yMnhaBFrg/viewform\">Tell me here</a></b>, I read everything.<br>Mateus"
             , highlights: [
                 "Every screen redone, with seven themes",
