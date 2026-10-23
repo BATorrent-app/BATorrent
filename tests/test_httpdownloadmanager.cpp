@@ -115,6 +115,24 @@ TEST_CASE("HttpDownloadManager: a completed download survives a restart", "[http
 
 // A finished direct download whose file was deleted outside the app said
 // Completed for ever; a torrent in that state reads as missing, and so does it.
+// A direct download the server refused read "Paused · 0/0 B", with no hint it
+// had failed: a tester's image links all sat there looking paused.
+TEST_CASE("HttpMergeEngine: a failed download reads as an error, with why", "[httpmanager]")
+{
+    freshStore();
+    QTemporaryDir dir;
+    HttpDownloadManager mgr;
+    mgr.add(QUrl(QStringLiteral("http://127.0.0.1:1/picture.jpg")), dir.path());   // nothing listens there
+    REQUIRE_FALSE(waitFinished(mgr));
+
+    SessionManager inner;
+    HttpMergeEngine merged(&inner, &mgr);
+    const TorrentInfo info = merged.torrentAt(merged.torrentCount() - 1);
+    CHECK(info.hasError);
+    CHECK(torrentStateKey(info) == QLatin1String("error"));
+    CHECK_FALSE(info.stateDetail.isEmpty());
+}
+
 TEST_CASE("HttpMergeEngine: a finished download whose file is gone reads as missing", "[httpmanager]")
 {
     freshStore();

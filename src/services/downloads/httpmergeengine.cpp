@@ -110,7 +110,8 @@ TorrentInfo HttpMergeEngine::torrentAt(int index) const
         info.stateString = tr_("state_paused");
         break;
     case HttpDownload::State::Failed:
-        info.paused = true;                          // reads as a stopped row
+        info.paused = true;                          // stopped: Resume retries it
+        info.hasError = true;                        // and says it failed, not "Paused · 0/0 B"
         info.progress = float(d->progress());
         info.stateString = tr_("state_failed");
         info.stateDetail = d->errorString();
