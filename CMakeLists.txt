@@ -250,7 +250,10 @@ add_executable(BATorrent WIN32 MACOSX_BUNDLE
     ${WIN_RC}
     ${MACOSX_APP_ICON}
 )
-target_compile_definitions(BATorrent PRIVATE APP_VERSION="${PROJECT_VERSION}")
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/BatVersion.cmake)
+bat_version_from_tag(BAT_APP_VERSION "${PROJECT_VERSION}" "$ENV{GITHUB_REF_TYPE}" "$ENV{GITHUB_REF_NAME}")
+message(STATUS "BATorrent version: ${BAT_APP_VERSION}")
+target_compile_definitions(BATorrent PRIVATE APP_VERSION="${BAT_APP_VERSION}")
 target_include_directories(BATorrent PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 # The in-app VPN (tools/batwg, WireGuard in its own process over a local
