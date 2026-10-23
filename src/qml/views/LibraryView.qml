@@ -454,15 +454,10 @@ Item {
                 controller.toggleGroup(clickRow)
                 pageOpenedMs = Date.now()
             } else {
-                // A plain click on the row that is already the only one
-                // selected opens its page (a game or a title); the first click
-                // just selects it.
-                var again = mouse.modifiers === Qt.NoModifier && controller.isRowSelected(clickRow)
-                            && controller.selectedRows.length <= 1
+                // A click only selects, the selected row too: a second click
+                // to keep it selected used to open its page and leave
+                // Downloads. A double-click opens it.
                 controller.selectRow(clickRow, mouse.modifiers)
-                // a series group opens to its episodes rather than to a page
-                if (again && controller.toggleGroup(clickRow)) pageOpenedMs = Date.now()
-                else if (again && win.openTorrentPage(session.selectedInfoHash)) pageOpenedMs = Date.now()
             }
         }
         function onChevron(row, mx) {
@@ -474,7 +469,7 @@ Item {
         // doubleClicked lands between the second press and its release, so the
         // release must not act on the same click again.
         property bool doubleHandled: false
-        // A double-click on the selected row: its first click already opened the page.
+        // A double-click on a group's chevron: its first click already toggled the group.
         property real pageOpenedMs: 0
         onDoubleClicked: function(mouse) {
             var r = rowAt(mouse.y, mouse.x)

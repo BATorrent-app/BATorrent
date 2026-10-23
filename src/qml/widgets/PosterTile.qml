@@ -457,20 +457,16 @@ Item {
                     if (!controller.isRowSelected(tile.index)) controller.selectRow(tile.index, 0)
                     win.openContext(tile.index)
                 } else {
-                    // A plain click on the card that is already the only one
-                    // selected opens its page; the first click just selects it.
-                    const again = mouse.modifiers === Qt.NoModifier && controller.isRowSelected(tile.index)
-                                  && controller.selectedRows.length <= 1
+                    // A click only selects, the selected card too: a second
+                    // click to keep it selected for the toolbar used to open
+                    // its page and leave Downloads.
                     controller.selectRow(tile.index, mouse.modifiers)
-                    if (again && win.openTorrentPage(tile.infoHash)) tileMa.pageOpenedMs = Date.now()
                 }
             }
             // A film, show or game opens on its own page; with no page to
-            // open, the file is revealed. A double-click on the selected card:
-            // its first click already opened the page.
-            property real pageOpenedMs: 0
+            // open, the file is revealed.
             onDoubleClicked: function(mouse) {
-                if (mouse.button !== Qt.RightButton && Date.now() - pageOpenedMs >= 800) {
+                if (mouse.button !== Qt.RightButton) {
                     controller.selectRow(tile.index, 0)
                     if (!win.openTorrentPage(tile.infoHash)) session.openSelectedFile()
                 }

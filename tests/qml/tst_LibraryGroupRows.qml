@@ -23,7 +23,8 @@ Item {
         function textFor(k) { return "#ffffff" }
         function catLabel(c) { return c }
         function openContext(r) {}
-        function openTorrentPage(h) { return false }
+        property var pagesOpened: []
+        function openTorrentPage(h) { pagesOpened = pagesOpened.concat([h]); return true }
     }
     QtObject {
         id: ctrlStub
@@ -80,6 +81,8 @@ Item {
             rows.append(row("Bleach S01E01", false, 0, false, true))
             rows.append(row("Dune", false, 0, false, false))
             ctrlStub.toggled = []
+            ctrlStub.selectedRows = []
+            winStub.pagesOpened = []
         }
 
         function test_rowsBuildForGroupEpisodeAndPlainTorrent() {
@@ -100,6 +103,23 @@ Item {
             // the group rather than expanding it into tiles
             compare(ctrlStub.toggled.length, 0)
             compare(ctrlStub.selectedRows, [0])
+        }
+
+        // Clicking a film that is already selected kept opening Find, when the
+        // click was only meant to keep it selected for the toolbar. A single
+        // click selects; only a double-click opens the page.
+        function test_clickingTheSelectedFilmAgainKeepsItSelected() {
+            tryVerify(function() { return grid.itemAtIndex(2) !== null })
+            waitForRendering(grid)
+            mouseClick(grid.itemAtIndex(2), 80, 100)
+            compare(ctrlStub.selectedRows, [2])
+            wait(500)   // two clicks, not a double-click
+            mouseClick(grid.itemAtIndex(2), 80, 100)
+            compare(ctrlStub.selectedRows, [2])
+            compare(winStub.pagesOpened.length, 0)
+            wait(500)
+            mouseDoubleClickSequence(grid.itemAtIndex(2), 80, 100)
+            compare(winStub.pagesOpened, ["h-Dune"])
         }
     }
 }
