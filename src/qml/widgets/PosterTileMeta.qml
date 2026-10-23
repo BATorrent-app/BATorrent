@@ -81,9 +81,11 @@ Column {
         : i18n.t("state_completed"))
     // A narrow tile cannot hold "Downloading · 3m" beside "2.11/6.29 GB", and
     // the state is what was cut ("Down…"). It gives way in order: the time
-    // left goes first, then the size; the state itself is never cut.
+    // left goes first, then the word: the amounts stay, since the red dot and
+    // the bar on the poster already say it is downloading.
     readonly property string lineShort: (i18n.language, tile.isDownloading && !slow && !tile.isGroup
                                          ? i18n.t("state_downloading") : line)
+    readonly property bool amountsOnly: tile.isDownloading && !slow && !tile.isGroup && rightText.length > 0
     TextMetrics { id: tmLine; font: lineTxt.font; text: root.line }
     TextMetrics { id: tmShort; font: lineTxt.font; text: root.lineShort }
     TextMetrics { id: tmRight; font: rightTxt.font; text: root.rightText }
@@ -128,7 +130,9 @@ Column {
             anchors.right: rightTxt.left
             anchors.rightMargin: rightTxt.text.length > 0 ? 6 : 0
             anchors.verticalCenter: parent.verticalCenter
-            text: root.fitsFull ? root.line : root.lineShort
+            text: root.fitsFull ? root.line
+                : root.fitsShort ? root.lineShort
+                : root.amountsOnly ? root.rightText : root.lineShort
             color: root.ink
             font.pixelSize: 13
             font.weight: Font.Medium

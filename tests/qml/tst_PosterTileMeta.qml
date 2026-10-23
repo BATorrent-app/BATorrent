@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The state line under a Downloads card. On a narrow card "Downloading · 3m"
 // beside "2.11/6.29 GB" cut the state itself to "Down…"; the line now gives
-// way in order: the time left, then the size, and the state is never cut.
+// way in order: the time left, then the word, and the amounts stay.
 
 import QtQuick
 import QtTest
@@ -60,11 +60,14 @@ Item {
             compare(lineText(m).right, "2.11/6.29 GB")
         }
 
-        function test_narrowerDropsTheSizeAndKeepsTheState() {
+        // Narrower still, the amounts stay and the word goes: a tester wanted
+        // "2.11/6.29 GB" while it downloads, as a paused card shows it, and the
+        // red dot and the bar on the poster already say it is downloading.
+        function test_narrowerKeepsTheAmountsOverTheWord() {
             var m = createTemporaryObject(metaComp, root, { width: 360 })
             m.width = advance(m, "state_downloading") + 13 + 2
             verify(!m.fitsShort)
-            compare(lineText(m).left, "state_downloading")
+            compare(lineText(m).left, "2.11/6.29 GB")
             compare(lineText(m).right, "")
         }
     }
