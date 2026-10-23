@@ -20,7 +20,7 @@ Rectangle {
     height: 40
 
     // column widths (the header reads the same numbers)
-    readonly property var cols: ({ chev: 20, size: 72, prog: 104, state: 140, peers: 76, down: 88, up: 88, ratio: 48, cat: 72 })
+    readonly property var cols: ({ chev: 20, size: 72, prog: 104, state: 140, peers: 76, down: 88, up: 88, ratio: 48, cat: 96 })
 
     required property int index
     required property string torrentName
@@ -56,6 +56,8 @@ Rectangle {
     // the "stalled why" tooltip is driven by listArea (its z:2
     // hover-exclusive MouseArea starves any in-delegate handler)
     readonly property Item stateCell: stateRow
+    readonly property Item stateLabel: stateTxt
+    readonly property Item categoryLabel: catCell
     // Same reason: listArea checks a click against the chevron to open the group.
     readonly property Item toggleCell: lrowChevron
 
@@ -213,6 +215,7 @@ Rectangle {
                 s: 14
             }
             Text {
+                id: stateTxt
                 anchors.verticalCenter: parent.verticalCenter
                 // what the column leaves it, with an ellipsis: "Semeadura pausada"
                 // or "Tohumlama duraklatıldı" were cut off mid-letter
@@ -229,7 +232,9 @@ Rectangle {
             }
             Text {
                 id: etaTxt
+                // the time left gives way before the state is cut ("DOWNLO…")
                 visible: lrow.k === "downloading" && lrow.eta.length > 0 && lrow.eta !== "∞"
+                         && stateTxt.x + stateTxt.implicitWidth + stateRow.spacing + implicitWidth <= stateRow.width
                 anchors.verticalCenter: parent.verticalCenter
                 text: "· " + lrow.eta
                 color: Theme.t3
@@ -265,6 +270,7 @@ Rectangle {
             color: lrow.ratio === 0 ? Theme.t4 : Theme.t3
         }
         Cell {
+            id: catCell
             text: win.catLabel(lrow.category.length > 0 ? lrow.category : lrow.autoCategory)
             Layout.preferredWidth: lrow.cols.cat
             color: Theme.t3

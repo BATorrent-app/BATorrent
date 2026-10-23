@@ -94,6 +94,21 @@ Item {
             verify(!list.itemAtIndex(2).toggleCell.visible)
         }
 
+        // The list cut "DOWNLOADING" to "DOWNLO…" to keep "· 8m 28s" beside it,
+        // and "Compressed" to "Compress…". The state is never cut for the time
+        // left, and the category column holds the longest category.
+        function test_theStateAndCategoryAreNotCutInTheList() {
+            rows.clear()
+            var r = row("Movie", false, 0, false, false)
+            r.stateString = "Downloading"; r.eta = "8m 28s"; r.category = "Compressed"
+            rows.append(r)
+            tryVerify(function() { return list.itemAtIndex(0) !== null && list.itemAtIndex(0).stateLabel !== undefined })
+            waitForRendering(list)
+            var item = list.itemAtIndex(0)
+            verify(!item.stateLabel.truncated, "the state keeps its whole word")
+            verify(!item.categoryLabel.truncated, "the category fits its column")
+        }
+
         function test_chipOnGroupTileSelectsTheGroup() {
             tryVerify(function() { return grid.itemAtIndex(0) !== null })
             var tile = grid.itemAtIndex(0)

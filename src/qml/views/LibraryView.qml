@@ -320,7 +320,7 @@ Item {
                 HCol { label: (i18n.language, i18n.t("col_download")); col: "down"; w: 88; alignRight: true; arrow: "↓"; arrowInk: Theme.down }
                 HCol { label: (i18n.language, i18n.t("col_upload")); col: "up"; w: 88; alignRight: true; arrow: "↑"; arrowInk: Theme.amber }
                 HCol { label: (i18n.language, i18n.t("col_ratio")); col: "ratio"; w: 48; alignRight: true }
-                HCol { label: (i18n.language, i18n.t("col_category")); col: "category"; w: 72 }
+                HCol { label: (i18n.language, i18n.t("col_category")); col: "category"; w: 96 }
             }
         }
 
