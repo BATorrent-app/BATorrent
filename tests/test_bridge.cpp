@@ -37,6 +37,8 @@
 #include "bridges/qmlposterbridge.h"
 #include "bridges/search/qmlsearchbridge_util.h"
 #include "services/discovery/addonmanager.h"
+#include "bridges/search/qmlsearchbridge.h"
+#include "services/platform/contentlanguage.h"
 #include "services/discovery/discoveryservice.h"
 #include "app/boothealth.h"
 
@@ -1571,4 +1573,111 @@ TEST_CASE("Updater bridge: the last check's outcome is kept and said", "[bridge]
     QmlUpdaterBridge restarted;   // what Settings shows after a restart
     CHECK(restarted.status() == QStringLiteral("failed"));
     CHECK(restarted.failure() == QStringLiteral("offline"));
+}
+
+// A tester watched episode 1 in Portuguese and "next" played episode 2 in
+// English: the next release was the one with the most seeds.
+TEST_CASE("Search bridge: the next episode keeps the language of the one playing", "[bridge][search][next]")
+{
+    app();
+    ContentLanguage::set(Translator::Portuguese);
+    auto stream = [](const QString &name, int seeds, const QString &title = QString()) {
+        StreamResult s;
+        s.torrentName = name;
+        s.title = title.isEmpty() ? name : title;
+        s.fileName = name + QStringLiteral(".mkv");
+        s.magnet = QStringLiteral("magnet:?xt=urn:btih:") + QString::number(qHash(name), 16);
+        s.seeders = seeds;
+        return s;
+    };
+    const QList<StreamResult> streams = {
+        stream(QStringLiteral("Loki.S02E02.2160p.DSNP.WEB-DL.DDP5.1.H.265-NTb"), 480),
+        stream(QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1.x264-OTHER"), 25),
+        stream(QStringLiteral("Loki.S02E02.1080p.WEB.H264-ENGLISH"), 120),
+    };
+
+    // dubbed in, dubbed out, though English has twenty times the seeds
+    CHECK(QmlSearchBridge::pickNextRelease(streams, QStringLiteral("Loki.S02E01.1080p.WEB-DL.DUAL.5.1.x264-GRP"),
+                                           QStringLiteral("Loki.S02E01.mkv")) == 1);
+    // original in, original out: a dub is not slipped in either
+    CHECK(QmlSearchBridge::pickNextRelease(streams, QStringLiteral("Loki.S02E01.2160p.DSNP.WEB-DL.DDP5.1.H.265-NTb"),
+                                           QStringLiteral("Loki.S02E01.mkv")) == 0);
+
+    // an addon's flag says the language its torrent name does not
+    const QList<StreamResult> flagged = {
+        stream(QStringLiteral("Loki.S02E02.1080p.WEB.H264-XYZ"), 300),
+        stream(QStringLiteral("Loki.S02E02.1080p.WEB.H264-ABC"), 20,
+               QStringLiteral("Loki.S02E02.1080p.WEB.H264-ABC\n\U0001F1E7\U0001F1F7 / \U0001F1EC\U0001F1E7")),
+    };
+    CHECK(QmlSearchBridge::pickNextRelease(flagged, QStringLiteral("Loki.S02E01.1080p.Dublado"),
+                                           QStringLiteral("Loki.S02E01.mkv")) == 1);
+
+    // nobody seeding the dub: the episode still plays, in English
+    const QList<StreamResult> deadDub = {
+        stream(QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1.x264-OTHER"), 0),
+        stream(QStringLiteral("Loki.S02E02.1080p.WEB.H264-ENGLISH"), 50),
+    };
+    CHECK(QmlSearchBridge::pickNextRelease(deadDub, QStringLiteral("Loki.S02E01.1080p.DUAL"),
+                                          QStringLiteral("Loki.S02E01.mkv")) == 1);
+    CHECK(QmlSearchBridge::pickNextRelease({}, QStringLiteral("x"), QStringLiteral("y")) == -1);
+
+    // Found playing Loki: after a DUAL episode, "next" chose this Italian,
+    // English and Spanish pack (14 seeds) over the English one (533).
+    const QList<StreamResult> loki = {
+        stream(QStringLiteral("Loki (2021) Season 2 S02 (1080p DSNP WEB-DL x265 HEVC 10bit EAC3 5.1 Silence) [QxR]"), 533),
+        stream(QStringLiteral("Loki S02e01-06 (1080p Ita Eng Spa h265 10bit SubS) byMe7alh"), 14),
+    };
+    CHECK(QmlSearchBridge::pickNextRelease(loki, QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1"),
+                                           QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1.mkv")) == 0);
+    ContentLanguage::followApp();
+}
+
+// The same tester, after the language fix: episode 2 came in Spanish. Each
+// addon answers on its own, and "next" took the best of the first answer,
+// which had no Portuguese release; Torrentio, answering later, had one.
+TEST_CASE("Search bridge: the next episode waits for an addon with its language", "[bridge][search][next]")
+{
+    app();
+    ContentLanguage::set(Translator::Portuguese);
+    auto stream = [](const QString &name, int seeds, const QString &title = QString()) {
+        StreamResult s;
+        s.torrentName = name;
+        s.title = title.isEmpty() ? name : title;
+        s.fileName = name + QStringLiteral(".mkv");
+        s.magnet = QStringLiteral("magnet:?xt=urn:btih:") + QString::number(qHash(name), 16);
+        s.seeders = seeds;
+        return s;
+    };
+    const QString playing = QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1");
+    const QList<StreamResult> firstAddon = {
+        stream(QStringLiteral("Loki (2021) Season 2 S02 (1080p DSNP WEB-DL x265 HEVC 10bit EAC3 5.1 Silence) [QxR]"), 533),
+        stream(QStringLiteral("Loki S02e01-06 (1080p Ita Eng Spa h265 10bit SubS) byMe7alh"), 14),
+    };
+    const QList<StreamResult> torrentio = {
+        stream(QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1"), 15,
+               QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1\n15 seeds\nDual Audio / \U0001F1EC\U0001F1E7 / \U0001F1F5\U0001F1F9")),
+    };
+    auto &addons = AddonManager::instance();
+
+    QmlSearchBridge bridge(nullptr);
+    QSignalSpy found(&bridge, &QmlSearchBridge::nextEpisodeFound);
+    const QString id = QStringLiteral("tt9140554:2:2");
+
+    SECTION("a later addon with the language playing is waited for") {
+        bridge.expectNextRelease(id, playing, playing + QStringLiteral(".mkv"), 5000);
+        emit addons.streamsFor(id, firstAddon);
+        CHECK(found.isEmpty());
+        emit addons.streamsFor(id, torrentio);
+        REQUIRE(found.count() == 1);
+        CHECK(found.first().at(2).toMap().value(QStringLiteral("name")).toString()
+              == QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1"));
+    }
+    SECTION("with none in it, the best of what came plays after a short wait") {
+        bridge.expectNextRelease(id, playing, playing + QStringLiteral(".mkv"), 200);
+        emit addons.streamsFor(id, firstAddon);
+        CHECK(found.isEmpty());
+        REQUIRE(pumpUntil([&] { return found.count() == 1; }, 3000));
+        CHECK(found.first().at(2).toMap().value(QStringLiteral("name")).toString().contains(QStringLiteral("QxR")));
+    }
+    ContentLanguage::followApp();
 }

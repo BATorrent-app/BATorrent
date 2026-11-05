@@ -87,7 +87,10 @@ void QmlSearchBridge::fillMediaAttrs(QVariantMap &m, const QString &name)
     QStringList langs;
     auto add = [&](const QString &c) { if (!langs.contains(c)) langs << c; };
     const bool dubbed = has("\\bdublado\\b|\\bdubbed\\b|\\bdual[ ._-]?(a|á)udio\\b|\\bnacional\\b|\\bdub\\b");
-    if (has("dublado|nacional|\\bpt[ ._-]?br\\b|\\bptbr\\b|portugu[eê]s|\\btuga\\b|leg(endado)?[ ._-]?pt")) add(QStringLiteral("PT"));
+    // Torrentio and its kind mark a stream's languages with flags in its title.
+    if (has("dublado|nacional|\\bpt[ ._-]?br\\b|\\bptbr\\b|portugu[eê]s|\\btuga\\b|leg(endado)?[ ._-]?pt")
+        || name.contains(QStringLiteral("\U0001F1E7\U0001F1F7")) || name.contains(QStringLiteral("\U0001F1F5\U0001F1F9")))
+        add(QStringLiteral("PT"));
     if (has("\\bcastellano\\b|espa[nñ]ol|\\blatino\\b|\\bspanish\\b|\\besp\\b")) add(QStringLiteral("ES"));
     if (has("\\bgerman\\b|deutsch|\\bger\\b")) add(QStringLiteral("DE"));
     if (has("\\bitalian\\b|\\bita\\b")) add(QStringLiteral("IT"));

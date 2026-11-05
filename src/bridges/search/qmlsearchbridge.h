@@ -59,6 +59,18 @@ class QmlSearchBridge : public QObject
 public:
     explicit QmlSearchBridge(IEngine *session, QObject *parent = nullptr);
 
+    // The release to play after `playing` (the torrent and file of the episode
+    // on screen) among an addon's streams, or -1. The same language first: an
+    // episode watched dubbed is followed by a dubbed one, whatever has more
+    // seeds. Then the same group and quality, then seeds.
+    // `sameLanguage`: whether the pick is in the language playing and seeded.
+    static int pickNextRelease(const QList<StreamResult> &streams, const QString &torrentName,
+                               const QString &fileName, bool *sameLanguage = nullptr);
+    // Test seam: wait for `videoId`'s next release as findNextEpisode does once
+    // it knows the episode, after the release `torrentName`/`fileName`.
+    void expectNextRelease(const QString &videoId, const QString &torrentName, const QString &fileName,
+                           int waitMs);
+
     QVariantList sources() const;
     QVariantList categories() const;
     QVariantList results() const;
@@ -284,7 +296,9 @@ private:
         QString show;
         int season = -1, episode = -1;          // the episode playing, as its file numbers it
         int nextSeason = -1, nextEpisode = -1;  // IMDb's
-        QString quality, group;                 // of the release playing, to stay close to it
+        QString torrentName, fileName;          // the release playing, to stay close to it
+        QList<StreamResult> streams;            // every addon's answer so far
+        bool waiting = false;                   // for the other addons, after one with no match
         bool asked = false;
     };
     QList<NextAsk> m_nextAsks;
@@ -292,6 +306,8 @@ private:
     QHash<int, QString> m_imdbByTmdb;
     void resumeNextAsks();
     void takeNextStreams(const QString &videoId, const QList<StreamResult> &streams);
+    void settleNext(const QString &videoId);
+    int m_nextWaitMs = 4000;
     void appendAddonEpisodeRows(const QString &videoId, const QList<StreamResult> &streams);
     void appendAddonMovieRows(const QString &imdbId, const QList<StreamResult> &streams);
     // an addon's torrent as a release row, and that row on the list

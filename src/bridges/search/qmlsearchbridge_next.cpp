@@ -18,6 +18,7 @@
 
 #include <QDebug>
 #include <QRegularExpression>
+#include <QTimer>
 #include <QUrl>
 #include <algorithm>
 
@@ -32,6 +33,57 @@ QString qualityOf(const QString &name)
     return q == QLatin1String("4k") ? QStringLiteral("2160p") : q;
 }
 
+}
+
+int QmlSearchBridge::pickNextRelease(const QList<StreamResult> &streams, const QString &torrentName,
+                                     const QString &fileName, bool *sameLanguage)
+{
+    if (sameLanguage) *sameLanguage = false;
+    const QString playing = torrentName + QLatin1Char(' ') + fileName;
+    // Whether a release speaks the user's language (dubbed, or in it), read
+    // the way the search list reads it for its "your language" mark.
+    auto native = [](const QString &name) {
+        QVariantMap m;
+        fillMediaAttrs(m, name);
+        return m.value(QStringLiteral("native")).toBool();
+    };
+    const bool wantNative = native(playing);
+    const QString quality = qualityOf(playing);
+    const QString group = detectReleaseGroup(torrentName);
+    int best = -1;
+    qint64 bestScore = -1;
+    for (int i = 0; i < streams.size(); ++i) {
+        const StreamResult &s = streams[i];
+        if (!s.magnet.startsWith(QLatin1String("magnet:"))) continue;
+        const QString name = s.torrentName.isEmpty() ? s.title : s.torrentName;
+        // an addon's title carries the language tags the torrent name may not
+        const QString text = name + QLatin1Char(' ') + s.title + QLatin1Char(' ') + s.fileName;
+        qint64 score = qMax(0, s.seeders);
+        // A tester watched episode 1 in Portuguese and "next" played episode 2
+        // in English: it had the most seeds. The language outranks the rest.
+        const bool same = native(text) == wantNative;
+        if (same) score += 1000000000LL;
+        if (!group.isEmpty() && detectReleaseGroup(name).compare(group, Qt::CaseInsensitive) == 0) score += 10000000;
+        if (!quality.isEmpty() && qualityOf(text) == quality) score += 1000000;
+        if (s.seeders == 0) score = 0;   // nobody to download it from: only if nothing else
+        if (score > bestScore) {
+            bestScore = score;
+            best = i;
+            if (sameLanguage) *sameLanguage = same && s.seeders != 0;
+        }
+    }
+    return best;
+}
+
+void QmlSearchBridge::expectNextRelease(const QString &videoId, const QString &torrentName,
+                                        const QString &fileName, int waitMs)
+{
+    NextAsk ask;
+    ask.torrentName = torrentName;
+    ask.fileName = fileName;
+    ask.asked = true;
+    m_nextWaitMs = waitMs;
+    m_nextByVideoId.insert(videoId, ask);
 }
 
 void QmlSearchBridge::findNextEpisode(const QString &infoHash, int fileIndex)
@@ -54,9 +106,8 @@ void QmlSearchBridge::findNextEpisode(const QString &infoHash, int fileIndex)
     ask.show = meta.title;
     ask.season = tag.season;
     ask.episode = tag.episode;
-    const QString torrentName = m_session->torrentAt(row).name;
-    ask.quality = qualityOf(leaf + QLatin1Char(' ') + torrentName);
-    ask.group = detectReleaseGroup(torrentName);
+    ask.torrentName = m_session->torrentAt(row).name;
+    ask.fileName = leaf;
     m_nextAsks.removeIf([&](const NextAsk &a) { return a.infoHash == infoHash && a.fileIndex == fileIndex; });
     m_nextAsks << ask;
 
@@ -89,23 +140,37 @@ void QmlSearchBridge::resumeNextAsks()
 
 void QmlSearchBridge::takeNextStreams(const QString &videoId, const QList<StreamResult> &streams)
 {
-    if (!m_nextByVideoId.contains(videoId)) return;
-    const NextAsk ask = m_nextByVideoId.value(videoId);
-    // The same group and quality as the episode playing reads like the same
-    // series of releases; within that, the best seeded.
-    const StreamResult *best = nullptr;
-    int bestScore = -1;
-    for (const StreamResult &s : streams) {
-        if (!s.magnet.startsWith(QLatin1String("magnet:"))) continue;
-        const QString name = s.torrentName.isEmpty() ? s.title : s.torrentName;
-        int score = qMax(0, s.seeders);
-        if (!ask.group.isEmpty() && detectReleaseGroup(name).compare(ask.group, Qt::CaseInsensitive) == 0) score += 100000;
-        if (!ask.quality.isEmpty() && qualityOf(name + QLatin1Char(' ') + s.fileName) == ask.quality) score += 10000;
-        if (s.seeders == 0) score = qMin(score, 0);   // nobody to download it from
-        if (score > bestScore) { bestScore = score; best = &s; }
+    auto it = m_nextByVideoId.find(videoId);
+    if (it == m_nextByVideoId.end()) return;
+    // Each addon answers on its own. The first one to answer had no
+    // Portuguese release of Loki S02E02 and another had one, so a release in
+    // the language playing is taken at once, and anything else waits for the
+    // other addons for a few seconds.
+    it->streams += streams;
+    bool sameLanguage = false;
+    if (pickNextRelease(it->streams, it->torrentName, it->fileName, &sameLanguage) >= 0 && sameLanguage) {
+        settleNext(videoId);
+        return;
     }
-    if (!best) return;   // another addon may still answer
-    m_nextByVideoId.remove(videoId);
+    if (it->waiting) return;
+    it->waiting = true;
+    QTimer::singleShot(m_nextWaitMs, this, [this, videoId] {
+        auto w = m_nextByVideoId.find(videoId);
+        if (w == m_nextByVideoId.end()) return;
+        w->waiting = false;   // nothing at all yet: the next answer settles it
+        settleNext(videoId);
+    });
+}
+
+void QmlSearchBridge::settleNext(const QString &videoId)
+{
+    auto it = m_nextByVideoId.find(videoId);
+    if (it == m_nextByVideoId.end()) return;
+    const int pick = pickNextRelease(it->streams, it->torrentName, it->fileName);
+    if (pick < 0) return;   // another addon may still answer
+    const NextAsk ask = *it;
+    m_nextByVideoId.erase(it);
+    const StreamResult *best = &ask.streams[pick];
 
     const QString name = best->torrentName.isEmpty() ? best->title : best->torrentName;
     QString magnet = best->magnet;
