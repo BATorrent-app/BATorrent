@@ -18,11 +18,11 @@ Rectangle {
     color: Theme.pageBg
 
     readonly property var api: typeof search !== "undefined" ? search : null
-    // Converted to JS once per change. Every pane used to read api.results
-    // itself, and each read copies the whole list into a new JS array.
+    // Converted to JS once per change, into a real array (see plainRows):
+    // every pane reads this, never api.results.
     readonly property var results: {
         var t0 = Date.now()
-        var r = api ? api.results : []
+        var r = compute.plainRows(api ? api.results : [])
         console.debug("[find] results to JS " + r.length + " rows " + (Date.now() - t0) + " ms")
         return r
     }

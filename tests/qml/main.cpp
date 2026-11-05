@@ -35,6 +35,41 @@ private:
     int m_language = 0;
 };
 
+// Release rows the way QmlSearchBridge hands them over: a QVariantList of
+// QVariantMaps from C++. A JS array literal in a test is a different thing
+// (QML keeps it as JS), and every cost of the real list hid behind that.
+class SearchRowsStub : public QObject
+{
+    Q_OBJECT
+public:
+    using QObject::QObject;
+    Q_INVOKABLE QVariantList rows(int n) const
+    {
+        QVariantList out;
+        out.reserve(n);
+        for (int i = 0; i < n; ++i) {
+            QVariantMap m;
+            m["name"] = QStringLiteral("Show.S02E%1.1080p.WEB-DL.DDP5.1.H.264-GRP").arg(i % 12 + 1);
+            m["sub"] = QStringLiteral("provider"); m["provider"] = QStringLiteral("provider");
+            m["sizeStr"] = QStringLiteral("2.3 GB"); m["seeds"] = QString::number(i);
+            m["leech"] = QStringLiteral("3"); m["hasSeeds"] = true;
+            m["releaseGroup"] = QStringLiteral("GRP"); m["poster"] = QString();
+            m["coverHash"] = QStringLiteral("%1").arg(i, 40, 16, QLatin1Char('0'));
+            m["seedsN"] = i; m["sizeBytes"] = qlonglong(2000000000) + i;
+            m["fromCatalog"] = false; m["uploadDate"] = QString(); m["hasUri"] = true;
+            m["season"] = 2; m["episode"] = i % 12 + 1; m["pack"] = false;
+            m["quality"] = QStringLiteral("1080p"); m["source"] = QStringLiteral("WEB");
+            m["codec"] = QStringLiteral("x264"); m["hdr"] = false;
+            m["langs"] = QStringList{ QStringLiteral("EN"), QStringLiteral("PT") };
+            m["lang"] = QStringLiteral("EN"); m["dubbed"] = false; m["version"] = QString();
+            m["native"] = false; m["audioMode"] = QStringLiteral("original");
+            m["trust"] = QStringLiteral("ok"); m["trustWhy"] = QString(); m["trustScore"] = 50;
+            out << m;
+        }
+        return out;
+    }
+};
+
 class TestSetup : public QObject
 {
     Q_OBJECT
@@ -58,6 +93,8 @@ public slots:
         QGuiApplication::setFont(QFont(QStringLiteral("IBM Plex Sans")));
         engine->rootContext()->setContextProperty(
             QStringLiteral("i18n"), new I18nStub(engine));
+        engine->rootContext()->setContextProperty(
+            QStringLiteral("searchRowsStub"), new SearchRowsStub(engine));
         qmlRegisterType<IsolatedMediaPlayer>("BATorrent.Media", 1, 0, "IsolatedMediaPlayer");
     }
 };

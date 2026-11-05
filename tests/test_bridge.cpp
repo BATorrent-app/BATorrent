@@ -403,6 +403,38 @@ TEST_CASE("Search bridge: 'Tudo' merges loaded game catalog synchronously", "[br
     CHECK(results[0].toMap().value("sub").toString() == "Test");
 }
 
+// QML reads a list property through a reference that calls the getter again
+// on every list[i]. A getter that rebuilt the rows on each call made one walk
+// over N rows cost N rebuilds of N rows: a series' first search froze the
+// window for seconds. The rows are built once per change and handed out as is.
+TEST_CASE("Search bridge: results are built once per change, not per read", "[bridge][search]")
+{
+    app();
+    SessionManager session;
+    QmlSearchBridge bridge(&session);
+    const QByteArray cat = R"({"name":"Once","downloads":[
+        {"title":"Oncegame Alpha","uris":["magnet:?xt=urn:btih:4444444444444444444444444444444444444444"],"fileSize":"2 GB"},
+        {"title":"Oncegame Beta","uris":["magnet:?xt=urn:btih:5555555555555555555555555555555555555555"],"fileSize":"3 GB"},
+        {"title":"Twicegame Gamma","uris":["magnet:?xt=urn:btih:6666666666666666666666666666666666666666"],"fileSize":"4 GB"}]})";
+    REQUIRE(GameSourceManager::instance().indexCatalog("Once", cat) == 3);
+
+    bridge.search("all", "oncegame", 0);
+    const QVariantList first = bridge.results();
+    REQUIRE(first.size() == 2);
+    const QVariantList again = bridge.results();
+    CHECK(again.isSharedWith(first));                  // no rebuild between changes
+    CHECK(first[1].toMap().value("_idx").toInt() == 1);
+
+    // a new list is built once something changed, with its own indexes
+    bridge.search("all", "twicegame", 0);
+    const QVariantList changed = bridge.results();
+    CHECK_FALSE(changed.isSharedWith(first));
+    REQUIRE(changed.size() == 1);
+    CHECK(changed[0].toMap().value("name").toString() == "Twicegame Gamma");
+    CHECK(changed[0].toMap().value("_idx").toInt() == 0);
+    CHECK(bridge.results().isSharedWith(changed));
+}
+
 TEST_CASE("Search bridge: addAndWatch watches only what it was asked to", "[bridge][search]")
 {
     app();

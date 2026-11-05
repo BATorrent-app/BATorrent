@@ -11,6 +11,19 @@ QtObject {
     id: root
     required property var sv   // SearchView host (filters, mode flags, api)
 
+    // The bridge's results as a plain JS array. QML keeps a C++ QVariantList as
+    // a list wrapper, and each list[i] read makes a fresh JS object out of that
+    // row's map: a dozen bindings walk the list on every batch of releases,
+    // so a few hundred rows became thousands of objects per batch and the
+    // collector froze the window for seconds. Copied here once, each row is
+    // made once, and a row read twice is the same object.
+    function plainRows(list) {
+        var n = list ? list.length : 0
+        var out = new Array(n)
+        for (var i = 0; i < n; i++) out[i] = list[i]
+        return out
+    }
+
     function distinctTokens(role, order) {
         if (!sv || !sv.api) return []
         var seen = {}, out = []

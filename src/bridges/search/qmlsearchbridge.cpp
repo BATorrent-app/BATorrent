@@ -254,6 +254,15 @@ QVariantList QmlSearchBridge::results() const
     // mutating the map (o._idx = i) is unreliable: a QVariantMap handed to QML is
     // a copy, so srcIndex can end up undefined and break
     // activateResult()/openDetail() ("no source" on every pick).
+    //
+    // Built once per change of m_results, then handed out as is. QML reads a
+    // list property through a reference that calls this getter again on every
+    // list[i], so a pane walking 245 rows rebuilt all 245 rows 245 times: half
+    // a second per walk, and the first search of a series froze for seconds.
+    // m_resultsSource shares m_results' data while nothing has touched it; any
+    // write to m_results detaches it, and the next read builds the list anew.
+    if (m_resultsSource.isSharedWith(m_results) && m_resultsOut.size() == m_results.size())
+        return m_resultsOut;
     QVariantList out;
     out.reserve(m_results.size());
     for (int i = 0; i < m_results.size(); ++i) {
@@ -261,6 +270,8 @@ QVariantList QmlSearchBridge::results() const
         m[QStringLiteral("_idx")] = i;
         out.append(m);
     }
+    m_resultsSource = m_results;
+    m_resultsOut = out;
     return out;
 }
 QString QmlSearchBridge::activeQuery() const { return m_activeQuery; }

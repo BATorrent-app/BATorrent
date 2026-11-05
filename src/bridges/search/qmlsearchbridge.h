@@ -332,6 +332,10 @@ private:
     QString m_failure;
     QVariantMap m_suggestion;
     QVariantList m_results;
+    // results() as last built, and the m_results it was built from (a shared
+    // copy: any change to m_results detaches it, which is what marks it stale)
+    mutable QVariantList m_resultsOut;
+    mutable QVariantList m_resultsSource;
     QStringList m_resultMagnets;        // magnet per flat result row (add target)
     QStringList m_resultHttp;           // direct/file-host http URL per row, "" when it's a magnet row
     QStringList m_resultTitles;         // clean game title per row (cover hint), "" for torrents

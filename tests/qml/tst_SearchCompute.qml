@@ -106,5 +106,25 @@ Item {
             compare(c.viewModel[0].name, "B 1080p")
             mockHost.minSeeds = 0
         }
+
+        // The bridge's results are a C++ QVariantList. Read straight, each
+        // list[i] is a new JS object made from that row's map, so every pane
+        // walking the list rebuilt every row, and the first search of a
+        // series froze the window for seconds per batch of releases.
+        function test_bridgeRowsBecomeOnePlainArray() {
+            var raw = searchRowsStub.rows(250)
+            verify(raw[0] !== raw[0], "the C++ list makes a new object per read")
+            var c = createTemporaryObject(computeComp, root)
+            var rows = c.plainRows(raw)
+            verify(Array.isArray(rows))
+            compare(rows.length, 250)
+            verify(rows[7] === rows[7], "a row read twice is the same object")
+            rows[3]._idx = 3
+            compare(rows[3]._idx, 3)
+            compare(rows[5].season, 2)
+            compare(rows[5].langs.length, 2)
+            compare(c.plainRows(undefined).length, 0)
+            compare(c.plainRows([]).length, 0)
+        }
     }
 }
