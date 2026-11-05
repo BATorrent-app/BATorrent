@@ -1623,6 +1623,19 @@ TEST_CASE("AudioMode: MULTI is a French dub, not anyone's", "[audiomode]") {
     CHECK(classify(lat, "ES", {}) == Dubbed);
 }
 
+// Brazilian episode releases say "DUAL" alone. Loki S02E01 in Portuguese
+// listed none of them as Portuguese.
+TEST_CASE("AudioMode: a bare DUAL is the Brazilian dual-audio tag", "[audiomode]") {
+    using namespace AudioMode;
+    CHECK(classify("Loki.S02E01.1080p.WEB-DL.DUAL.5.1", "PT", {}) == Dubbed);
+    CHECK(classify("Loki S02E01 720p DUAL", "PT", {}) == Dubbed);
+    // still not the Latin American tag, nor a release that names other languages
+    CHECK(classify("Loki.S02E01.1080P-Dual-Lat", "PT", {}) == Original);
+    CHECK(classify("Loki.S02E01.1080p.DUAL.Latino", "PT", { "ES" }) == Original);
+    // and not a word that only contains it
+    CHECK(classify("Loki.S02E01.Dualism.1080p", "PT", {}) == Original);
+}
+
 TEST_CASE("AudioMode: key strings are stable", "[audiomode]") {
     REQUIRE(AudioMode::key(AudioMode::Dubbed) == "dub");
     REQUIRE(AudioMode::key(AudioMode::Subbed) == "sub");

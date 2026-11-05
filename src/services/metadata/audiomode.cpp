@@ -20,7 +20,9 @@ struct Tokens { const char *dub; const char *sub; };
 const QHash<QString, Tokens> &tables()
 {
     static const QHash<QString, Tokens> t = {
-        {"PT", {"dublad[oa]|dublagem|nacional|dual[ ._-]?[aá]udio|\\bdub\\b|dublado",
+        // A bare "DUAL" is how Brazilian groups tag PT + original audio
+        // ("S02E01.1080p.WEB-DL.DUAL.5.1"); "Dual-Lat" is Latin American Spanish.
+        {"PT", {"dublad[oa]|dublagem|nacional|dual[ ._-]?[aá]udio|\\bdub\\b|dublado|\\bdual\\b(?![ ._-]?lat)",
                 "legendad[oa]|legenda|\\bleg\\b|leg[ ._-]?pt|vost[ ._-]?pt|sub[ ._-]?pt"}},
         {"ES", {"castellano|latino|doblad[oa]|espa[nñ]ol|\\bdual\\b|\\bcast\\b",
                 "subtitulad[oa]|\\bvose\\b|sub[ ._-]?es|\\bsubs?\\b"}},

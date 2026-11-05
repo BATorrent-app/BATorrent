@@ -230,6 +230,7 @@ Item {
         season: panel.season
         episode: panel.episode
         seasonEpisodes: panel.tmdbRows.length
+        pref: panel.pref
         title: {
             for (var i = 0; i < panel.tmdbRows.length; i++)
                 if (panel.tmdbRows[i].episode === panel.episode) return panel.tmdbRows[i].name || ""

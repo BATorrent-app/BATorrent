@@ -209,16 +209,46 @@ QtObject {
         return { byEp: byEp, packs: packs }
     }
 
-    // One episode's sources: its own releases best quality first, then the
-    // season packs that contain it. A torrent is listed once: the stream
+    // The order qualities are offered in: the preferred one, then 1080p, 720p,
+    // 4K, 480p, then rows that don't say. Best-first put a page of 15 GB 4K
+    // releases above every 1080p one. 0 is first.
+    function prefRank(q, pref) {
+        if (q && q === pref) return 0
+        var order = ["1080p", "720p", "4K", "480p"]
+        var i = order.indexOf(q || "")
+        return i < 0 ? order.length + 1 : i + 1
+    }
+
+    // Where a release sits by language when your language comes first: dubbed
+    // or named in it, then subtitled in it, then the original or unmarked,
+    // then those in languages you didn't ask for.
+    function episodeLangTier(r) {
+        if (r.native === true || r.audioMode === "dub") return 0
+        if (r.audioMode === "sub") return 1
+        return langTier(r) === 2 ? 3 : 2
+    }
+
+    // o: { pref, myLang } — pref a quality ("1080p"), myLang whether your
+    // language goes first (the preferNativeLang setting).
+    function episodeOrder(o) {
+        var pref = (o && o.pref) || "1080p"
+        var myLang = !o || o.myLang !== false
+        return function (a, b) {
+            return (myLang ? episodeLangTier(a) - episodeLangTier(b) : 0)
+                || (isCam(a) ? 1 : 0) - (isCam(b) ? 1 : 0)
+                || prefRank(a.quality, pref) - prefRank(b.quality, pref)
+                || bySeeds(a, b)
+        }
+    }
+
+    // One episode's sources: its own releases, then the season packs that
+    // contain it, each in episodeOrder. A torrent is listed once: the stream
     // addons answer with packs the indexers also found, and their row, which
     // knows the episode's file, is the one kept.
-    function episodeReleases(index, episode) {
-        var own = (index.byEp[episode] || []).slice().sort(function (a, b) {
-            var q = qualityRank(b.quality) - qualityRank(a.quality)
-            return q !== 0 ? q : bySeeds(a, b)
-        })
-        var all = own.concat(index.packs)
+    function episodeReleases(index, episode, o) {
+        var order = episodeOrder(o)
+        var own = (index.byEp[episode] || []).slice().sort(order)
+        var all = own.concat(index.packs.slice().sort(order))
         var keep = ({})
         for (var i = 0; i < all.length; i++) {
             var h = all[i].coverHash || ""
@@ -368,12 +398,16 @@ QtObject {
     function langBits(r, myTag, tr) {
         var out = []
         var mode = r.audioMode || ""
+        var mine = String(myTag || "").split("-")[0].toUpperCase()
         // dubbed and also subtitled: the name says DUAL, legendado or subs
         if (mode === "dub" && /\b(dual|legendad[oa]|subs?|multi[ ._-]?subs?)\b/i.test(r.name || ""))
             out.push({ text: tr("find_rel_dub_sub").arg(myTag), mine: true })
         else if (mode === "dub") out.push({ text: tr("find_rel_dub").arg(myTag), mine: true })
         else if (mode === "sub") out.push({ text: tr("find_rel_sub").arg(myTag), mine: true })
-        var mine = String(myTag || "").split("-")[0].toUpperCase()
+        // named in your language without saying dub or sub ("WEB-DL.PT-BR"):
+        // it is in your language all the same, and the line used to leave it out
+        else if (mine.length > 0 && (r.langs || []).some(function (l) { return String(l).toUpperCase() === mine }))
+            out.push({ text: tr("find_rel_audio").arg(myTag), mine: true })
         var others = (r.langs || []).filter(function (l) { return String(l).toUpperCase() !== mine })
         var multi = others.some(function (l) { return String(l).toUpperCase() === "MULTI" })
         if (others.length > 3 || multi) out.push({ text: tr("find_rel_multi"), mine: false })
@@ -385,25 +419,28 @@ QtObject {
 
     // The one to mark Recommended in a list: the bridge's pick when it is in
     // the list, else the first that fits and is well seeded (the list comes
-    // sorted by quality, then seeds). -1 when none qualifies.
-    function recommendedIdx(rows, bridgeBest, freeBytes) {
+    // sorted by language, quality, then seeds). -1 when none qualifies.
+    // pref: the preferred quality, as episodeOrder takes it.
+    function recommendedIdx(rows, bridgeBest, freeBytes, pref) {
         for (var i = 0; i < rows.length; i++) if (rows[i]._idx === bridgeBest) return bridgeBest
         var best = -1, bestScore = -1
         for (var j = 0; j < rows.length; j++) {
             var r = rows[j]
             if (hasFewSeeds(r) || !fitOf(r, freeBytes).fits) continue
-            var score = recommendScore(r)
+            var score = recommendScore(r, pref)
             if (score > bestScore) { bestScore = score; best = r._idx }
         }
         return best
     }
     // Seeds × quality × size × the person's language: in their language first,
-    // then the better picture, then the healthier swarm, then the smaller file.
-    function recommendScore(r) {
+    // then the quality they prefer (1080p unless set), then the healthier
+    // swarm, then the smaller file.
+    function recommendScore(r, pref) {
         var mine = r.audioMode === "dub" || r.audioMode === "sub" || r.native === true
         var seeds = Math.min(1, Math.log((r.seedsN || 0) + 1) / Math.log(1000))
         var gb = (r.sizeBytes || 0) / 1073741824
-        return (mine ? 1000 : 0) + qualityRank(r.quality) * 100 + seeds * 50 - Math.min(20, gb)
+        var q = 6 - prefRank(r.quality, pref || "1080p")
+        return (mine ? 1000 : 0) + q * 100 + seeds * 50 - Math.min(20, gb)
     }
 
     // How a release sits on the save disk: {fits, short} with short the bytes missing.

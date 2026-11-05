@@ -20,20 +20,23 @@ ColumnLayout {
     property int episode
     property int seasonEpisodes: 0     // how many the season has: a one-season pack holds them all
     property string title
+    property string pref: "1080p"      // the preferred quality: offered first
+    // your language before the rest, unless the setting says not to
+    property bool myLangFirst: typeof settings === "undefined" || settings.getBool("preferNativeLang", true)
     signal backRequested()
 
     property bool onlyFits: false
     onEpisodeChanged: onlyFits = false
     spacing: 0
 
-    readonly property var rows: index ? logic.episodeReleases(index, episode) : []
+    readonly property var rows: index ? logic.episodeReleases(index, episode, { pref: pref, myLang: myLangFirst }) : []
     readonly property var kept: onlyFits ? rows.filter(function (r) { return logic.fitOf(r, sv.saveFree).fits }) : rows
     readonly property var own: kept.filter(function (r) { return (r.episode || 0) > 0 })
     readonly property var packs: kept.filter(function (r) { return !((r.episode || 0) > 0) })
     // results is read so the pick follows a new batch of releases
     readonly property int bestIdx: logic.recommendedIdx(own.concat(packs),
                                                         sv.api && sv.results.length >= 0 ? sv.api.bestResultIndex() : -1,
-                                                        sv.saveFree)
+                                                        sv.saveFree, pref)
 
     // "PT-BR", the tag the language line uses for the person's own language
     readonly property string myTag: {

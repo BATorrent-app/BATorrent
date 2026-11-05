@@ -120,10 +120,42 @@ TestCase {
         compare(idx.packs.length, 0)
     }
 
-    function test_episodeSourcesAreBestQualityFirst() {
-        var idx = logic.seasonIndex([ rel({ name: "720", season: 1, episode: 3, quality: "720p", seedsN: 999 }),
-                                  rel({ name: "4k", season: 1, episode: 3, quality: "4K", seedsN: 10 }) ], 1)
-        compare(logic.episodeReleases(idx, 3)[0].name, "4k")
+    // Loki S02E01 opened on thirteen 4K rows: best-first put every 1080p
+    // release under them. Now 1080p (or the quality you set), 720p, then 4K.
+    function test_episodeSourcesArePreferredQualityFirstNot4K() {
+        var idx = logic.seasonIndex([ rel({ name: "4k", season: 2, episode: 1, quality: "4K", seedsN: 72 }),
+                                      rel({ name: "720", season: 2, episode: 1, quality: "720p", seedsN: 40 }),
+                                      rel({ name: "4k hdr", season: 2, episode: 1, quality: "4K", seedsN: 63 }),
+                                      rel({ name: "1080 few", season: 2, episode: 1, quality: "1080p", seedsN: 12 }),
+                                      rel({ name: "1080", season: 2, episode: 1, quality: "1080p", seedsN: 30 }),
+                                      rel({ name: "cam", season: 2, episode: 1, quality: "1080p", source: "CAM", seedsN: 900 }),
+                                      rel({ name: "480", season: 2, episode: 1, quality: "480p", seedsN: 99 }) ], 2)
+        function names(o) { return logic.episodeReleases(idx, 1, o).map(function (r) { return r.name }) }
+        compare(names(), ["1080", "1080 few", "720", "4k", "4k hdr", "480", "cam"])
+        // someone who set 4K gets 4K first, the rest as before
+        compare(names({ pref: "4K" }), ["4k", "4k hdr", "1080", "1080 few", "720", "480", "cam"])
+    }
+
+    function test_episodeSourcesInYourLanguageComeFirst() {
+        var idx = logic.seasonIndex([ rel({ name: "4k", season: 2, episode: 1, quality: "4K", seedsN: 72 }),
+                                      rel({ name: "ru", season: 2, episode: 1, quality: "1080p", seedsN: 90, langs: ["RU", "EN"] }),
+                                      rel({ name: "1080", season: 2, episode: 1, quality: "1080p", seedsN: 50 }),
+                                      rel({ name: "leg", season: 2, episode: 1, quality: "1080p", seedsN: 30, audioMode: "sub" }),
+                                      rel({ name: "dual 720", season: 2, episode: 1, quality: "720p", seedsN: 8, audioMode: "dub", native: true }),
+                                      rel({ name: "dual", season: 2, episode: 1, quality: "1080p", seedsN: 5, audioMode: "dub", native: true }),
+                                      rel({ name: "pack ru", season: 2, episode: -1, seedsN: 300, langs: ["RU"] }),
+                                      rel({ name: "pack pt", season: 2, episode: -1, seedsN: 3, native: true }) ], 2)
+        function names(o) { return logic.episodeReleases(idx, 1, o).map(function (r) { return r.name }) }
+        compare(names(), ["dual", "dual 720", "leg", "1080", "4k", "ru", "pack pt", "pack ru"])
+        // the setting off: quality, then seeds, whatever the language
+        compare(names({ myLang: false }), ["ru", "1080", "leg", "dual", "dual 720", "4k", "pack ru", "pack pt"])
+    }
+
+    function test_theRecommendedEpisodeIsYourQualityNotTheBiggest() {
+        var rows = logic.tagged([ rel({ name: "4k", quality: "4K", seedsN: 300, sizeBytes: 100 }),
+                                  rel({ name: "1080", quality: "1080p", seedsN: 300, sizeBytes: 100 }) ])
+        compare(logic.recommendedIdx(rows, -1, -1), 1)
+        compare(logic.recommendedIdx(rows, -1, -1, "4K"), 0)
     }
 
     function test_anAddonRowStandsForItsPackOnThatEpisode() {
@@ -296,6 +328,11 @@ TestCase {
         compare(bits[2].text, "H.264")
         // no data, no text
         compare(logic.langBits(rel({ name: "x" }), "PT-BR", tr).length, 0)
+        // named PT-BR without dub or sub: still yours, and said so
+        bits = logic.langBits(rel({ name: "Loki.S02E01.1080p.WEB-DL.PT-BR", langs: ["PT"], native: true }), "PT-BR", tr)
+        compare(bits.length, 1)
+        compare(bits[0].text, "find_rel_audio(PT-BR)")
+        compare(bits[0].mine, true)
     }
 
     function test_recommendedPrefersYourLanguageThenPicture() {
