@@ -5,6 +5,7 @@
 #ifndef BATORRENT_MEDIAFRAME_H
 #define BATORRENT_MEDIAFRAME_H
 
+#include <QRect>
 #include <QVideoFrame>
 #include "ipc/mediaprotocol.h"
 
@@ -24,6 +25,11 @@ bool headerFits(const FrameHeader &hdr, qint64 slotBytes);
 
 // A fresh frame copied out of `slot`, or an invalid QVideoFrame to drop.
 QVideoFrame unpack(const FrameHeader &hdr, const uchar *slot, qint64 slotBytes);
+
+// The part of `frame` that is picture, without the black bars a release has
+// baked in (a 2.39:1 film in a 16:9 frame), in pixels. Empty when the frame
+// is all black or its format can't be read for brightness.
+QRect pictureBox(const QVideoFrame &frame);
 
 }
 

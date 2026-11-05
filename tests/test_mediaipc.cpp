@@ -17,6 +17,7 @@
 #include <QVideoFrameFormat>
 #include <QVideoSink>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <limits>
 
@@ -184,6 +185,49 @@ TEST_CASE("unpack treats the child's header as hostile", "[unit][media][security
     h = good; h.width = 4096; h.height = 4096;             CHECK(refused(h));    // bigger than its planes
     CHECK_FALSE(unpack(good, nullptr, slot.size()).isValid());
     CHECK_FALSE(unpack(good, base, 0).isValid());
+}
+
+// A frame whose luma is black (16) outside `picture` and lit inside it.
+static QVideoFrame barredFrame(QVideoFrameFormat::PixelFormat pf, int w, int h, const QRect &picture)
+{
+    QVideoFrame f(QVideoFrameFormat(QSize(w, h), pf));
+    REQUIRE(f.map(QVideoFrame::WriteOnly));
+    const bool wide = pf == QVideoFrameFormat::Format_P010;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const int v = picture.contains(x, y) ? 40 + (x * 3 + y) % 180 : 16;
+            uchar *p = f.bits(0) + y * f.bytesPerLine(0) + x * (wide ? 2 : 1);
+            if (wide) { p[0] = 0; p[1] = uchar(v); } else { p[0] = uchar(v); }
+        }
+    for (int p = 1; p < f.planeCount(); ++p) std::memset(f.bits(p), 0x80, size_t(f.mappedBytes(p)));
+    f.unmap();
+    return f;
+}
+
+// An ultrawide tester saw bars on all four sides: a 2.39:1 film in a 16:9
+// file, fitted by its frame. The picture inside is found from its brightness.
+TEST_CASE("the picture is found inside black bars baked into a frame", "[unit][media]")
+{
+    const QRect letterbox(0, 6, 64, 36);
+    CHECK(pictureBox(barredFrame(QVideoFrameFormat::Format_NV12, 64, 48, letterbox)) == letterbox);
+    CHECK(pictureBox(barredFrame(QVideoFrameFormat::Format_YUV420P, 64, 48, letterbox)) == letterbox);
+    CHECK(pictureBox(barredFrame(QVideoFrameFormat::Format_P010, 64, 48, letterbox)) == letterbox);
+
+    const QRect pillarbox(8, 0, 48, 48);
+    CHECK(pictureBox(barredFrame(QVideoFrameFormat::Format_NV12, 64, 48, pillarbox)) == pillarbox);
+
+    const QRect whole(0, 0, 64, 48);
+    CHECK(pictureBox(barredFrame(QVideoFrameFormat::Format_NV12, 64, 48, whole)) == whole);
+
+    // a lit speck in the bar (a channel logo) does not make the bar picture
+    QVideoFrame speck = barredFrame(QVideoFrameFormat::Format_NV12, 640, 480, QRect(0, 60, 640, 360));
+    REQUIRE(speck.map(QVideoFrame::ReadWrite));
+    speck.bits(0)[10 * speck.bytesPerLine(0) + 300] = 235;
+    speck.unmap();
+    CHECK(pictureBox(speck) == QRect(0, 60, 640, 360));
+
+    CHECK(pictureBox(barredFrame(QVideoFrameFormat::Format_NV12, 64, 48, QRect())).isEmpty());   // all black
+    CHECK(pictureBox(patternFrame(QVideoFrameFormat::Format_BGRA8888, 64, 48)).isEmpty());        // not read
 }
 
 // -----------------------------------------------------------------------------
@@ -438,6 +482,55 @@ TEST_CASE("an isolated player shows frames decoded from bytes it fed",
     }
 }
 
+// The bars a release bakes in are left out of what the player sizes to fit.
+TEST_CASE("an isolated player reports where the picture sits inside baked bars",
+          "[integration][slow][media]")
+{
+    app();
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    // 64x48 with 6 black rows above and below: a wide film in a 4:3 frame
+    QFile f(dir.filePath(QStringLiteral("bars.y4m")));
+    REQUIRE(f.open(QIODevice::WriteOnly));
+    f.write("YUV4MPEG2 W64 H48 F25:1 Ip A1:1 C420jpeg\n");
+    for (int n = 0; n < 50; ++n) {
+        f.write("FRAME\n");
+        QByteArray luma(64 * 48, char(16));
+        for (int y = 6; y < 42; ++y)
+            for (int x = 0; x < 64; ++x) luma[y * 64 + x] = char(60 + (x + y + n) % 150);
+        f.write(luma);
+        f.write(QByteArray(64 * 48 / 2, char(128)));
+    }
+    f.close();
+
+    IsolatedMediaPlayer player;
+    player.setPictureEveryMs(0);
+    QVideoSink sink;
+    player.setVideoOutput(&sink);
+    const QString name = player.listenWithoutChild();
+    REQUIRE_FALSE(name.isEmpty());
+    auto host = std::make_unique<MediaHost>(name);
+    REQUIRE(host->start());
+    CHECK(player.pictureRect() == QRectF(0, 0, 1, 1));
+    player.setSource(QUrl::fromLocalFile(f.fileName()));
+    player.play();
+
+    const QRectF want(0, 6.0 / 48, 1, 36.0 / 48);
+    auto near = [&] {
+        const QRectF r = player.pictureRect();
+        return std::abs(r.top() - want.top()) < 0.01 && std::abs(r.bottom() - want.bottom()) < 0.01
+               && r.left() == 0 && r.right() == 1;
+    };
+    pumpUntil([&] { return near() || player.error() != QMediaPlayer::NoError; }, 8000);
+    if (!sink.videoFrame().isValid() && player.error() != QMediaPlayer::NoError)
+        SKIP("no Qt multimedia backend that reads y4m here: " << player.errorString().toStdString());
+    CHECK(near());
+
+    // another file starts from the whole frame again
+    player.setSource(QUrl(QStringLiteral("file:///other.mkv")));
+    CHECK(player.pictureRect() == QRectF(0, 0, 1, 1));
+}
+
 // Found driving a stream: its size is learned asynchronously, so "play" (and
 // a resume seek) left before "open" and the child dropped them on the floor.
 TEST_CASE("play and seek asked before a stream opens still reach the child", "[integration][media]")
@@ -591,4 +684,44 @@ TEST_CASE("sound with no picture tries software decoding, then says so", "[integ
     player.setSource(QUrl(QStringLiteral("file:///other.mkv")));
     CHECK_FALSE(player.noPicture());
     CHECK_FALSE(player.softwareDecoding());
+}
+
+// A tester's screen went dark in the middle of a film: nothing asked the
+// system to keep it on while a video played.
+TEST_CASE("a playing video keeps the screen on and nothing else does", "[integration][media]")
+{
+    app();
+    IsolatedMediaPlayer player;
+    const QString name = player.listenWithoutChild();
+    QLocalSocket child;
+    child.connectToServer(name);
+    REQUIRE(child.waitForConnected(3000));
+    ipc::writeFrame(&child, ipc::Kind::Hello, {});
+    child.flush();
+
+    auto state = [&](int playback, bool video) {
+        media::State s;
+        s.playbackState = playback;
+        s.mediaStatus = QMediaPlayer::BufferedMedia;
+        s.hasVideo = video;
+        s.duration = 600000;
+        sendEvent(&child, "state", encode(s));
+    };
+
+    CHECK_FALSE(player.holdsScreen());
+    state(QMediaPlayer::PlayingState, true);
+    REQUIRE(pumpUntil([&] { return player.holdsScreen(); }, 3000));
+
+    state(QMediaPlayer::PausedState, true);
+    REQUIRE(pumpUntil([&] { return !player.holdsScreen(); }, 3000));
+
+    state(QMediaPlayer::PlayingState, true);
+    REQUIRE(pumpUntil([&] { return player.holdsScreen(); }, 3000));
+    state(QMediaPlayer::PlayingState, false);   // music alone lets the screen sleep
+    REQUIRE(pumpUntil([&] { return !player.holdsScreen(); }, 3000));
+
+    state(QMediaPlayer::PlayingState, true);
+    REQUIRE(pumpUntil([&] { return player.holdsScreen(); }, 3000));
+    child.abort();                              // a decoder that dies lets go too
+    CHECK(pumpUntil([&] { return !player.holdsScreen(); }, 3000));
 }

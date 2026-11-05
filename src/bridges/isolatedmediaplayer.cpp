@@ -20,10 +20,15 @@
 #include <QUuid>
 #include <QVideoSink>
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #ifdef Q_OS_WIN
 #  include "ipc/appcontainer_win.h"
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <windows.h>
 #else
 class ContainedLaunch {};
 #endif
@@ -56,6 +61,22 @@ IsolatedMediaPlayer::IsolatedMediaPlayer(QObject *parent) : QObject(parent) {}
 IsolatedMediaPlayer::~IsolatedMediaPlayer()
 {
     teardown();
+    holdScreen(false);
+}
+
+// Windows keeps one request per thread, so players on the UI thread share a count.
+void IsolatedMediaPlayer::holdScreen(bool on)
+{
+    if (on == m_holdsScreen) return;
+    m_holdsScreen = on;
+    static int holders = 0;
+    holders += on ? 1 : -1;
+#ifdef Q_OS_WIN
+    if (holders == 1 && on)
+        SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
+    else if (holders == 0)
+        SetThreadExecutionState(ES_CONTINUOUS);
+#endif
 }
 
 QVideoSink *IsolatedMediaPlayer::sink() const
@@ -72,6 +93,7 @@ void IsolatedMediaPlayer::setSource(const QUrl &source)
     emit sourceChanged();
     // another file: the hardware decoder gets its chance again
     m_softwareDecode = false;
+    resetPicture();
     if (m_noPicture) { m_noPicture = false; emit noPictureChanged(); }
     if (source.isEmpty()) {
         teardown();
@@ -359,6 +381,7 @@ void IsolatedMediaPlayer::applyState(const media::State &in)
     if (old.hasVideo != s.hasVideo) emit hasVideoChanged();
     if (!qFuzzyCompare(old.playbackRate, s.playbackRate)) emit playbackRateChanged();
     if (old.position != s.position) checkPicture();
+    holdScreen(s.playbackState == QMediaPlayer::PlayingState && s.hasVideo);
 
     if (m_sawFrame && old.mediaStatus != s.mediaStatus) {
         const bool starved = s.mediaStatus == QMediaPlayer::StalledMedia
@@ -427,8 +450,55 @@ void IsolatedMediaPlayer::showFrame(qint32 generation, const media::FrameHeader 
         m_sawFrame = true;
         qInfo().noquote() << "[play] first frame after" << m_openClock.elapsed() << "ms," << hdr.width << "x" << hdr.height;
     }
-    if (frame.isValid())
+    if (frame.isValid()) {
+        measurePicture(frame);
         if (QVideoSink *s = sink()) s->setVideoFrame(frame);
+    }
+}
+
+void IsolatedMediaPlayer::resetPicture()
+{
+    m_pictureBox = {};
+    m_pictureFrame = {};
+    m_pictureSamples = 0;
+    m_pictureClock.invalidate();
+    if (m_pictureRect != QRectF(0, 0, 1, 1)) {
+        m_pictureRect = QRectF(0, 0, 1, 1);
+        emit pictureRectChanged();
+    }
+}
+
+// Black bars baked into the file, measured about once a second. Only frames
+// that are mostly picture count (an opening logo on black is not a film in a
+// thin strip), and the box only grows: a dark scene never crops more.
+void IsolatedMediaPlayer::measurePicture(const QVideoFrame &frame)
+{
+    if (m_pictureClock.isValid() && m_pictureClock.elapsed() < m_pictureEveryMs) return;
+    m_pictureClock.start();
+    const QSize size = frame.size();
+    if (size != m_pictureFrame) {   // another stream or resolution: start over
+        resetPicture();
+        m_pictureClock.start();
+        m_pictureFrame = size;
+    }
+    const QRect box = media::pictureBox(frame);
+    if (box.isEmpty() || box.width() * 10 < size.width() * 6 || box.height() * 10 < size.height() * 4)
+        return;
+    m_pictureBox = m_pictureBox.isEmpty() ? box : m_pictureBox.united(box);
+    if (++m_pictureSamples < 3) return;
+
+    // Bars thinner than 1% are noise or an encoder's edge, not letterboxing.
+    QRectF r(qreal(m_pictureBox.x()) / size.width(), qreal(m_pictureBox.y()) / size.height(),
+             qreal(m_pictureBox.width()) / size.width(), qreal(m_pictureBox.height()) / size.height());
+    if (r.left() < 0.01 && 1.0 - r.right() < 0.01) { r.setLeft(0); r.setRight(1); }
+    if (r.top() < 0.01 && 1.0 - r.bottom() < 0.01) { r.setTop(0); r.setBottom(1); }
+    auto same = [](const QRectF &a, const QRectF &b) {
+        return std::abs(a.left() - b.left()) < 0.002 && std::abs(a.top() - b.top()) < 0.002
+               && std::abs(a.right() - b.right()) < 0.002 && std::abs(a.bottom() - b.bottom()) < 0.002;
+    };
+    if (same(r, m_pictureRect)) return;
+    m_pictureRect = r;
+    emit pictureRectChanged();
 }
 
 // Sound moving on with no picture for a few seconds, in a file that has video:

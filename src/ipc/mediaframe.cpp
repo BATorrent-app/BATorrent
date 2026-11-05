@@ -3,6 +3,7 @@
 // See LICENSE file for details
 
 #include "ipc/mediaframe.h"
+#include <QRect>
 #include <QVideoFrameFormat>
 #include <algorithm>
 #include <cstring>
@@ -119,6 +120,74 @@ QVideoFrame unpack(const FrameHeader &hdr, const uchar *slot, qint64 slotBytes)
     out.setStartTime(hdr.startUs);
     out.setEndTime(hdr.endUs);
     return out;
+}
+
+QRect pictureBox(const QVideoFrame &source)
+{
+    // How the luma plane stores one pixel: bytes per sample and the shift that
+    // brings it to 8 bits.
+    int bytes = 1, shift = 0;
+    switch (source.pixelFormat()) {
+    case QVideoFrameFormat::Format_YUV420P:
+    case QVideoFrameFormat::Format_YUV422P:
+    case QVideoFrameFormat::Format_YV12:
+    case QVideoFrameFormat::Format_NV12:
+    case QVideoFrameFormat::Format_NV21:
+    case QVideoFrameFormat::Format_Y8:
+        break;
+    case QVideoFrameFormat::Format_P010:
+    case QVideoFrameFormat::Format_P016:
+    case QVideoFrameFormat::Format_Y16:
+        bytes = 2; shift = 8;
+        break;
+    case QVideoFrameFormat::Format_YUV420P10:
+        bytes = 2; shift = 2;
+        break;
+    default:
+        return {};
+    }
+    QVideoFrame frame = source;
+    if (!frame.map(QVideoFrame::ReadOnly)) return {};
+    const int w = frame.width(), h = frame.height();
+    const qint64 stride = frame.bytesPerLine(0);
+    const uchar *bits = frame.bits(0);
+    if (w <= 0 || h <= 0 || !bits || stride < qint64(w) * bytes
+        || frame.mappedBytes(0) < stride * h) {
+        frame.unmap();
+        return {};
+    }
+    // Limited-range black is 16; noise and compression lift it a little.
+    constexpr int kBlack = 32;
+    auto luma = [&](int x, int y) {
+        const uchar *p = bits + qint64(y) * stride + qint64(x) * bytes;
+        const int v = bytes == 1 ? p[0] : (p[0] | (p[1] << 8));
+        return v >> shift;
+    };
+    // A line is black when at most 1 in 50 of its samples is lit: a logo or a
+    // subtitle burnt into the bar does not make it picture.
+    auto blackRow = [&](int y, int x0, int x1) {
+        const int step = std::max(1, (x1 - x0) / 256);
+        int n = 0, lit = 0;
+        for (int x = x0; x < x1; x += step, ++n) lit += luma(x, y) > kBlack;
+        return lit * 50 <= n;
+    };
+    auto blackCol = [&](int x, int y0, int y1) {
+        const int step = std::max(1, (y1 - y0) / 256);
+        int n = 0, lit = 0;
+        for (int y = y0; y < y1; y += step, ++n) lit += luma(x, y) > kBlack;
+        return lit * 50 <= n;
+    };
+    int top = 0, bottom = h;
+    while (top < h && blackRow(top, 0, w)) ++top;
+    while (bottom > top && blackRow(bottom - 1, 0, w)) --bottom;
+    int left = 0, right = w;
+    if (bottom > top) {
+        while (left < w && blackCol(left, top, bottom)) ++left;
+        while (right > left && blackCol(right - 1, top, bottom)) --right;
+    }
+    frame.unmap();
+    if (bottom <= top || right <= left) return {};
+    return QRect(left, top, right - left, bottom - top);
 }
 
 }

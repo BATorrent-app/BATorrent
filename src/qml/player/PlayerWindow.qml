@@ -14,6 +14,7 @@ import QtQuick.Dialogs
 import Qt.labs.platform as Platform
 import "../theme"
 import "../widgets"
+import "VideoFit.js" as VideoFit
 
 Window {
     id: win
@@ -608,14 +609,27 @@ Window {
         }
         // a quarter turn swaps which side the ratio is measured along
         readonly property bool sideways: win.videoRotation % 180 !== 0
-        anchors.centerIn: parent
         readonly property real ratio: forced > 0 ? (sideways ? 1 / forced : forced) : 0
-        width: ratio > 0 ? Math.min(parent.width, parent.height * ratio) : parent.width
-        height: ratio > 0 ? width / ratio : parent.height
+        // Fit and fill size the picture, not the frame: black bars baked into
+        // the file (a 2.39:1 film in 16:9) are left outside the window, so an
+        // ultrawide screen shows the film edge to edge and nothing of it is cut.
+        readonly property rect pic: win.player && win.player.pictureRect !== undefined
+                                    ? win.player.pictureRect : Qt.rect(0, 0, 1, 1)
+        readonly property size frame: videoSink ? videoSink.videoSize : Qt.size(0, 0)
+        readonly property var overBars: sideways ? null
+            : VideoFit.placeOverBars(win.aspectMode, parent.width, parent.height,
+                                     frame.width, frame.height, pic)
+        readonly property bool cropBars: overBars !== null
+        width: cropBars ? overBars.width
+               : (ratio > 0 ? Math.min(parent.width, parent.height * ratio) : parent.width)
+        height: cropBars ? overBars.height : (ratio > 0 ? width / ratio : parent.height)
+        x: cropBars ? overBars.x : (parent.width - width) / 2
+        y: cropBars ? overBars.y : (parent.height - height) / 2
         orientation: win.videoRotation
         // video fills the window; the chrome floats over it (Stremio-style) so
         // the gradient scrims read as depth, not a flat deck on a black frame
-        fillMode: win.aspectMode === "fill" ? VideoOutput.PreserveAspectCrop
+        fillMode: cropBars ? VideoOutput.Stretch
+                : win.aspectMode === "fill" ? VideoOutput.PreserveAspectCrop
                 : (win.aspectMode === "fit" ? VideoOutput.PreserveAspectFit : VideoOutput.Stretch)
     }
     Rectangle {

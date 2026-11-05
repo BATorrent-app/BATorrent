@@ -10,6 +10,9 @@
 #include <QMediaMetaData>
 #include <QObject>
 #include <QPointer>
+#include <QRect>
+#include <QRectF>
+#include <QSize>
 #include <QUrl>
 #include <memory>
 #include "ipc/mediaprotocol.h"
@@ -20,6 +23,7 @@ class MediaChannel;
 class MediaFeed;
 class QLocalSocket;
 class QProcess;
+class QVideoFrame;
 class QVideoSink;
 
 // Drop-in for QML's MediaPlayer whose decoder runs in a `--media` child
@@ -53,6 +57,9 @@ class IsolatedMediaPlayer : public QObject
     // Sound plays but no picture ever came, even decoded in software: the
     // player says so instead of showing black (see checkPicture).
     Q_PROPERTY(bool noPicture READ noPicture NOTIFY noPictureChanged)
+    // Where the picture sits in the frame, 0..1, without the black bars baked
+    // into the file; the whole frame until a few frames agree on less.
+    Q_PROPERTY(QRectF pictureRect READ pictureRect NOTIFY pictureRectChanged)
 
 public:
     explicit IsolatedMediaPlayer(QObject *parent = nullptr);
@@ -112,6 +119,7 @@ signals:
     void decoderCrashed();
     void noPictureChanged();
     void softwareDecodingStarted();   // sound with no picture: decoding again in software
+    void pictureRectChanged();
 
 private:
     bool ensureChild();
@@ -174,7 +182,22 @@ public:
     // Test seam: how long sound may play with no picture before the player acts.
     void setNoPictureAfterMs(qint64 ms) { m_noPictureAfterMs = ms; }
     bool softwareDecoding() const { return m_softwareDecode; }
+    // A video playing keeps the screen on, as other players do.
+    bool holdsScreen() const { return m_holdsScreen; }
+    QRectF pictureRect() const { return m_pictureRect; }
+    // Test seam: how often a frame is measured for black bars.
+    void setPictureEveryMs(qint64 ms) { m_pictureEveryMs = ms; }
 private:
+    void measurePicture(const QVideoFrame &frame);
+    void resetPicture();
+    QRectF m_pictureRect{ 0, 0, 1, 1 };
+    QRect m_pictureBox;           // union of the frames measured, in pixels
+    QSize m_pictureFrame;
+    int m_pictureSamples = 0;
+    qint64 m_pictureEveryMs = 1000;
+    QElapsedTimer m_pictureClock;
+    void holdScreen(bool on);
+    bool m_holdsScreen = false;
     // Sound without picture: some files' video never reaches the screen
     // (frames the hardware decoder hands over that cannot be read). Watched
     // per file; the first answer is a fresh decoder that decodes in software.
