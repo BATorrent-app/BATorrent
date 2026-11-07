@@ -64,6 +64,7 @@ Item {
     readonly property real watchW: !play ? inner : (!watch ? 0 : (inner - gap) * 1.35 / 2.35)
 
     HubContinueCard {
+        objectName: "watchCard"
         visible: !!root.watch
         x: 24
         y: 24
@@ -76,7 +77,7 @@ Item {
         line: root.watch ? (root.watch.isSeries ? root.hub.episodeLabel(root.watch)
                                                 : [root.watch.year].concat((root.watch.genres || []).slice(0, 1))
                                                       .filter(function (s) { return !!s }).join("  ·  ")) : ""
-        buttonText: (i18n.language, i18n.t(root.watchSuggested ? "hub_gs_play" : "hub_resume"))
+        buttonText: (i18n.language, i18n.t(root.watchSuggested ? "ov_act_watch" : "hub_resume"))
         // Resume and Play are the same red button: the one way back in
         buttonLight: false
         progress: root.watch && !root.watchSuggested ? (root.watch.watchedPct || 0) : -1

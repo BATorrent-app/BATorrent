@@ -116,7 +116,7 @@ Item {
                     Layout.fillWidth: true; Layout.topMargin: 4
                     primary: true
                     icon: "qrc:/icons/play.svg"
-                    text: (detailDrawer.it && (detailDrawer.it.watchedPct || 0) > 0) ? i18n.t("hub_resume") : i18n.t("hub_gs_play")
+                    text: (detailDrawer.it && (detailDrawer.it.watchedPct || 0) > 0) ? i18n.t("hub_resume") : i18n.t("ov_act_watch")
                     onClicked: {
                         if (!detailDrawer.it) return
                         if (root.hub.api) root.hub.api.playByHashFile(detailDrawer.it.infoHash, detailDrawer.it.fileIndex)
