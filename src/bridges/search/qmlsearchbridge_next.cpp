@@ -202,10 +202,20 @@ void QmlSearchBridge::settleNext(const QString &videoId)
     if (pick < 0) return;   // another addon may still answer
     const NextAsk ask = *it;
     m_nextByVideoId.erase(it);
-    const StreamResult *best = &ask.streams[pick];
+    const QVariantMap next = nextFrom(ask, pick);
+    qInfo().noquote() << "[next]" << ask.infoHash.left(8) << "found" << next.value(QStringLiteral("label")).toString()
+                      << next.value(QStringLiteral("name")).toString() << ask.streams[pick].seeders << "seeds";
+    emit nextEpisodeFound(ask.infoHash, ask.fileIndex, next);
+}
 
-    const QString name = best->torrentName.isEmpty() ? best->title : best->torrentName;
-    QString magnet = best->magnet;
+// The map the player plays a found episode from, for `ask.streams[pick]`.
+// The streams it was picked from are kept under its hash: if nobody turns out
+// to share it, "choose another release" picks again from them.
+QVariantMap QmlSearchBridge::nextFrom(const NextAsk &ask, int pick)
+{
+    const StreamResult &best = ask.streams[pick];
+    const QString name = best.torrentName.isEmpty() ? best.title : best.torrentName;
+    QString magnet = best.magnet;
     if (!magnet.contains(QStringLiteral("&dn=")))
         magnet += QStringLiteral("&dn=") + QString::fromLatin1(QUrl::toPercentEncoding(name));
     QVariantMap next;
@@ -215,13 +225,32 @@ void QmlSearchBridge::settleNext(const QString &videoId)
     next[QStringLiteral("label")] = QStringLiteral("S%1E%2").arg(ask.nextSeason, 2, 10, QLatin1Char('0'))
                                         .arg(ask.nextEpisode, 2, 10, QLatin1Char('0'));
     next[QStringLiteral("magnet")] = magnet;
-    next[QStringLiteral("fileIdx")] = best->fileIdx;
-    next[QStringLiteral("fileName")] = best->fileName;
+    next[QStringLiteral("fileIdx")] = best.fileIdx;
+    next[QStringLiteral("fileName")] = best.fileName;
     next[QStringLiteral("name")] = name;
-    next[QStringLiteral("seeds")] = best->seeders;
-    qInfo().noquote() << "[next]" << ask.infoHash.left(8) << "found" << next.value(QStringLiteral("label")).toString()
-                      << name << best->seeders << "seeds";
-    emit nextEpisodeFound(ask.infoHash, ask.fileIndex, next);
+    next[QStringLiteral("seeds")] = best.seeders;
+    m_nextPlayed.insert(SearchBridgeUtil::btihFromMagnet(best.magnet).toLower(), ask);
+    return next;
+}
+
+// A next episode's release that nobody shared: remembered as never opening,
+// and the best of the other releases the addons offered for that episode, or
+// an empty map when there is none (then the player goes back to Find).
+QVariantMap QmlSearchBridge::anotherReleaseFor(const QString &infoHash)
+{
+    const QString hash = infoHash.toLower();
+    if (!m_nextPlayed.contains(hash)) return {};
+    DeadReleases::mark(hash);
+    NextAsk ask = m_nextPlayed.take(hash);
+    ask.streams.erase(std::remove_if(ask.streams.begin(), ask.streams.end(), [&](const StreamResult &s) {
+        return SearchBridgeUtil::btihFromMagnet(s.magnet).toLower() == hash;
+    }), ask.streams.end());
+    const int pick = pickNextRelease(ask.streams, ask.torrentName, ask.fileName);
+    if (pick < 0) return {};
+    const QVariantMap next = nextFrom(ask, pick);
+    qInfo().noquote() << "[next]" << hash.left(8) << "had nobody; another" << next.value(QStringLiteral("label")).toString()
+                      << next.value(QStringLiteral("name")).toString() << ask.streams[pick].seeders << "seeds";
+    return next;
 }
 
 void QmlSearchBridge::playFoundEpisode(const QVariantMap &next)

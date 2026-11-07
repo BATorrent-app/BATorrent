@@ -1761,3 +1761,46 @@ TEST_CASE("Search bridge: the next episode comes from the same uploader", "[brid
                              QStringLiteral("Loki.S02E01.1080p.WEB-DL.DUAL.5.1.mkv")) == 0);
     ContentLanguage::followApp();
 }
+
+// "Next episode" picked a Loki S02 pack nobody shared, and "choose another
+// release" on the wait only closed the player: there was no list behind it.
+// It now plays the next best of what the addons offered for that episode.
+TEST_CASE("Search bridge: another release after the next episode's had nobody", "[bridge][search][next]")
+{
+    app();
+    ContentLanguage::set(Translator::Portuguese);
+    DeadReleases::clear();
+    auto stream = [](const QString &hash, const QString &name, int seeds) {
+        StreamResult s;
+        s.torrentName = name; s.title = name; s.fileName = name + QStringLiteral(".mkv");
+        s.magnet = QStringLiteral("magnet:?xt=urn:btih:") + hash;
+        s.seeders = seeds;
+        return s;
+    };
+    const QString pack = QStringLiteral("43205f71880c2805c8f221277d3780de40535b07");
+    const QString single = QStringLiteral("5741794239f2dd5a8e587ea4ee5444e081c7f97e");
+    const QList<StreamResult> streams = {
+        stream(pack, QStringLiteral("Loki.S2.2023.COMPLETE.1080p.WEBRip.x264.Dual.YG"), 4),
+        stream(single, QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1"), 3),
+    };
+    QmlSearchBridge bridge(nullptr);
+    QSignalSpy found(&bridge, &QmlSearchBridge::nextEpisodeFound);
+    const QString id = QStringLiteral("tt9140554:2:2");
+    bridge.expectNextRelease(id, QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1"),
+                             QStringLiteral("Loki S02E01.mkv"), 5000);
+    emit AddonManager::instance().streamsFor(id, streams);
+    REQUIRE(found.count() == 1);
+    const QVariantMap first = found.first().at(2).toMap();
+    REQUIRE(SearchBridgeUtil::btihFromMagnet(first.value(QStringLiteral("magnet")).toString()).toLower() == pack);
+
+    const QVariantMap other = bridge.anotherReleaseFor(pack.toUpper());
+    CHECK(DeadReleases::contains(pack));
+    REQUIRE_FALSE(other.isEmpty());
+    CHECK(SearchBridgeUtil::btihFromMagnet(other.value(QStringLiteral("magnet")).toString()).toLower() == single);
+    // that one had nobody either: nothing left, and the player goes back to Find
+    CHECK(bridge.anotherReleaseFor(single).isEmpty());
+    // a hash "next episode" never picked is none of its business
+    CHECK(bridge.anotherReleaseFor(QStringLiteral("ffffffffffffffffffffffffffffffffffffffff")).isEmpty());
+    DeadReleases::clear();
+    ContentLanguage::followApp();
+}

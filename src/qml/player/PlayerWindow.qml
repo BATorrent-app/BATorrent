@@ -67,6 +67,20 @@ Window {
         resolvedSubtitle = wv.subtitle || ""
     }
     // ← / Esc / ✕ while waiting: stop waiting, keep the download, go back
+    // Nobody shares the release being waited for. When "next episode" picked
+    // it, the next best release the addons offered plays instead (a tester's
+    // "choose another release" only closed the player: there was no list
+    // behind it to choose from). Otherwise, back to the releases.
+    function chooseOtherRelease() {
+        if (!waiting) return
+        var other = typeof search !== "undefined" ? search.anotherReleaseFor(waiting.hash) : null
+        if (!other || !other.magnet) { cancelWait(false); return }
+        var h = waiting.hash
+        waiting = null
+        if (typeof session !== "undefined") session.cancelWatch(h)
+        close()
+        search.playFoundEpisode(other)
+    }
     function cancelWait(backToFind) {
         if (!waiting) return
         var h = waiting.hash

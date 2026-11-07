@@ -197,7 +197,7 @@ Item {
                 visible: root.noSource
                 stage: true; fontSize: 14
                 text: (i18n.language, i18n.t("wait_choose_other"))
-                onClicked: root.pw.cancelWait(false)
+                onClicked: root.pw.chooseOtherRelease()
             }
             WaitBtn {
                 visible: root.noSource

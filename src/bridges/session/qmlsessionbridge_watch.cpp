@@ -7,6 +7,7 @@
 #include "bridges/session/qmlsessionbridge.h"
 #include "torrent/sessionmanager.h"
 #include "torrent/streamgate.h"
+#include "services/discovery/deadreleases.h"
 
 #include <QDebug>
 
@@ -70,6 +71,9 @@ void QmlSessionBridge::pollPendingWatch(bool verbose)
             else if (!m_watchNoPeersSince.contains(hash)) m_watchNoPeersSince.insert(hash, now);
             if (m_watchNoPeersSince.contains(hash) && now - m_watchNoPeersSince.value(hash) >= 45) {
                 st[QStringLiteral("noSource")] = true;
+                // Never got as far as its metadata: the release lists and
+                // "next episode" pass it over from now on.
+                if (info.fetchingMetadata) DeadReleases::mark(hash);
                 emit waitState(hash, st);
                 cancelWatch(hash);
                 continue;
