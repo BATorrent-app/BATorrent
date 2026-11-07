@@ -39,6 +39,7 @@
 #include "services/discovery/addonmanager.h"
 #include "bridges/search/qmlsearchbridge.h"
 #include "services/platform/contentlanguage.h"
+#include "services/discovery/deadreleases.h"
 #include "services/discovery/discoveryservice.h"
 #include "app/boothealth.h"
 
@@ -1679,5 +1680,84 @@ TEST_CASE("Search bridge: the next episode waits for an addon with its language"
         REQUIRE(pumpUntil([&] { return found.count() == 1; }, 3000));
         CHECK(found.first().at(2).toMap().value(QStringLiteral("name")).toString().contains(QStringLiteral("QxR")));
     }
+    ContentLanguage::followApp();
+}
+
+// A tester's Loki S02E01 said 7 seeds on the site and never started, three
+// times: nothing remembered it. A release removed after looking for its
+// metadata a while is kept, and stays at the bottom from then on.
+TEST_CASE("Dead releases: one that never opened is remembered and passed over", "[bridge][search][dead]")
+{
+    app();
+    DeadReleases::clear();
+    const QString dead = QStringLiteral("16bda628a4dd9cf2524197be42c373937160776f");
+    const QString alive = QStringLiteral("496daeb9fb2a5f95c95abd96b1b4f193b8eda86c");
+    CHECK_FALSE(DeadReleases::contains(dead));
+    DeadReleases::mark(dead.toUpper());
+    CHECK(DeadReleases::contains(dead));
+    CHECK_FALSE(DeadReleases::contains(alive));
+
+    // the next episode takes the other one, though it has fewer seeds
+    auto stream = [](const QString &hash, const QString &name, int seeds) {
+        StreamResult s;
+        s.torrentName = name; s.title = name; s.fileName = name + QStringLiteral(".mkv");
+        s.magnet = QStringLiteral("magnet:?xt=urn:btih:") + hash;
+        s.seeders = seeds;
+        return s;
+    };
+    const QList<StreamResult> streams = {
+        stream(dead, QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1"), 15),
+        stream(alive, QStringLiteral("Loki S02E02 WEB-DL 1080p x264 DUAL 5.1"), 4),
+    };
+    bool same = false;
+    CHECK(QmlSearchBridge::pickNextRelease(streams, QStringLiteral("Loki S02E01 1080p DUAL"),
+                                           QStringLiteral("Loki S02E01.mkv"), &same) == 1);
+    CHECK(same);
+    // ...and still plays it when nothing else is there
+    CHECK(QmlSearchBridge::pickNextRelease({ streams[0] }, QStringLiteral("Loki S02E01 1080p DUAL"),
+                                           QStringLiteral("Loki S02E01.mkv"), &same) == 0);
+    CHECK_FALSE(same);
+
+    DeadReleases::forget(dead);
+    CHECK_FALSE(DeadReleases::contains(dead));
+    DeadReleases::clear();
+}
+
+// Stremio plays the next episode from the same place (Torrentio's
+// bingeGroup). The uploader that put out an episode names the next one the
+// same way, so the same name with the next number is that place.
+TEST_CASE("Search bridge: the next episode comes from the same uploader", "[bridge][search][next]")
+{
+    app();
+    ContentLanguage::set(Translator::Portuguese);
+    using B = QmlSearchBridge;
+    CHECK(B::episodeTemplate(QStringLiteral("Loki.S02E01.1080p.WEB-DL.DUAL.5.1"))
+          == B::episodeTemplate(QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1")));
+    // the episode's own title is not part of the shape
+    CHECK(B::episodeTemplate(QStringLiteral("Loki.S02E01.Ouroboros.1080p.DSNP.WEB-DL.DDP5.1.H.264-NTb"))
+          == B::episodeTemplate(QStringLiteral("Loki.S02E02.Breaking.Brad.1080p.DSNP.WEB-DL.DDP5.1.H.264-NTb")));
+    // another uploader, another season, or a pack: not the same place
+    CHECK(B::episodeTemplate(QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1"))
+          != B::episodeTemplate(QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1")));
+    CHECK(B::episodeTemplate(QStringLiteral("Loki.S01E06.1080p.WEB-DL.DUAL.5.1"))
+          != B::episodeTemplate(QStringLiteral("Loki.S02E01.1080p.WEB-DL.DUAL.5.1")));
+    CHECK(B::episodeTemplate(QStringLiteral("Loki.S02.1080p.x265-ELiTE")).isEmpty());
+
+    auto stream = [](const QString &name, int seeds) {
+        StreamResult s;
+        s.torrentName = name; s.title = name; s.fileName = name + QStringLiteral(".mkv");
+        s.magnet = QStringLiteral("magnet:?xt=urn:btih:") + QString::number(qHash(name), 16);
+        s.seeders = seeds;
+        return s;
+    };
+    // both dubbed and 1080p: the one from the same uploader, not the better seeded
+    const QList<StreamResult> streams = {
+        stream(QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1"), 15),
+        stream(QStringLiteral("Loki S02E02 WEB-DL 1080p x264 DUAL 5.1"), 4),
+    };
+    CHECK(B::pickNextRelease(streams, QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1"),
+                             QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1.mkv")) == 1);
+    CHECK(B::pickNextRelease(streams, QStringLiteral("Loki.S02E01.1080p.WEB-DL.DUAL.5.1"),
+                             QStringLiteral("Loki.S02E01.1080p.WEB-DL.DUAL.5.1.mkv")) == 0);
     ContentLanguage::followApp();
 }

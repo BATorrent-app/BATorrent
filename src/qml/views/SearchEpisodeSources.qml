@@ -197,6 +197,7 @@ ColumnLayout {
                 seedsN: modelData.seedsN || 0
                 seedFill: src.logic.seedFillOf(modelData.seedsN || 0)
                 fewSeeds: src.logic.hasFewSeeds(modelData)
+                deadBefore: modelData.deadBefore === true
                 shortBy: fit.fits ? "" : src.sv.fmtSize(fit.short)
                 // a season pack says how many episodes it holds (a span of seasons doesn't know)
                 extra: !((modelData.episode || 0) > 0) && src.seasonEpisodes > 0

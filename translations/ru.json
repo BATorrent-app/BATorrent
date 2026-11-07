@@ -2067,6 +2067,7 @@
   "find_rel_recommended": "Рекомендуем",
   "find_rel_short": "Не помещается · не хватает %1",
   "find_rel_few_seeds": "%1 · мало сидов",
+  "find_rel_dead_before": "В прошлый раз не открылся",
   "find_rel_seeds": "сидов: %1",
   "find_rel_n_1": "1 релиз",
   "find_rel_n": "релизов: %1",

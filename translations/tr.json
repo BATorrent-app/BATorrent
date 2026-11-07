@@ -2067,6 +2067,7 @@
   "find_rel_recommended": "Önerilen",
   "find_rel_short": "Sığmıyor · %1 eksik",
   "find_rel_few_seeds": "%1 · az seed",
+  "find_rel_dead_before": "Geçen sefer açılmadı",
   "find_rel_seeds": "%1 seed",
   "find_rel_n_1": "1 sürüm",
   "find_rel_n": "%1 sürüm",

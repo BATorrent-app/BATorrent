@@ -149,6 +149,7 @@ add_executable(BATorrent WIN32 MACOSX_BUNDLE
     src/services/security/blocklistupdater.cpp
     src/services/integrations/updater.cpp
     src/services/discovery/addonmanager.cpp
+    src/services/discovery/deadreleases.cpp
     src/services/discovery/addonparse.cpp
     src/services/discovery/cinemeta.cpp
     src/services/discovery/addonfinish.cpp

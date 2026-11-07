@@ -2067,6 +2067,7 @@
   "find_rel_recommended": "Recomendado",
   "find_rel_short": "Não cabe · faltam %1",
   "find_rel_few_seeds": "%1 · poucos seeds",
+  "find_rel_dead_before": "Não abriu da última vez",
   "find_rel_seeds": "%1 seeds",
   "find_rel_n_1": "1 lançamento",
   "find_rel_n": "%1 lançamentos",

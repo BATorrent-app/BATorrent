@@ -24,6 +24,7 @@ Rectangle {
     property int seedsN: 0
     property real seedFill: 0
     property bool fewSeeds: false
+    property bool deadBefore: false    // it never opened here: said instead of its seeds
     property string shortBy: ""        // "4,1 GB" when it doesn't fit
     property bool canWatch: false
     property bool added: false
@@ -118,17 +119,18 @@ Rectangle {
                     color: Theme.stageHair
                     Rectangle {
                         width: Math.max(2, parent.width * row.seedFill); height: parent.height; radius: 1
-                        color: row.fewSeeds ? Theme.warn : Theme.stageT1
+                        color: row.fewSeeds || row.deadBefore ? Theme.warn : Theme.stageT1
                     }
                 }
                 Text {
                     text: {
                         i18n.language
                         if (row.shortBy.length > 0) return i18n.t("find_rel_short").arg(row.shortBy)
+                        if (row.deadBefore) return i18n.t("find_rel_dead_before")
                         return row.fewSeeds ? i18n.t("find_rel_few_seeds").arg(row.seedsN)
                                             : i18n.t("find_rel_seeds").arg(row.seedsN)
                     }
-                    color: row.shortBy.length > 0 || row.fewSeeds ? Theme.warn : Theme.stageMuted
+                    color: row.shortBy.length > 0 || row.fewSeeds || row.deadBefore ? Theme.warn : Theme.stageMuted
                     font.pixelSize: 12; font.family: Theme.fontSans; font.features: Theme.tnum
                 }
             }

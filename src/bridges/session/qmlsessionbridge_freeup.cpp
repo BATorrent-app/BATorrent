@@ -157,6 +157,7 @@ void QmlSessionBridge::removeTorrentsByHash(const QStringList &hashes, bool dele
     for (const QString &h : hashes) {
         const int i = m_session->torrentIndexByInfoHash(h);
         if (i < 0) continue;
+        noteIfNeverOpened(i);
         m_session->removeTorrent(i, deleteFiles, false);
         ++done;
     }

@@ -8,6 +8,7 @@
 // series page to be open.
 
 #include "bridges/search/qmlsearchbridge.h"
+#include "services/discovery/deadreleases.h"
 #include "bridges/search/qmlsearchbridge_util.h"
 #include "torrent/iengine.h"
 #include "services/metadata/episodegroup.h"
@@ -35,6 +36,30 @@ QString qualityOf(const QString &name)
 
 }
 
+// A release's name with its episode taken out: the uploader that put out
+// "Loki.S02E01.1080p.WEB-DL.DUAL.5.1" names the next one the same way, and
+// the same name is the same place, the same language and the same encode.
+// The episode's own title between the number and the tags is left out too
+// ("Loki.S02E02.Breaking.Brad.1080p..." is the S02E01 "Ouroboros" one's).
+// Empty for a name that numbers no single episode, like a season pack.
+QString QmlSearchBridge::episodeTemplate(const QString &name)
+{
+    static const QRegularExpression ep(QStringLiteral("\\bs(\\d{1,2})[ ._-]*e\\d{1,3}\\b"),
+                                       QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression tags(
+        QStringLiteral("\\b(2160p|1080p|720p|480p|4k|web|webrip|web[ ._-]?dl|bluray|bdrip|hdtv|dsnp|amzn|nf|hmax|atvp)\\b"),
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression seps(QStringLiteral("[ ._-]+"));
+    const auto m = ep.match(name);
+    if (!m.hasMatch()) return {};
+    QString after = name.mid(m.capturedEnd());
+    const auto t = tags.match(after);
+    if (t.hasMatch()) after = after.mid(t.capturedStart());
+    QString out = name.left(m.capturedStart()) + QStringLiteral(" s") + QString::number(m.captured(1).toInt())
+                  + QStringLiteral("e# ") + after;
+    return out.toLower().replace(seps, QStringLiteral(" ")).trimmed();
+}
+
 int QmlSearchBridge::pickNextRelease(const QList<StreamResult> &streams, const QString &torrentName,
                                      const QString &fileName, bool *sameLanguage)
 {
@@ -50,6 +75,7 @@ int QmlSearchBridge::pickNextRelease(const QList<StreamResult> &streams, const Q
     const bool wantNative = native(playing);
     const QString quality = qualityOf(playing);
     const QString group = detectReleaseGroup(torrentName);
+    const QString shape = episodeTemplate(torrentName);
     int best = -1;
     qint64 bestScore = -1;
     for (int i = 0; i < streams.size(); ++i) {
@@ -63,13 +89,19 @@ int QmlSearchBridge::pickNextRelease(const QList<StreamResult> &streams, const Q
         // in English: it had the most seeds. The language outranks the rest.
         const bool same = native(text) == wantNative;
         if (same) score += 1000000000LL;
+        // From the same place: what Stremio does with Torrentio's bingeGroup,
+        // read from the name, since the episode playing need not have come
+        // from an addon.
+        if (!shape.isEmpty() && episodeTemplate(name) == shape) score += 100000000;
         if (!group.isEmpty() && detectReleaseGroup(name).compare(group, Qt::CaseInsensitive) == 0) score += 10000000;
         if (!quality.isEmpty() && qualityOf(text) == quality) score += 1000000;
-        if (s.seeders == 0) score = 0;   // nobody to download it from: only if nothing else
+        // Nobody to download it from, or it never opened here: only if nothing else.
+        const bool dead = s.seeders == 0 || DeadReleases::contains(SearchBridgeUtil::btihFromMagnet(s.magnet));
+        if (dead) score = 0;
         if (score > bestScore) {
             bestScore = score;
             best = i;
-            if (sameLanguage) *sameLanguage = same && s.seeders != 0;
+            if (sameLanguage) *sameLanguage = same && !dead;
         }
     }
     return best;

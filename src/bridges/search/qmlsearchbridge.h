@@ -63,6 +63,9 @@ public:
     // on screen) among an addon's streams, or -1. The same language first: an
     // episode watched dubbed is followed by a dubbed one, whatever has more
     // seeds. Then the same group and quality, then seeds.
+    // A release name with its episode number (and the episode's title) taken
+    // out, to find the next episode from the same uploader; empty for a pack.
+    static QString episodeTemplate(const QString &name);
     // `sameLanguage`: whether the pick is in the language playing and seeded.
     static int pickNextRelease(const QList<StreamResult> &streams, const QString &torrentName,
                                const QString &fileName, bool *sameLanguage = nullptr);

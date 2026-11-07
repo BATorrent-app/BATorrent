@@ -2067,6 +2067,7 @@
   "find_rel_recommended": "Рекомендуємо",
   "find_rel_short": "Не вміщується · бракує %1",
   "find_rel_few_seeds": "%1 · мало сидів",
+  "find_rel_dead_before": "Минулого разу не відкрився",
   "find_rel_seeds": "сидів: %1",
   "find_rel_n_1": "1 реліз",
   "find_rel_n": "релізів: %1",

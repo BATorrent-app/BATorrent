@@ -75,7 +75,13 @@ QtObject {
         return tagged(results).filter(function (r) { return r.fromAddon || relevanceOf(r.name || "") >= 100 })
     }
 
+    // A release that never opened here goes under every other, whatever the
+    // site says of its seeds (it said 7 for a Loki episode nobody seeded).
+    function deadLast(a, b) { return (a.deadBefore === true ? 1 : 0) - (b.deadBefore === true ? 1 : 0) }
+
     function bySeeds(a, b) {
+        var dead = deadLast(a, b)
+        if (dead !== 0) return dead
         var d = (b.seedsN || 0) - (a.seedsN || 0)
         return d !== 0 ? d : a._idx - b._idx
     }
@@ -99,7 +105,7 @@ QtObject {
         if (key === "recommended")
             out.sort(function (a, b) {
                 var pa = a._idx === bestIdx ? 0 : 1, pb = b._idx === bestIdx ? 0 : 1
-                return pa - pb || langTier(a) - langTier(b)
+                return pa - pb || deadLast(a, b) || langTier(a) - langTier(b)
                     || (a.inPack ? 1 : 0) - (b.inPack ? 1 : 0) || bySeeds(a, b)
             })
         else if (key === "size_desc")
@@ -234,7 +240,8 @@ QtObject {
         var pref = (o && o.pref) || "1080p"
         var myLang = !o || o.myLang !== false
         return function (a, b) {
-            return (myLang ? episodeLangTier(a) - episodeLangTier(b) : 0)
+            return deadLast(a, b)
+                || (myLang ? episodeLangTier(a) - episodeLangTier(b) : 0)
                 || (isCam(a) ? 1 : 0) - (isCam(b) ? 1 : 0)
                 || prefRank(a.quality, pref) - prefRank(b.quality, pref)
                 || bySeeds(a, b)
@@ -265,6 +272,8 @@ QtObject {
     // it, otherwise the best quality on offer.
     function mainRelease(rows, pref) {
         var pool = (rows || []).filter(function (r) { return !isCam(r) })
+        var alive = pool.filter(function (r) { return r.deadBefore !== true })
+        if (alive.length > 0) pool = alive
         var wanted = pool.filter(function (r) { return r.quality === pref })
         if (wanted.length > 0) pool = wanted
         pool.sort(function (a, b) {

@@ -2067,6 +2067,7 @@
   "find_rel_recommended": "Empfohlen",
   "find_rel_short": "Passt nicht · %1 fehlen",
   "find_rel_few_seeds": "%1 · wenige Seeds",
+  "find_rel_dead_before": "Ließ sich zuletzt nicht öffnen",
   "find_rel_seeds": "%1 Seeds",
   "find_rel_n_1": "1 Release",
   "find_rel_n": "%1 Releases",

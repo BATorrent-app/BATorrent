@@ -5,6 +5,7 @@
 // QmlSearchBridge: release-name attrs + trust fill.
 
 #include "bridges/search/qmlsearchbridge.h"
+#include "services/discovery/deadreleases.h"
 #include "bridges/search/qmlsearchbridge_util.h"
 #include "torrent/iengine.h"
 #include "services/metadata/audiomode.h"
@@ -131,6 +132,9 @@ void QmlSearchBridge::fillTrust(QVariantMap &m, const QString &name)
     r.source = m.value(QStringLiteral("source")).toString();
     r.seeders = m.value(QStringLiteral("seedsN")).toInt();
     r.sizeBytes = m.value(QStringLiteral("sizeBytes")).toLongLong();
+
+    // It never opened here: what the site says of its seeds is not believed.
+    m["deadBefore"] = DeadReleases::contains(m.value(QStringLiteral("coverHash")).toString());
 
     const auto v = ReleaseTrust::assess(r);
     m["trust"] = ReleaseTrust::tierKey(v.tier);

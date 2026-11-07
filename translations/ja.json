@@ -2067,6 +2067,7 @@
   "find_rel_recommended": "おすすめ",
   "find_rel_short": "入りません · %1 不足",
   "find_rel_few_seeds": "%1 · シード少",
+  "find_rel_dead_before": "前回は開けませんでした",
   "find_rel_seeds": "シード %1",
   "find_rel_n_1": "リリース 1 件",
   "find_rel_n": "リリース %1 件",

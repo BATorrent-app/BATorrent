@@ -8,6 +8,7 @@
 #include "torrent/sessionmanager.h"
 #include "services/metadata/metadataresolver.h"
 #include "services/platform/utils.h"
+#include "services/discovery/deadreleases.h"
 
 #include <QVariantList>
 #include <QVariantMap>
@@ -37,12 +38,22 @@ QVariantList QmlSessionBridge::makeRoomList() const
     return out;
 }
 
+// A release removed after looking for its metadata a while found nobody: the
+// search list and "next episode" keep it at the bottom from then on.
+void QmlSessionBridge::noteIfNeverOpened(int row)
+{
+    const TorrentInfo info = m_session->torrentAt(row);
+    if (info.fetchingMetadata && info.fetchingSecs >= DeadReleases::kMinSearchSecs)
+        DeadReleases::mark(m_session->torrentHashAt(row));
+}
+
 void QmlSessionBridge::removeTorrentByHash(const QString &hash, bool deleteFiles, bool permanent)
 {
     if (hash.isEmpty()) return;
     const int n = m_session->torrentCount();
     for (int i = 0; i < n; ++i) {
         if (m_session->torrentHashAt(i) != hash) continue;
+        noteIfNeverOpened(i);
         m_session->removeTorrent(i, deleteFiles, permanent);
         if (m_selectedIndex == i) { m_selectedIndex = -1; emit selectionChanged(); emit selectionListsChanged(); }
         return;

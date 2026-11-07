@@ -355,4 +355,20 @@ TestCase {
         compare(f.short, 300)
         verify(logic.fitOf(rel({ sizeBytes: 500 }), -1).fits)
     }
+
+    // Loki S02E01's 7-seed Portuguese release never opened, three times, and
+    // stayed on top of the list. One that never opened here goes last.
+    function test_aReleaseThatNeverOpenedGoesLast() {
+        var idx = logic.seasonIndex([ rel({ name: "dead pt", season: 2, episode: 1, quality: "1080p", seedsN: 7,
+                                            audioMode: "dub", native: true, deadBefore: true }),
+                                      rel({ name: "pt", season: 2, episode: 1, quality: "1080p", seedsN: 4,
+                                            audioMode: "dub", native: true }),
+                                      rel({ name: "en", season: 2, episode: 1, quality: "1080p", seedsN: 500 }) ], 2)
+        compare(logic.episodeReleases(idx, 1).map(function (r) { return r.name }), ["pt", "en", "dead pt"])
+        var rows = logic.tagged([ rel({ name: "dead", seedsN: 900, deadBefore: true }), rel({ name: "live", seedsN: 3 }) ])
+        compare(logic.sortRows(rows, "seeds")[0].name, "live")
+        compare(logic.mainRelease(rows, "").name, "live")
+        // all dead: still offered
+        compare(logic.mainRelease([ rel({ name: "only", deadBefore: true }) ], "").name, "only")
+    }
 }

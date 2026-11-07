@@ -73,7 +73,7 @@ void QmlSessionBridge::removeSelectedRows(bool deleteFiles, bool permanent)
     // the grid/list's remove+displaced Transition to settle between them:
     // flagged so the view can skip animating a batch (see LibraryView.qml).
     if (n > 1) { m_bulkRemoveInProgress = true; emit bulkRemoveInProgressChanged(); }
-    for (int r : rows) m_session->removeTorrent(r, deleteFiles, permanent);
+    for (int r : rows) { noteIfNeverOpened(r); m_session->removeTorrent(r, deleteFiles, permanent); }
     if (n > 1) { m_bulkRemoveInProgress = false; emit bulkRemoveInProgressChanged(); }
     m_selectedRows.clear();
     m_selectedIndex = -1;

@@ -2067,6 +2067,7 @@
   "find_rel_recommended": "推荐",
   "find_rel_short": "放不下 · 差 %1",
   "find_rel_few_seeds": "%1 · 做种少",
+  "find_rel_dead_before": "上次没能打开",
   "find_rel_seeds": "%1 做种",
   "find_rel_n_1": "1 个版本",
   "find_rel_n": "%1 个版本",
