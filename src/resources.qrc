@@ -360,6 +360,7 @@
 <file>../src/qml/widgets/DialogStack.qml</file>
 <file>../src/qml/widgets/SpeedGraph.qml</file>
 <file>../src/qml/widgets/WheelScroller.qml</file>
+<file>../src/qml/widgets/PanelResizer.qml</file>
 <file>../src/qml/widgets/PosterThumb.qml</file>
 <file>../src/qml/widgets/ProgressTrack.qml</file>
 <file>../src/qml/widgets/PosterTile.qml</file>

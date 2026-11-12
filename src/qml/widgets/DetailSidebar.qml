@@ -3,7 +3,7 @@
 // See LICENSE file for details
 
 // Grid-mode detail surface: a right-side inspector column with the same six
-// tabs as the bottom panel, reflowed for 340px. The bottom panel stays the
+// tabs as the bottom panel, reflowed for a 340px default width (draggable, see PanelResizer). The bottom panel stays the
 // list-mode surface; exactly one of the two is ever visible, so they can
 // share win.detailTab (which also drives peer polling).
 import QtQuick
@@ -43,19 +43,29 @@ Rectangle {
     // rail that still carries the pin and the way back.
     readonly property bool collapsed: win.detailsShownCollapsed
 
+    // the width the person dragged it to, kept between sessions (HighPriest #42)
+    readonly property int panelWidth: resizer.clamp(resizer.size)
+
     Layout.fillHeight: true
-    Layout.preferredWidth: shown ? (collapsed ? 46 : 340) : 0
+    Layout.preferredWidth: shown ? (collapsed ? 46 : panelWidth) : 0
     // Slides only to collapse or expand. Coming in with the switch from the
     // list it takes its width at once: sliding, it narrowed the grid frame by
     // frame and the cards could be seen re-flowing into their columns.
     Behavior on Layout.preferredWidth {
-        enabled: sidebar.visible
+        enabled: sidebar.visible && !resizer.dragging
         NumberAnimation { duration: Theme.durSlow; easing.type: Theme.easeOut }
     }
     visible: Layout.preferredWidth > 0
     clip: true
     color: Theme.panel
-    Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: Theme.hair }
+    Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: resizer.dragging ? Theme.accent : Theme.hair }
+    PanelResizer {
+        id: resizer
+        visible: !sidebar.collapsed
+        settingsKey: "inspectorWidth"
+        // the grid keeps at least half the row
+        maximum: Math.max(minimum, Math.min(600, Math.floor((sidebar.parent ? sidebar.parent.width : 1200) / 2)))
+    }
 
     // collapsed rail: the panel has to be reachable from its own edge
     ColumnLayout {
@@ -98,7 +108,7 @@ Rectangle {
     // content keeps its full width during the slide so text doesn't reflow
     Item {
         visible: !sidebar.collapsed
-        width: 340
+        width: sidebar.panelWidth
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
