@@ -20,6 +20,14 @@
 #include <QSettings>
 #include <QElapsedTimer>
 #include <QTest>
+#include <QTemporaryDir>
+#include <QDateTime>
+#include <sstream>
+
+#include <libtorrent/create_torrent.hpp>
+#include <libtorrent/magnet_uri.hpp>
+#include <libtorrent/session.hpp>
+#include <libtorrent/torrent_info.hpp>
 
 #include "services/platform/utils.h"
 #include "torrent/types.h"
@@ -2173,4 +2181,79 @@ TEST_CASE("SessionManager: the language setting reaches the engine's words", "[u
     CHECK(Translator::instance().language() == Translator::English);
     CHECK_FALSE(session.applySetting(QStringLiteral("language"), 42));   // no such language
     Translator::instance().setLanguage(before);
+}
+
+// #44: "Add & choose files" on a magnet still fetching in the Add window put
+// it in the library paused, and a paused torrent never fetches its metadata:
+// the Files tab stayed empty. It has to get the file list (and no data), then
+// be paused. A local seeder stands in for the swarm.
+TEST_CASE("SessionManager: a magnet added paused still gets its file list", "[unit][session][magnet]")
+{
+    app();
+    QSettings().setValue("addPublicTrackers", false);   // the seeder is the only peer
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const QString seedDir = tmp.filePath("seed");
+    QDir().mkpath(seedDir + "/bat_choose");
+    for (const char *n : {"a.bin", "b.bin"}) {
+        QFile f(seedDir + "/bat_choose/" + n);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        // new bytes every run: a run that failed midway leaves its torrent saved,
+        // and the same hash would load back as a duplicate
+        QByteArray b(40000, n[0]);
+        const QByteArray salt = QByteArray::number(QDateTime::currentMSecsSinceEpoch());
+        b.replace(0, salt.size(), salt);
+        f.write(b);
+    }
+    lt::file_storage fs;
+    lt::add_files(fs, (seedDir + "/bat_choose").toStdString());
+    lt::create_torrent ct(fs, 16384, lt::create_torrent::v1_only);
+    lt::set_piece_hashes(ct, seedDir.toStdString());
+    std::vector<char> buf;
+    lt::bencode(std::back_inserter(buf), ct.generate());
+    auto ti = std::make_shared<lt::torrent_info>(buf, lt::from_span);
+
+    lt::settings_pack sp;
+    sp.set_str(lt::settings_pack::listen_interfaces, "127.0.0.1:0");
+    sp.set_bool(lt::settings_pack::enable_dht, false);
+    sp.set_bool(lt::settings_pack::enable_lsd, false);
+    sp.set_bool(lt::settings_pack::enable_upnp, false);
+    sp.set_bool(lt::settings_pack::enable_natpmp, false);
+    lt::session seeder(sp);
+    lt::add_torrent_params satp;
+    satp.ti = ti;
+    satp.save_path = seedDir.toStdString();
+    satp.flags |= lt::torrent_flags::seed_mode;
+    seeder.add_torrent(satp);
+    QElapsedTimer t;
+    t.start();
+    while (seeder.listen_port() == 0 && t.elapsed() < 5000) QTest::qWait(20);
+    REQUIRE(seeder.listen_port() != 0);
+
+    const std::string ih = (std::ostringstream() << ti->info_hashes().get_best()).str();
+    const QString hash = QString::fromStdString(ih);
+    const QString uri = QString::fromStdString(lt::make_magnet_uri(*ti))
+                      + "&x.pe=127.0.0.1:" + QString::number(seeder.listen_port());
+
+    SessionManager session;
+    session.stageMagnet(uri);                       // the Add window has it fetching
+    AddOptions opts;
+    opts.savePath = tmp.filePath("dl");
+    opts.paused = true;                             // Add & choose files
+    session.commitStaged(hash, opts);               // before the metadata is in
+    const int i = session.torrentIndexByInfoHash(hash);
+    REQUIRE(i >= 0);
+
+    t.restart();
+    while (session.filesAt(i).empty() && t.elapsed() < 20000) QTest::qWait(50);
+    REQUIRE(session.filesAt(i).size() == 2);        // the file list came
+    t.restart();
+    while (!session.torrentAt(i).paused && t.elapsed() < 5000) QTest::qWait(50);
+    CHECK(session.torrentAt(i).paused);             // and then it held, as asked
+    // and stays held: the check that follows the metadata must not undo it
+    QTest::qWait(4000);
+    CHECK(session.torrentAt(i).paused);
+    CHECK(session.torrentAt(i).totalDone == 0);     // with no data fetched
+    session.removeTorrent(i, false);
+    QSettings().remove("addPublicTrackers");
 }

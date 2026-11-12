@@ -74,3 +74,4 @@ ScrollHint 1.0 ScrollHint.qml
 FileTreeCompute 1.0 FileTreeCompute.qml
 TreeChevron 1.0 TreeChevron.qml
 PanelResizer 1.0 PanelResizer.qml
+SelectWhenAdded 1.0 SelectWhenAdded.qml

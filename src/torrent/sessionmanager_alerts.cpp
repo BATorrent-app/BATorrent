@@ -253,6 +253,12 @@ void SessionManager::onMetadataReceived(const lt::metadata_received_alert *mr)
 
 void SessionManager::handleMetadata(const lt::torrent_handle &h)
 {
+    // Added paused before its metadata: now it has the file list, the pause
+    // the person asked for takes effect.
+    if (m_pauseOnMetadata.erase(h)) {
+        h.pause();
+        h.unset_flags(lt::torrent_flags::upload_mode);
+    }
     // Magnet just got its metadata: file list is now known, so apply
     // the .!bt suffix to each file.
     auto ti = h.torrent_file();

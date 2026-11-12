@@ -526,6 +526,12 @@ private:
     std::map<QString, Staged> m_staged;
     bool isStaged(const lt::torrent_handle &h) const;
     void onStagedMetadata(const lt::torrent_handle &h);
+    // A magnet added paused (or "choose files") before its metadata: a paused
+    // torrent never fetches it, so the file list would never come. It runs in
+    // upload mode (metadata, no pieces) and is paused the moment it arrives.
+    std::set<lt::torrent_handle> m_pauseOnMetadata;
+    void holdUntilMetadata(const lt::torrent_handle &h, const QString &uri,
+                           const QString &hash, const QString &savePath);
     // what a magnet's arriving metadata sets up (.!bt names, private
     // blackout, hash rekey, resume save, threat scan), by handle
     void handleMetadata(const lt::torrent_handle &h);

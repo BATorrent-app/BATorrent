@@ -332,6 +332,7 @@ void SessionManager::removeTorrent(int index, bool deleteFiles, bool permanent)
         m_pendingResumeStripCheck.erase(h);
         m_magnetAddedAt.erase(h);
         m_magnetHashes.erase(h);
+        m_pauseOnMetadata.erase(h);
 
         // "delete files" sends the data to the OS trash instead of erasing it:
         // recoverable removal is a safety net users expect from a desktop app.

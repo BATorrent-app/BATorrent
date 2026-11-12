@@ -99,16 +99,18 @@ Item {
         onChooseFilesRequested: function (hash) {
             if (typeof session === "undefined") return
             root.host.currentPage = 0
-            selectTimer.hash = hash
-            selectTimer.restart()
+            selectTimer.begin(hash)
         }
     }
     // the new torrent reaches the list a moment after it is added
-    Timer {
+    SelectWhenAdded {
         id: selectTimer
-        property string hash: ""
-        interval: 400
-        onTriggered: if (session.selectByInfoHash(hash)) root.host.detailTab = 2
+        trySelect: function (h) {
+            if (!session.selectByInfoHash(h)) return false
+            root.host.selectTorrentByHash(h)    // the grid's own selection too
+            return true
+        }
+        onSelected: root.host.detailTab = 2
     }
     Timer { id: queueTimer; interval: 130; onTriggered: root.processTorrentQueue() }
     Connections {

@@ -50,7 +50,27 @@ void SessionManager::addMagnetWith(const QString &uri, const AddOptions &opts)
     try {
         const QString hash = hashOf(lt::parse_magnet_uri(uri.toStdString()).info_hashes);
         const int i = torrentIndexByInfoHash(hash);
-        if (i >= 0) pauseTorrent(i);
+        if (i < 0) return;
+        const lt::torrent_handle h = m_torrents[i];
+        if (h.is_valid() && h.status().has_metadata) pauseTorrent(i);
+        else holdUntilMetadata(h, uri, hash, opts.savePath);
+    } catch (const std::exception &) {}
+}
+
+void SessionManager::holdUntilMetadata(const lt::torrent_handle &h, const QString &uri,
+                                       const QString &hash, const QString &savePath)
+{
+    if (!h.is_valid()) return;
+    h.unset_flags(lt::torrent_flags::auto_managed);
+    h.set_flags(lt::torrent_flags::upload_mode);
+    h.resume();
+    m_pauseOnMetadata.insert(h);
+    // a restart before the metadata comes back the same way (see loadResumeData)
+    try {
+        lt::add_torrent_params atp = lt::parse_magnet_uri(uri.toStdString());
+        atp.flags &= ~(lt::torrent_flags::auto_managed | lt::torrent_flags::paused);
+        atp.flags |= lt::torrent_flags::upload_mode;
+        persistMagnetParams(atp, hash, savePath);
     } catch (const std::exception &) {}
 }
 
@@ -138,14 +158,23 @@ void SessionManager::commitStaged(const QString &hash, const AddOptions &opts)
                 pr.push_back(static_cast<lt::download_priority_t>(static_cast<std::uint8_t>(p)));
             h.prioritize_files(pr);
         }
-        h.unset_flags(lt::torrent_flags::upload_mode);
-        if (paused) h.pause(); else h.resume();
+        // Paused without metadata it would never get its file list ("Add &
+        // choose files" on a magnet still fetching): it stays in upload mode
+        // until the metadata is in, then pauses.
+        const bool hold = paused && !hasMeta;
+        if (!hold) {
+            h.unset_flags(lt::torrent_flags::upload_mode);
+            if (paused) h.pause(); else h.resume();
+        }
 
         m_torrents.push_back(h);
         m_magnetHashes[h] = hash;
         incrementTorrentCount();
         if (hasMeta) {
             handleMetadata(h);              // .!bt names, private torrents, resume save, scan
+        } else if (hold) {
+            m_magnetAddedAt[h] = QDateTime::currentSecsSinceEpoch();
+            holdUntilMetadata(h, st.uri, hash, savePath);
         } else {
             m_magnetAddedAt[h] = QDateTime::currentSecsSinceEpoch();
             lt::add_torrent_params atp = lt::parse_magnet_uri(st.uri.toStdString());

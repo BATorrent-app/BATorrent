@@ -349,6 +349,8 @@ void SessionManager::loadResumeData()
                 (std::ostringstream() << atp.info_hashes.get_best()).str());
             m_magnetHashes[h] = hash;
             m_magnetAddedAt[h] = QDateTime::currentSecsSinceEpoch();
+            // added paused while still fetching (holdUntilMetadata)
+            if (atp.flags & lt::torrent_flags::upload_mode) m_pauseOnMetadata.insert(h);
         }
         if (recoveredFromCorrupt) {
             h.force_recheck();
