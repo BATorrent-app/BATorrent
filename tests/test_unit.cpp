@@ -1918,6 +1918,83 @@ TEST_CASE("buildFileTree groups files under folders without losing their index",
         for (const auto &r : rows) if (!r.isDir) ++files;
         CHECK(files == 2);             // the empty path contributes nothing
     }
+
+    SECTION("every row carries its path from the root, the key a folder folds under") {
+        const auto rows = buildFileTree({ "Show/S01/e01.mkv" });
+        REQUIRE(rows.size() == 3);
+        CHECK(rows[0].path == "Show");
+        CHECK(rows[1].path == "Show/S01");
+        CHECK(rows[2].path == "Show/S01/e01.mkv");
+    }
+
+#ifdef Q_OS_WIN
+    SECTION("libtorrent's native separator groups like '/' does") {
+        const auto rows = buildFileTree({ "Season 1\\e01.mkv", "Season 1\\e02.mkv" });
+        REQUIRE(rows.size() == 3);
+        CHECK(rows[0].isDir);
+        CHECK(rows[0].name == "Season 1");
+        CHECK(rows[1].path == "Season 1/e01.mkv");
+    }
+#endif
+}
+
+TEST_CASE("rollUpFileTree sums a folder over everything under it", "[filetree]")
+{
+    SECTION("a file row carries its own numbers") {
+        const auto rows = buildFileTree({ "movie.mkv" });
+        const auto t = rollUpFileTree(rows, { { 100, 40, 4 } });
+        REQUIRE(t.size() == 1);
+        CHECK(t[0].size == 100);
+        CHECK(t[0].done == 40);
+        CHECK(t[0].files == 1);
+        CHECK(t[0].wanted == 1);
+        CHECK(t[0].priority == 4);
+    }
+
+    SECTION("a folder adds up its files, and a skipped one is not wanted") {
+        const auto rows = buildFileTree({ "S1/e01.mkv", "S1/e02.mkv" });
+        const auto t = rollUpFileTree(rows, { { 100, 100, 4 }, { 300, 0, 0 } });
+        CHECK(t[0].size == 400);
+        CHECK(t[0].done == 100);
+        CHECK(t[0].files == 2);
+        CHECK(t[0].wanted == 1);
+        CHECK(t[0].priority == -1);    // normal and skip: mixed
+    }
+
+    SECTION("a folder whose files agree shows that priority") {
+        const auto rows = buildFileTree({ "S1/e01.mkv", "S1/e02.mkv" });
+        CHECK(rollUpFileTree(rows, { { 1, 0, 0 }, { 1, 0, 0 } })[0].priority == 0);
+    }
+
+    SECTION("an outer folder counts its subfolders, a sibling stays out") {
+        // Show/ S01/ e01, Show/ S01/ e02, Show/ notes.txt, other.txt
+        const auto rows = buildFileTree({ "Show/S01/e01.mkv", "Show/S01/e02.mkv", "Show/notes.txt", "other.txt" });
+        const auto t = rollUpFileTree(rows, { { 10, 0, 4 }, { 20, 0, 4 }, { 1, 0, 0 }, { 5, 0, 4 } });
+        REQUIRE(rows[0].name == "Show");
+        REQUIRE(rows[1].name == "S01");
+        CHECK(t[0].size == 31);
+        CHECK(t[0].files == 3);
+        CHECK(t[0].wanted == 2);
+        CHECK(t[1].size == 30);
+        CHECK(t[1].files == 2);
+        CHECK(t[1].priority == 4);
+        CHECK(t[rows.size() - 1].size == 5);
+    }
+
+    SECTION("the file index, not the row, picks the numbers") {
+        const auto rows = buildFileTree({ "A/one.mkv", "B/two.mkv", "A/three.mkv" });
+        const auto t = rollUpFileTree(rows, { { 1, 0, 4 }, { 2, 0, 4 }, { 4, 0, 4 } });
+        REQUIRE(rows[0].name == "A");
+        CHECK(t[0].size == 5);         // one + three, interleaved with B's file
+    }
+
+    SECTION("a file the leaves don't cover counts as nothing") {
+        const auto rows = buildFileTree({ "A/one.mkv", "A/two.mkv" });
+        const auto t = rollUpFileTree(rows, { { 7, 0, 4 } });
+        CHECK(t[0].size == 7);
+        CHECK(t[0].files == 1);
+        CHECK(t[2].files == 0);
+    }
 }
 
 TEST_CASE("orphanCacheFiles only names files nothing refers to", "[metadata][cache]")

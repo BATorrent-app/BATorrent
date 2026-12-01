@@ -88,10 +88,15 @@ void QmlSessionBridge::renameSelectedFile(int fileIndex, const QString &newName)
     emit selectionChanged(); emit selectionListsChanged();
 }
 
-void QmlSessionBridge::setSelectedFilePriority(int fileIndex, int priority)
+void QmlSessionBridge::setSelectedFilesPriority(const QVariantList &fileIndices, int priority)
 {
-    if (!hasSelection()) return;
-    m_session->setFilePriority(m_selectedIndex, fileIndex, priority);
+    if (!hasSelection() || priority < 0 || priority > 7) return;
+    const int count = int(m_session->filesAt(m_selectedIndex).size());
+    for (const QVariant &v : fileIndices) {
+        bool ok = false;
+        const int i = v.toInt(&ok);
+        if (ok && i >= 0 && i < count) m_session->setFilePriority(m_selectedIndex, i, priority);
+    }
     emit selectionChanged(); emit selectionListsChanged();
 }
 

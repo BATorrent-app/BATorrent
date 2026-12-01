@@ -561,16 +561,29 @@ TEST_CASE("Session bridge: a loaded torrent exposes and mutates files/trackers",
     REQUIRE_FALSE(bridge.selectedHash().isEmpty());
     REQUIRE_FALSE(bridge.selectedSize().isEmpty());
 
+    // bat_fixture/ { a.txt, sub/ { b.txt } }: the files tab is a tree
     QVariantList files = bridge.selectedFiles();
-    REQUIRE(files.size() == 2);
+    REQUIRE(files.size() == 4);
+    REQUIRE(bridge.selectedFileCount() == 2);
+    const QVariantMap root = files.value(0).toMap();
+    CHECK(root.value("dir").toBool());
+    CHECK(root.value("files").toInt() == 2);
+    CHECK(root.value("wanted").toInt() == 2);
 
     const int trackers0 = bridge.selectedTrackers().size();
     REQUIRE(trackers0 >= 1);                              // the tracker baked in at create
 
     // --- per-file priority ---
-    bridge.setSelectedFilePriority(0, 0);                 // Skip file 0
+    // --- a folder's priority goes to every file under it ---
+    bridge.setSelectedFilesPriority({ 0, 1, 99, -1 }, 0);   // out-of-range indices are ignored
     REQUIRE(pumpUntil([&] {
-        return bridge.selectedFiles().value(0).toMap().value("priority").toInt() == 0;
+        const QVariantMap r = bridge.selectedFiles().value(0).toMap();
+        return r.value("priority").toInt() == 0 && r.value("wanted").toInt() == 0;
+    }));
+    bridge.setSelectedFilesPriority({ 0 }, 4);
+    REQUIRE(pumpUntil([&] {
+        const QVariantMap r = bridge.selectedFiles().value(0).toMap();
+        return r.value("priority").toInt() == -1 && r.value("wanted").toInt() == 1;
     }));
 
     // --- add / remove tracker ---

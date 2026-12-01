@@ -22,7 +22,7 @@ Rectangle {
             tabCounts = ["", "", "", "", "", ""]
             return
         }
-        tabCounts = ["", String(session.selectedPeers), String(session.selectedFiles.length),
+        tabCounts = ["", String(session.selectedPeers), String(session.selectedFileCount()),
                      String(session.selectedTrackers.length), "", ""]
     }
     Connections {

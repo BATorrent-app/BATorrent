@@ -396,7 +396,8 @@ public:
     Q_INVOKABLE void addTrackerToSelected(const QString &url);
     Q_INVOKABLE void removeTrackerFromSelected(const QString &url);
     Q_INVOKABLE void renameSelectedFile(int fileIndex, const QString &newName);
-    Q_INVOKABLE void setSelectedFilePriority(int fileIndex, int priority);
+    Q_INVOKABLE void setSelectedFilesPriority(const QVariantList &fileIndices, int priority);
+    Q_INVOKABLE int selectedFileCount() const;
     Q_INVOKABLE void copySelectedName();
     Q_INVOKABLE void openSelectedFile();
     Q_INVOKABLE void copySelectedContentPath();

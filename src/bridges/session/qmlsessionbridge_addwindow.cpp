@@ -94,7 +94,8 @@ QVariantMap QmlSessionBridge::buildPreview(const QString &name, const QString &i
     files.reserve(rows.size());
     for (const FileTreeRow &r : rows) {
         QVariantMap f;
-        f["path"]  = r.name;
+        f["name"]  = r.name;
+        f["path"]  = r.path;
         f["dir"]   = r.isDir;
         f["depth"] = r.depth;
         f["fileIndex"] = r.fileIndex;

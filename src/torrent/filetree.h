@@ -9,10 +9,11 @@
 #include <QString>
 #include <QStringList>
 
-// One row of the add-torrent file list: folders and files in one flat run,
+// One row of a torrent's file list: folders and files in one flat run,
 // which is what a ListView can draw and what `depth` is for.
 struct FileTreeRow {
     QString name;        // the last path segment, not the whole path
+    QString path;        // from the torrent root, '/'-separated: a folder's stable key
     int depth = 0;
     bool isDir = false;
     int fileIndex = -1;  // index into the torrent's own file order; -1 on folders
@@ -29,5 +30,23 @@ struct FileTreeRow {
 // author's, and sorting would reshuffle episode lists that are only correct
 // unpadded. Each folder still appears once, however the paths interleave.
 QList<FileTreeRow> buildFileTree(const QStringList &paths);
+
+struct FileTreeLeaf {
+    qint64 size = 0;
+    qint64 done = 0;
+    int priority = 4;
+};
+
+struct FileTreeTotals {
+    qint64 size = 0;
+    qint64 done = 0;
+    int files = 0;
+    int wanted = 0;      // files not set to skip
+    int priority = -1;   // the one priority every file under it shares, -1 when they differ
+};
+
+// Per row of `rows`: a file's own numbers, a folder's summed over everything
+// under it. `leaves` is indexed by fileIndex; an index it lacks counts as nothing.
+QList<FileTreeTotals> rollUpFileTree(const QList<FileTreeRow> &rows, const QList<FileTreeLeaf> &leaves);
 
 #endif // TORRENT_FILETREE_H

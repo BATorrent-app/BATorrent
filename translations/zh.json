@@ -628,6 +628,7 @@
   "priority_high": "高",
   "priority_low": "低",
   "priority_normal": "普通",
+  "priority_mixed": "混合",
   "priority_skip": "跳过",
   "prompt_add_tag_title": "添加标签",
   "prompt_add_tracker_title": "添加 Tracker",

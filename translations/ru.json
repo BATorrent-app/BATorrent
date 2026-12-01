@@ -628,6 +628,7 @@
   "priority_high": "Высокий",
   "priority_low": "Низкий",
   "priority_normal": "Обычный",
+  "priority_mixed": "Разная",
   "priority_skip": "Пропустить",
   "prompt_add_tag_title": "Добавить метку",
   "prompt_add_tracker_title": "Добавить трекер",

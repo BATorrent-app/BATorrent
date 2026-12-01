@@ -198,7 +198,8 @@
 <file>../src/qml/dialogs/RemoveDialog.qml</file>
 <file>../src/qml/dialogs/GameActionDialog.qml</file>
 <file>../src/qml/dialogs/MediaGuardDialog.qml</file>
-<file>../src/qml/dialogs/FileTreeCompute.qml</file>
+<file>../src/qml/widgets/FileTreeCompute.qml</file>
+<file>../src/qml/widgets/TreeChevron.qml</file>
 <file>../src/qml/dialogs/AddDownloadDialog.qml</file>
 <file>../src/qml/dialogs/AddFileGroup.qml</file>
 <file>../src/qml/dialogs/AddFileTree.qml</file>

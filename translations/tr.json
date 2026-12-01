@@ -628,6 +628,7 @@
   "priority_high": "Yüksek",
   "priority_low": "Düşük",
   "priority_normal": "Normal",
+  "priority_mixed": "Karışık",
   "priority_skip": "Atla",
   "prompt_add_tag_title": "Etiket ekle",
   "prompt_add_tracker_title": "İzleyici ekle",

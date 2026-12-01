@@ -5,6 +5,7 @@
 // QmlSessionBridge: selected torrent detail panels (peers/files/trackers/pieces).
 
 #include "bridges/session/qmlsessionbridge.h"
+#include "torrent/filetree.h"
 #include "torrent/sessionmanager.h"
 #include "services/integrations/geoip.h"
 #include "services/platform/utils.h"
@@ -78,17 +79,40 @@ QVariantList QmlSessionBridge::selectedFiles() const
 {
     QVariantList out;
     if (!hasSelection()) return out;
-    auto files = m_session->filesAt(m_selectedIndex);
-    out.reserve(files.size());
+    const auto files = m_session->filesAt(m_selectedIndex);
+    QStringList paths;
+    QList<FileTreeLeaf> leaves;
+    paths.reserve(int(files.size()));
+    leaves.reserve(int(files.size()));
     for (const auto &f : files) {
+        paths << f.path;
+        leaves << FileTreeLeaf{ f.size, qint64(double(f.progress) * double(f.size)), f.priority };
+    }
+    const auto rows = buildFileTree(paths);
+    const auto totals = rollUpFileTree(rows, leaves);
+    out.reserve(rows.size());
+    for (int i = 0; i < rows.size(); ++i) {
+        const FileTreeRow &r = rows.at(i);
+        const FileTreeTotals &t = totals.at(i);
         QVariantMap m;
-        m["path"]     = f.path;
-        m["size"]     = formatSize(f.size);
-        m["progress"] = f.progress;
-        m["priority"] = f.priority;
+        m["name"]      = r.name;
+        m["path"]      = r.isDir ? r.path : files[size_t(r.fileIndex)].path;   // native: what a rename edits
+        m["dir"]       = r.isDir;
+        m["depth"]     = r.depth;
+        m["fileIndex"] = r.fileIndex;
+        m["size"]      = formatSize(t.size);
+        m["progress"]  = t.size > 0 ? double(t.done) / double(t.size) : 0.0;
+        m["priority"]  = t.priority;
+        m["files"]     = t.files;
+        m["wanted"]    = t.wanted;
         out << m;
     }
     return out;
+}
+
+int QmlSessionBridge::selectedFileCount() const
+{
+    return hasSelection() ? int(m_session->filesAt(m_selectedIndex).size()) : 0;
 }
 
 QVariantList QmlSessionBridge::selectedTrackers() const

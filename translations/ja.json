@@ -628,6 +628,7 @@
   "priority_high": "高",
   "priority_low": "低",
   "priority_normal": "通常",
+  "priority_mixed": "混在",
   "priority_skip": "スキップ",
   "prompt_add_tag_title": "タグを追加",
   "prompt_add_tracker_title": "トラッカーを追加",

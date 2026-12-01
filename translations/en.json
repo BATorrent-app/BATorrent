@@ -628,6 +628,7 @@
   "priority_high": "High",
   "priority_low": "Low",
   "priority_normal": "Normal",
+  "priority_mixed": "Mixed",
   "priority_skip": "Skip",
   "prompt_add_tag_title": "Add tag",
   "prompt_add_tracker_title": "Add tracker",
