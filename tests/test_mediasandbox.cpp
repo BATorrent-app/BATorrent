@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
 #include <QTemporaryDir>
 
 #include "ipc/mediasandbox.h"
@@ -38,6 +39,14 @@ TEST_CASE("the profile denies by default and grants only code", "[unit][sandbox]
     CHECK_FALSE(p.contains("file-write"));
     CHECK_FALSE(p.contains("ipc-posix-shm-write-create"));
     CHECK_FALSE(p.contains("AGX"));
+}
+
+TEST_CASE("the profile lets the child reach CoreAudio and no other service", "[unit][sandbox]")
+{
+    const QString p = profile(Grant{});
+    CHECK(p.contains("\"com.apple.audio.audiohald\""));
+    CHECK(p.contains("\"com.apple.audio.AudioComponentRegistrar\""));
+    CHECK(p.count("mach-lookup") == 1);
 }
 
 TEST_CASE("an install path cannot rewrite the sandbox", "[unit][sandbox][security]")
@@ -174,6 +183,29 @@ TEST_CASE("a confined process is refused everything but its code and its ring",
     CHECK_FALSE(bits & ShmCreateAllowed);
     CHECK(ring->constData()[0] == 42);   // the child's write landed in the UI's view
     CHECK_FALSE(QFile::exists(root + "/dropped.bin"));
+}
+
+// sandbox-exec compiles the same SBPL that sandbox_init does, and an exec'd
+// afplay sidesteps CoreAudio's refusal to run in a forked, never-exec'd child.
+static int afplayExit(const QString &sbpl)
+{
+    const QString sound = QStringLiteral("/System/Library/Sounds/Tink.aiff");
+    const QStringList play = { QStringLiteral("/usr/bin/afplay"), QStringLiteral("-v"), QStringLiteral("0"), sound };
+    QProcess proc;
+    if (sbpl.isEmpty()) proc.start(play.first(), play.mid(1));
+    else proc.start(QStringLiteral("/usr/bin/sandbox-exec"), QStringList{ QStringLiteral("-p"), sbpl } + play);
+    if (!proc.waitForFinished(15000)) return -1;
+    return proc.exitStatus() == QProcess::NormalExit ? proc.exitCode() : -1;
+}
+
+TEST_CASE("a confined process still plays sound", "[integration][sandbox]")
+{
+    if (!QFile::exists(QStringLiteral("/usr/bin/sandbox-exec")) || afplayExit({}) != 0)
+        SKIP("no audio output on this machine");
+    Grant g;
+    g.readTrees = { QStringLiteral("/System"), QStringLiteral("/usr/lib"), QStringLiteral("/usr/bin") };
+    const QString p = profile(g) + QStringLiteral("(allow process-exec (literal \"/usr/bin/afplay\"))\n");
+    CHECK(afplayExit(p) == 0);
 }
 
 #endif

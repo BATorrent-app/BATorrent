@@ -39,7 +39,11 @@ QString profile(const Grant &grant)
         " (ipc-posix-name-regex #\"^/batm[0-9a-f]+$\"))\n"
         // VideoToolbox decodes in Apple's own XPC service; the child only maps
         // the IOSurfaces it hands back. The GPU driver (AGX*) stays closed.
-        "(allow iokit-open (iokit-user-client-class \"IOSurfaceRootUserClient\"))\n");
+        "(allow iokit-open (iokit-user-client-class \"IOSurfaceRootUserClient\"))\n"
+        // Sound plays in the child too: without these two CoreAudio fails
+        // without a word and every video is silent.
+        "(allow mach-lookup (global-name \"com.apple.audio.audiohald\""
+        " \"com.apple.audio.AudioComponentRegistrar\"))\n");
 
     QStringList trees;
     for (const QString &t : grant.readTrees) {
