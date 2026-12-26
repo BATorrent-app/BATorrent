@@ -258,6 +258,7 @@ void QmlSearchBridge::playFoundEpisode(const QVariantMap &next)
     const QString magnet = next.value(QStringLiteral("magnet")).toString();
     const QString hash = SearchBridgeUtil::btihFromMagnet(magnet);
     if (hash.isEmpty()) return;
+    const bool hadIt = m_session->torrentIndexByInfoHash(hash) >= 0;
     m_session->addMagnet(magnet, m_savePath, next.value(QStringLiteral("show")).toString(),
                          static_cast<int>(ContentType::Series));
     emit addedTorrent(hash);
@@ -268,4 +269,9 @@ void QmlSearchBridge::playFoundEpisode(const QVariantMap &next)
     target[QStringLiteral("season")] = next.value(QStringLiteral("season"));
     target[QStringLiteral("episode")] = next.value(QStringLiteral("episode"));
     emit prepareAndWatch(hash, next.value(QStringLiteral("show")).toString(), target);
+    // The wait picks the file once the metadata is in; a wait that ends first
+    // (closed, or nobody seemed to share it) left a Loki season pack to fetch
+    // all 34 GB. This keeps it to the episode whenever the metadata comes.
+    target.insert(QStringLiteral("hadTorrent"), hadIt);
+    emit pickFileWhenReady(hash, target);
 }

@@ -1981,6 +1981,7 @@ TEST_CASE("Search bridge: another release after the next episode's had nobody", 
     DeadReleases::clear();
     ContentLanguage::followApp();
 }
+
 // Too slow is not dead: another release is offered, and the slow one keeps
 // its place in the lists.
 TEST_CASE("Search bridge: another release for a slow next episode does not mark it", "[bridge][search][next]")
@@ -2013,3 +2014,72 @@ TEST_CASE("Search bridge: another release for a slow next episode does not mark 
     ContentLanguage::followApp();
 }
 
+// "Next episode" after a dubbed Loki S02E01 fetched a 34 GB 4K pack: its
+// Torrentio title listed Portuguese among its subtitles ("Multi Subs / ..."),
+// read as a dub. Flags after "Multi Subs" are subtitles, not the audio.
+TEST_CASE("Search bridge: subtitle flags do not make a release a dub", "[bridge][search][next]")
+{
+    app();
+    ContentLanguage::set(Translator::Portuguese);
+    DeadReleases::clear();
+    auto stream = [](const QString &name, int seeds, const QString &title) {
+        StreamResult s;
+        s.torrentName = name; s.title = title; s.fileName = name + QStringLiteral(".mkv");
+        s.magnet = QStringLiteral("magnet:?xt=urn:btih:") + QString::number(qHash(name), 16);
+        s.seeders = seeds;
+        return s;
+    };
+    const QString br = QStringLiteral("\U0001F1E7\U0001F1F7"), pt = QStringLiteral("\U0001F1F5\U0001F1F9"),
+                  gb = QStringLiteral("\U0001F1EC\U0001F1E7");
+    const QString pack4k = QStringLiteral("Loki (2023) Season 2 (S02E01-E06) (2160p DSNP WEB-DL x265 DV HDR10) "
+                                          "(Multilingual-MultiSubs) (elladajarek)");
+    const QList<StreamResult> firstAnswer = {
+        stream(pack4k, 14, pack4k + QStringLiteral("\nLoki S02E02 Breaking Brad.mkv\nMulti Subs / ") + gb
+                               + QStringLiteral(" / ") + pt + QStringLiteral(" / ") + br),
+        stream(QStringLiteral("Loki.S02E02.Breaking.Brad.1080p.DSNP.WEB-DL.DDP5.1.H.264-NTb"), 10,
+               QStringLiteral("Loki.S02E02.Breaking.Brad.1080p.DSNP.WEB-DL.DDP5.1.H.264-NTb")),
+    };
+    bool same = true;
+    CHECK(QmlSearchBridge::pickNextRelease(firstAnswer, QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1"),
+                                           QStringLiteral("Loki S02E01.mkv"), &same) == 1);
+    CHECK_FALSE(same);   // nothing dubbed here: wait for the other addons
+
+    // flags after "Dual Audio" are still the audio
+    const QList<StreamResult> dual = {
+        stream(QStringLiteral("Loki.S02E02.1080p.WEB-DL.5.1"), 3,
+               QStringLiteral("Loki.S02E02.1080p.WEB-DL.5.1\nDual Audio / ") + gb + QStringLiteral(" / ") + pt),
+    };
+    CHECK(QmlSearchBridge::pickNextRelease(dual, QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1"),
+                                           QStringLiteral("Loki S02E01.mkv"), &same) == 0);
+    CHECK(same);
+    ContentLanguage::followApp();
+}
+
+// The same 34 GB pack fetched every file: the wait that would have narrowed it
+// to the episode ended before the metadata came. The episode is asked for on
+// its own as well, for whenever the metadata arrives.
+TEST_CASE("Search bridge: a next episode from a pack fetches only that episode", "[bridge][search][next]")
+{
+    app();
+    SessionManager session;
+    QmlSearchBridge search(&session);
+    QSignalSpy pick(&search, &QmlSearchBridge::pickFileWhenReady);
+    QSignalSpy watch(&search, &QmlSearchBridge::prepareAndWatch);
+    QVariantMap next;
+    next[QStringLiteral("show")] = QStringLiteral("Loki");
+    next[QStringLiteral("season")] = 2;
+    next[QStringLiteral("episode")] = 2;
+    next[QStringLiteral("magnet")] = QStringLiteral("magnet:?xt=urn:btih:552c38040353bac55744f1dd86f8932bd7f3a899&dn=Loki");
+    next[QStringLiteral("fileIdx")] = 1;
+    next[QStringLiteral("fileName")] = QStringLiteral("Loki S02E02 Breaking Brad.mkv");
+    search.playFoundEpisode(next);
+    REQUIRE(watch.count() == 1);
+    REQUIRE(pick.count() == 1);
+    CHECK(pick.first().at(0).toString().toLower() == QStringLiteral("552c38040353bac55744f1dd86f8932bd7f3a899"));
+    const QVariantMap target = pick.first().at(1).toMap();
+    CHECK(target.value(QStringLiteral("fileIdx")).toInt() == 1);
+    CHECK(target.value(QStringLiteral("episode")).toInt() == 2);
+    CHECK_FALSE(target.value(QStringLiteral("hadTorrent")).toBool());
+    const int row = session.torrentIndexByInfoHash(QStringLiteral("552c38040353bac55744f1dd86f8932bd7f3a899"));
+    if (row >= 0) session.removeTorrent(row, false);
+}

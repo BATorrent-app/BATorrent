@@ -160,7 +160,10 @@ void QmlSearchBridge::activateResult(int index, bool force)
         if (watch) {
             emit prepareAndWatch(hash, m_workTitle.isEmpty() ? name : m_workTitle, target);
             m_watchSeason = m_watchEpisode = -1;
-        } else if (rm.value(QStringLiteral("inPack")).toBool() && !target.isEmpty()) {
+        }
+        // An episode from a pack is only that file, also when the wait for it
+        // ends before the metadata comes (then nothing else would narrow it).
+        if (rm.value(QStringLiteral("inPack")).toBool() && !target.isEmpty()) {
             // an addon row stands for one episode, not the whole pack it sits in
             target.insert(QStringLiteral("hadTorrent"), hadIt);
             emit pickFileWhenReady(hash, target);

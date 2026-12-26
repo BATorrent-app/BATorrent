@@ -88,9 +88,14 @@ void QmlSearchBridge::fillMediaAttrs(QVariantMap &m, const QString &name)
     QStringList langs;
     auto add = [&](const QString &c) { if (!langs.contains(c)) langs << c; };
     const bool dubbed = has("\\bdublado\\b|\\bdubbed\\b|\\bdual[ ._-]?(a|á)udio\\b|\\bnacional\\b|\\bdub\\b");
-    // Torrentio and its kind mark a stream's languages with flags in its title.
+    // Torrentio and its kind mark a stream's languages with flags in its title,
+    // after "Dual Audio" or "Multi Audio". After "Multi Subs" the flags are the
+    // subtitles: a 4K Loki pack with Portuguese among its subtitles was taken
+    // for a dub, and "next episode" fetched it after a dubbed episode.
+    const bool flagsAreSubs = has("multi[ ._-]?subs?\\b");
     if (has("dublado|nacional|\\bpt[ ._-]?br\\b|\\bptbr\\b|portugu[eê]s|\\btuga\\b|leg(endado)?[ ._-]?pt")
-        || name.contains(QStringLiteral("\U0001F1E7\U0001F1F7")) || name.contains(QStringLiteral("\U0001F1F5\U0001F1F9")))
+        || (!flagsAreSubs && (name.contains(QStringLiteral("\U0001F1E7\U0001F1F7"))
+                              || name.contains(QStringLiteral("\U0001F1F5\U0001F1F9")))))
         add(QStringLiteral("PT"));
     if (has("\\bcastellano\\b|espa[nñ]ol|\\blatino\\b|\\bspanish\\b|\\besp\\b")) add(QStringLiteral("ES"));
     if (has("\\bgerman\\b|deutsch|\\bger\\b")) add(QStringLiteral("DE"));
