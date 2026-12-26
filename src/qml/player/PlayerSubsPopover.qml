@@ -92,7 +92,7 @@ Item {
     }
 
     // ---- online search ----
-    readonly property var langCodes: ["pt", "en", "es", "fr", "de", "it", "ru", "ja", "zh"]
+    readonly property var langCodes: ["pt", "en", "es", "fr", "de", "it", "pl", "ru", "ja", "zh"]
     property var subLangs: {
         var s = (typeof settings !== "undefined") ? settings.get("subtitleLangs") : ""
         if (s && s.length > 0) {

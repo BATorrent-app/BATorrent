@@ -61,7 +61,7 @@ that touch the real gate still rebuild).
 | **Build & Release → build-\*** | Linux AppImage, Windows installer, macOS DMG artifacts upload |
 | **Build & Release → qml-smoke** | Offscreen boot has no QML load/type errors; Qt Quick Test (`test_qml`) passes |
 | **Build & Release → release** | Only on `v*` tags; needs test + qml-smoke + all three platform builds |
-| **i18n parity** | `scripts/check-i18n-parity.py` exits 0 (all 9 locales, no missing keys) |
+| **i18n parity** | `scripts/check-i18n-parity.py` exits 0 (every locale bundled, no missing keys) |
 | Deep scanners | Informational / debt burn-down — red here does **not** mean “do not merge” unless you opted in with `ci-deep` |
 
 Concurrency: one run per workflow + event + ref; superseded PR/dispatch runs

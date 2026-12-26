@@ -734,6 +734,23 @@ TEST_CASE("Settings bridge: split mode coerces UI bools too", "[bridge][settings
     QSettings().sync();
 }
 
+TEST_CASE("Settings bridge: a Polish subtitle choice outlives a restart", "[bridge][settings][persist]")
+{
+    app();
+    {
+        QmlSettingsBridge sb(nullptr, nullptr);
+        sb.set(QStringLiteral("subLangs"), QStringLiteral("pl,en"));   // Settings: auto-subtitle order
+        sb.set(QStringLiteral("subtitleLangs"), QStringLiteral("pl"));  // player: online search pick
+    }
+    QmlSettingsBridge fresh(nullptr, nullptr);
+    REQUIRE(fresh.get(QStringLiteral("subLangs")).toString() == QLatin1String("pl,en"));
+    REQUIRE(fresh.get(QStringLiteral("subtitleLangs")).toString() == QLatin1String("pl"));
+
+    QSettings().remove(QStringLiteral("subLangs"));
+    QSettings().remove(QStringLiteral("subtitleLangs"));
+    QSettings().sync();
+}
+
 // ============================================================================
 //  playFile / streamUrl / clearResume: behaviour that broke before
 // ============================================================================

@@ -86,7 +86,7 @@ Wenn du ein [Real-Debrid](https://real-debrid.com)- oder [TorBox](https://torbox
 - **Hinzufügen.** Füge einen Magnet, einen Link oder einen Info-Hash überall mit Strg+V ein. RSS mit Regex-Filtern, ein überwachter Ordner, Drag and Drop und normale HTTP/HTTPS-Downloads.
 - **Fernsteuerung.** Eine WebUI, die du auf dem Handy öffnest, indem du einen QR-Code scannst. Der Code wird auf deinem Rechner erzeugt.
 - **Organisieren.** Kategorien und Tags, automatisches Entpacken von Archiven, Ratio- und Zeitlimits, ein Bandbreitenplan nach Stunde und Tag und eine alternative Geschwindigkeit (die Schildkröte) nur einen Klick entfernt.
-- **Aussehen.** Sieben Themes, jedes mit eigener Schrift und eigenen Grafiken, oder ein eigenes; ein schlichter Hintergrund, die Grafik des Themes oder dein eigenes Bild. Eine Befehlspalette auf Strg/⌘+K. Neun Sprachen und eine kurze Einrichtung beim ersten Start.
+- **Aussehen.** Sieben Themes, jedes mit eigener Schrift und eigenen Grafiken, oder ein eigenes; ein schlichter Hintergrund, die Grafik des Themes oder dein eigenes Bild. Eine Befehlspalette auf Strg/⌘+K. Zehn Sprachen und eine kurze Einrichtung beim ersten Start.
 
 <p align="center">
   <img src="docs/images/themes.jpg" alt="Der Tab Downloads in den sieben Themes: Default, Cinema, Light, Midnight, Sakura, Dark Star und Matrix" width="900">

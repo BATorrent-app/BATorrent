@@ -86,7 +86,7 @@ Si tienes una cuenta de [Real-Debrid](https://real-debrid.com) o [TorBox](https:
 - **Añadir cosas.** Pega un magnet, un enlace o un info-hash en cualquier parte con Ctrl+V. RSS con filtros regex, una carpeta vigilada, arrastrar y soltar, y descargas HTTP/HTTPS normales.
 - **Control remoto.** Una WebUI que abres en el móvil escaneando un código QR. El código se genera en tu equipo.
 - **Organización.** Categorías y etiquetas, extracción automática de archivos comprimidos, límites de ratio y de tiempo, un horario de ancho de banda por hora y día, y una velocidad alternativa (la tortuga) a un clic.
-- **Apariencia.** Siete temas, cada uno con su propia tipografía y arte, o uno tuyo; un fondo limpio, el arte del tema o una imagen tuya. Una paleta de comandos con Ctrl/⌘+K. Nueve idiomas, y una configuración breve la primera vez que la abres.
+- **Apariencia.** Siete temas, cada uno con su propia tipografía y arte, o uno tuyo; un fondo limpio, el arte del tema o una imagen tuya. Una paleta de comandos con Ctrl/⌘+K. Diez idiomas, y una configuración breve la primera vez que la abres.
 
 <p align="center">
   <img src="docs/images/themes.jpg" alt="La pestaña Descargas en los siete temas: Default, Cinema, Light, Midnight, Sakura, Dark Star y Matrix" width="900">

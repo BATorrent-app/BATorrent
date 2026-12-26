@@ -14,7 +14,7 @@ const char *kKey = "contentLanguage";
 
 bool inRange(int v)
 {
-    return v >= static_cast<int>(Translator::English) && v <= static_cast<int>(Translator::Turkish);
+    return v >= 0 && v < Translator::kLanguageCount;
 }
 }
 
@@ -51,50 +51,17 @@ bool ContentLanguage::followsApp()
 
 QString ContentLanguage::releaseTag(Translator::Language lang)
 {
-    switch (lang) {
-    case Translator::Portuguese: return QStringLiteral("PT");
-    case Translator::Spanish:    return QStringLiteral("ES");
-    case Translator::German:     return QStringLiteral("DE");
-    case Translator::Russian:    return QStringLiteral("RU");
-    case Translator::Japanese:   return QStringLiteral("JA");
-    case Translator::Chinese:    return QStringLiteral("ZH");
-    case Translator::Ukrainian:  return QStringLiteral("UK");
-    case Translator::Turkish:    return QStringLiteral("TR");
-    case Translator::English:    break;
-    }
-    return QStringLiteral("EN");
+    return Translator::codeOf(lang).toUpper();
 }
 
 QString ContentLanguage::tmdb(Translator::Language lang)
 {
-    switch (lang) {
-    case Translator::Portuguese: return QStringLiteral("pt-BR");
-    case Translator::Chinese:    return QStringLiteral("zh-CN");
-    case Translator::Japanese:   return QStringLiteral("ja-JP");
-    case Translator::Russian:    return QStringLiteral("ru-RU");
-    case Translator::Spanish:    return QStringLiteral("es-ES");
-    case Translator::German:     return QStringLiteral("de-DE");
-    case Translator::Ukrainian:  return QStringLiteral("uk-UA");
-    case Translator::Turkish:    return QStringLiteral("tr-TR");
-    case Translator::English:    break;
-    }
-    return QStringLiteral("en-US");
+    return Translator::localeNameOf(lang).replace(QLatin1Char('_'), QLatin1Char('-'));
 }
 
 QString ContentLanguage::subtitleCode(Translator::Language lang)
 {
-    switch (lang) {
-    case Translator::Portuguese: return QStringLiteral("pt");
-    case Translator::Chinese:    return QStringLiteral("zh");
-    case Translator::Japanese:   return QStringLiteral("ja");
-    case Translator::Russian:    return QStringLiteral("ru");
-    case Translator::Spanish:    return QStringLiteral("es");
-    case Translator::German:     return QStringLiteral("de");
-    case Translator::Ukrainian:  return QStringLiteral("uk");
-    case Translator::Turkish:    return QStringLiteral("tr");
-    case Translator::English:    break;
-    }
-    return QStringLiteral("en");
+    return Translator::codeOf(lang);
 }
 
 QString ContentLanguage::steam(Translator::Language lang)
@@ -108,6 +75,7 @@ QString ContentLanguage::steam(Translator::Language lang)
     case Translator::German:     return QStringLiteral("german");
     case Translator::Ukrainian:  return QStringLiteral("ukrainian");
     case Translator::Turkish:    return QStringLiteral("turkish");
+    case Translator::Polish:     return QStringLiteral("polish");
     case Translator::English:    break;
     }
     return QStringLiteral("english");
@@ -130,16 +98,5 @@ QString ContentLanguage::region()
             if (cc[0].isLetter() && cc[1].isLetter()) return cc;
         }
     }
-    switch (current()) {
-    case Translator::Portuguese: return QStringLiteral("BR");
-    case Translator::Russian:    return QStringLiteral("RU");
-    case Translator::Japanese:   return QStringLiteral("JP");
-    case Translator::German:     return QStringLiteral("DE");
-    case Translator::Spanish:    return QStringLiteral("ES");
-    case Translator::Ukrainian:  return QStringLiteral("UA");
-    case Translator::Chinese:    return QStringLiteral("CN");
-    case Translator::Turkish:    return QStringLiteral("TR");
-    case Translator::English:    break;
-    }
-    return QStringLiteral("US");
+    return Translator::localeNameOf(current()).section(QLatin1Char('_'), 1);
 }

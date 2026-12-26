@@ -57,6 +57,7 @@ QString torrentioLanguageTag(Translator::Language lang)
     case Translator::German:     return QStringLiteral("german");
     case Translator::Ukrainian:  return QStringLiteral("ukrainian");
     case Translator::Turkish:    return QStringLiteral("turkish");
+    case Translator::Polish:     return QStringLiteral("polish");
     case Translator::English:    break;
     }
     return {};

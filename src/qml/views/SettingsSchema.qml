@@ -10,15 +10,15 @@ import QtQuick
 QtObject {
     id: root
 
-    // The nine shipped languages, in Translator::Language order. Shared by the
+    // The shipped languages, in Translator::Language order. Shared by the
     // interface picker and the content picker so the two can't drift.
     readonly property var languageNames: ["English", "Português", "中文", "日本語", "Русский",
-                                          "Español", "Deutsch", "Українська", "Türkçe"]
+                                          "Español", "Deutsch", "Українська", "Türkçe", "Polski"]
     readonly property var languageFlags: ["qrc:/icons/flags/en.svg", "qrc:/icons/flags/pt.svg",
                                           "qrc:/icons/flags/zh.svg", "qrc:/icons/flags/ja.svg",
                                           "qrc:/icons/flags/ru.svg", "qrc:/icons/flags/es.svg",
                                           "qrc:/icons/flags/de.svg", "qrc:/icons/flags/uk.svg",
-                                          "qrc:/icons/flags/tr.svg"]
+                                          "qrc:/icons/flags/tr.svg", "qrc:/icons/flags/pl.svg"]
 
     // Languages a viewer can put in the preferred audio/subtitle lists, by
     // their own names so the list needs no translation.

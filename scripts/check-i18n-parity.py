@@ -4,6 +4,8 @@
 Parity:   every translations/*.json must share the same key set as en.json.
 Dupes:    no file may repeat a key (json.loads keeps last-wins silently).
 Usage:    every i18n.t("key") / tr_("key") in src/ must exist in en.json.
+Shipped:  every translations/*.json is bundled in src/resources.qrc, and the
+          qrc bundles no locale without a file.
 
 Run:      python3 scripts/check-i18n-parity.py
 Exit 0 on success, 1 on drift. Prints a concise report either way.
@@ -18,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TRANS = ROOT / "translations"
 SRC = ROOT / "src"
+QRC = SRC / "resources.qrc"
 
 # Keys that are built dynamically (prefix + suffix): skip exact-match requirement
 # when the source only has the prefix. Listed explicitly so we still verify the
@@ -102,9 +105,25 @@ def check_used(en: set[str], used: set[str]) -> list[str]:
     return errs
 
 
+QRC_LOCALE_RE = re.compile(r"<file>\.\./translations/([^<]+\.json)</file>")
+
+
+def check_bundled(locales: dict[str, set[str]]) -> list[str]:
+    bundled = set(QRC_LOCALE_RE.findall(QRC.read_text(encoding="utf-8")))
+    errs: list[str] = []
+    unbundled = sorted(set(locales) - bundled)
+    stale = sorted(bundled - set(locales))
+    if unbundled:
+        errs.append(f"locales not bundled in {QRC.name}: {unbundled}")
+    if stale:
+        errs.append(f"{QRC.name} bundles locales with no file: {stale}")
+    return errs
+
+
 def main() -> int:
     locales, errs = load_locales()
     errs.extend(check_parity(locales))
+    errs.extend(check_bundled(locales))
     used = collect_used_keys()
     errs.extend(check_used(locales["en.json"], used))
 

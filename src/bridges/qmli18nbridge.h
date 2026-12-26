@@ -30,13 +30,14 @@ public:
     QString localeName() const { return Translator::instance().locale().name(); }
     // the code of language index i, for settings that store an index (contentLanguage)
     Q_INVOKABLE QString codeOf(int i) const {
-        static const char *codes[] = {"en", "pt", "zh", "ja", "ru", "es", "de", "uk", "tr"};
-        return i >= 0 && i < 9 ? QString::fromLatin1(codes[i]) : code();
+        return i >= 0 && i < Translator::kLanguageCount
+            ? Translator::codeOf(static_cast<Translator::Language>(i)) : code();
     }
     Q_INVOKABLE void setLanguage(int lang) {
-        if (lang == language()) return;
-        Translator::instance().setLanguage(static_cast<Translator::Language>(lang));
-        QSettings().setValue("language", lang);
+        const Translator::Language l = Translator::fromIndex(lang);
+        if (l == Translator::instance().language()) return;
+        Translator::instance().setLanguage(l);
+        QSettings().setValue("language", static_cast<int>(l));
         emit languageChanged();
     }
 signals:

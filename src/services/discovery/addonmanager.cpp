@@ -99,20 +99,7 @@ void AddonManager::installDefaults()
 
 void AddonManager::syncCuratedAddons()
 {
-    const QString contentLang = []() -> QString {
-        switch (ContentLanguage::current()) {
-        case Translator::Portuguese: return QStringLiteral("pt");
-        case Translator::Spanish:    return QStringLiteral("es");
-        case Translator::Russian:    return QStringLiteral("ru");
-        case Translator::Chinese:    return QStringLiteral("zh");
-        case Translator::Japanese:   return QStringLiteral("ja");
-        case Translator::German:     return QStringLiteral("de");
-        case Translator::Turkish:    return QStringLiteral("tr");
-        case Translator::Ukrainian:  return QStringLiteral("uk");
-        case Translator::English:    break;
-        }
-        return QStringLiteral("en");
-    }();
+    const QString contentLang = Translator::codeOf(ContentLanguage::current());
 
     bool changed = false;
     for (const auto &d : curatedCatalog()) {

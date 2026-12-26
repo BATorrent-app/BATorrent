@@ -12,6 +12,29 @@
 #include <QSettings>
 #include <QTranslator>
 
+#include <iterator>
+
+namespace {
+struct LanguageInfo {
+    const char *code;
+    const char *locale;
+    const char *qtCatalog;   // qt_<name>.qm in Qt's translations dir
+};
+constexpr LanguageInfo kLanguages[] = {
+    {"en", "en_US", "en"},    {"pt", "pt_BR", "pt_BR"}, {"zh", "zh_CN", "zh_CN"},
+    {"ja", "ja_JP", "ja"},    {"ru", "ru_RU", "ru"},    {"es", "es_ES", "es"},
+    {"de", "de_DE", "de"},    {"uk", "uk_UA", "uk"},    {"tr", "tr_TR", "tr"},
+    {"pl", "pl_PL", "pl"},
+};
+static_assert(std::size(kLanguages) == Translator::kLanguageCount,
+              "one row per Translator::Language, in enum order");
+
+const LanguageInfo &info(Translator::Language lang)
+{
+    return kLanguages[Translator::fromIndex(lang)];
+}
+}
+
 Translator &Translator::instance()
 {
     static Translator t;
@@ -29,48 +52,56 @@ void Translator::applySaved()
     setLanguage(savedLanguage());
 }
 
+Translator::Language Translator::fromIndex(int i)
+{
+    return i >= 0 && i < kLanguageCount ? static_cast<Language>(i) : English;
+}
+
+QString Translator::codeOf(Language lang)
+{
+    return QString::fromLatin1(info(lang).code);
+}
+
+QString Translator::localeNameOf(Language lang)
+{
+    return QString::fromLatin1(info(lang).locale);
+}
+
+Translator::Language Translator::forLocaleName(const QString &name)
+{
+    const QString lower = name.toLower();
+    for (int i = 1; i < kLanguageCount; ++i)
+        if (lower.startsWith(QLatin1String(kLanguages[i].code)))
+            return static_cast<Language>(i);
+    return English;
+}
+
 Translator::Language Translator::savedLanguage()
 {
     QSettings s;
-    int lang = 0;
-    if (s.contains("language")) {
-        lang = s.value("language").toInt();
-    } else {
-        const QString sys = QLocale::system().name().toLower();
-        if      (sys.startsWith("pt")) lang = 1;
-        else if (sys.startsWith("zh")) lang = 2;
-        else if (sys.startsWith("ja")) lang = 3;
-        else if (sys.startsWith("ru")) lang = 4;
-        else if (sys.startsWith("es")) lang = 5;
-        else if (sys.startsWith("de")) lang = 6;
-        else if (sys.startsWith("uk")) lang = 7;
-        else if (sys.startsWith("tr")) lang = 8;
-        else                           lang = 0;
-    }
-    return static_cast<Language>(lang);
+    if (s.contains("language"))
+        return fromIndex(s.value("language").toInt());
+    return forLocaleName(QLocale::system().name());
 }
 
 QString Translator::code() const
 {
-    static const char *codes[] = {"en", "pt", "zh", "ja", "ru", "es", "de", "uk", "tr"};
-    return QString::fromLatin1(codes[static_cast<int>(m_lang)]);
+    return codeOf(m_lang);
 }
 
 QLocale Translator::locale() const
 {
-    static const char *names[] = {"en_US", "pt_BR", "zh_CN", "ja_JP", "ru_RU", "es_ES", "de_DE", "uk_UA", "tr_TR"};
-    return QLocale(QString::fromLatin1(names[static_cast<int>(m_lang)]));
+    return QLocale(localeNameOf(m_lang));
 }
 
 void Translator::setLanguage(Language lang)
 {
-    m_lang = lang;
+    m_lang = fromIndex(lang);
     m_applied = true;
     // sizes and dates follow the app's language, not the system's
     QLocale::setDefault(locale());
-    static const char *codes[] = {"en", "pt", "zh", "ja", "ru", "es", "de", "uk", "tr"};
     m_strings.clear();
-    loadLanguage(codes[static_cast<int>(lang)], m_strings);
+    loadLanguage(code(), m_strings);
 
     // installTranslator/removeTranslator are QCoreApplication members: use the
     // base instance directly so we don't downcast qApp to QApplication (UB when
@@ -79,13 +110,7 @@ void Translator::setLanguage(Language lang)
     static QTranslator *qtTr = nullptr;
     if (qtTr) { coreApp->removeTranslator(qtTr); delete qtTr; }
     qtTr = new QTranslator;
-    static const QMap<Language, QString> qtLocales = {
-        {Portuguese, "pt_BR"}, {Chinese, "zh_CN"}, {Japanese, "ja"},
-        {Russian, "ru"}, {Spanish, "es"}, {German, "de"}, {Ukrainian, "uk"},
-        {Turkish, "tr"},
-    };
-    const QString locale = qtLocales.value(lang, "en");
-    if (qtTr->load("qt_" + locale,
+    if (qtTr->load(QStringLiteral("qt_") + QLatin1String(info(m_lang).qtCatalog),
             QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
         coreApp->installTranslator(qtTr);
     }

@@ -51,7 +51,7 @@ src/
     notifier          Native OS notifications.
     discordrpc        Discord Rich Presence.
     geoip             Peer country flags (resolved by IP, cached).
-    translator        i18n: loads :/translations/<code>.json (9 languages).
+    translator        i18n: loads :/translations/<code>.json (10 languages).
     logger            App log (the app writes its own file — see gotchas).
     qrcodegen         QR matrix generator (phone pairing).
     utils             Formatting helpers (sizes, speeds), shared constants.

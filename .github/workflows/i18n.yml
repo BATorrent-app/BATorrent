@@ -14,6 +14,7 @@ on:
     branches: [main]
     paths:
       - 'translations/**'
+      - 'src/resources.qrc'
       - 'scripts/check-i18n-parity.py'
       - '.github/workflows/i18n.yml'
       - 'src/**/*.qml'
@@ -22,6 +23,7 @@ on:
   pull_request:
     paths:
       - 'translations/**'
+      - 'src/resources.qrc'
       - 'scripts/check-i18n-parity.py'
       - '.github/workflows/i18n.yml'
       - 'src/**/*.qml'

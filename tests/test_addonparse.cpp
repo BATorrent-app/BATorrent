@@ -54,6 +54,8 @@ TEST_CASE("torrentioLanguageTag maps content languages", "[addonparse]") {
             == QLatin1String("portuguese"));
     REQUIRE(AddonParse::torrentioLanguageTag(Translator::Spanish)
             == QLatin1String("spanish"));
+    REQUIRE(AddonParse::torrentioLanguageTag(Translator::Polish)
+            == QLatin1String("polish"));
     REQUIRE(AddonParse::torrentioLanguageTag(Translator::English).isEmpty());
 }
 

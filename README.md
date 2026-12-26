@@ -86,7 +86,7 @@ If you have a [Real-Debrid](https://real-debrid.com) or [TorBox](https://torbox.
 - **Adding things.** Paste a magnet, a link or an info-hash anywhere with Ctrl+V. RSS with regex filters, a watch folder, drag and drop, and plain HTTP/HTTPS downloads.
 - **Remote control.** A WebUI you open on your phone by scanning a QR code. The code is generated on your machine.
 - **Organising.** Categories and tags, auto-extract of archives, ratio and time limits, a bandwidth schedule by hour and day, and an alternate speed (the turtle) one click away.
-- **Looks.** Seven themes, each with its own type and art, or one of your own; a clean background, the theme's art or your own picture. A command palette on Ctrl/⌘+K. Nine languages, and a short setup on first run.
+- **Looks.** Seven themes, each with its own type and art, or one of your own; a clean background, the theme's art or your own picture. A command palette on Ctrl/⌘+K. Ten languages, and a short setup on first run.
 
 <p align="center">
   <img src="docs/images/themes.jpg" alt="The Downloads tab in the seven themes: Default, Cinema, Light, Midnight, Sakura, Dark Star and Matrix" width="900">

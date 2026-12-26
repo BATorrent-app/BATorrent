@@ -12,9 +12,18 @@
 class Translator
 {
 public:
-    enum Language { English, Portuguese, Chinese, Japanese, Russian, Spanish, German, Ukrainian, Turkish };
+    // Values are persisted (QSettings "language", "contentLanguage"): append only.
+    enum Language { English, Portuguese, Chinese, Japanese, Russian, Spanish, German, Ukrainian, Turkish, Polish };
+    static constexpr int kLanguageCount = Polish + 1;
 
     static Translator &instance();
+
+    // A stored or QML-supplied index; anything out of range is English.
+    static Language fromIndex(int i);
+    static QString codeOf(Language lang);         // "en", "pt", ...
+    static QString localeNameOf(Language lang);   // "en_US", "pt_BR", ...
+    // "pl_PL" → Polish; a locale we don't ship is English.
+    static Language forLocaleName(const QString &name);
 
     void setLanguage(Language lang);
     // The app's language as a locale, for dates and numbers: the system's

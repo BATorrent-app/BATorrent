@@ -119,6 +119,7 @@ QString gestdownLang(const QString &code)
     if (code == QLatin1String("de")) return QStringLiteral("German");
     if (code == QLatin1String("ru")) return QStringLiteral("Russian");
     if (code == QLatin1String("uk")) return QStringLiteral("Ukrainian");
+    if (code == QLatin1String("pl")) return QStringLiteral("Polish");
     if (code == QLatin1String("ja")) return QStringLiteral("Japanese");
     if (code == QLatin1String("zh")) return QStringLiteral("Chinese (Simplified)");
     return QStringLiteral("English");
