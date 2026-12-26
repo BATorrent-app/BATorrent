@@ -235,3 +235,29 @@ TEST_CASE("A season pack is a series, named by what comes before the season", "[
     // a film is still a film
     CHECK(P("Spider-Man.Brand.New.Day.2026.1080p.WEB-DL.x264").contentType == ContentType::Movie);
 }
+
+TEST_CASE("what follows a film's year is not its title", "[nameparser]")
+{
+    // Real names that got no cover: TMDB was asked for "You Can See Everything
+    // Amzn -chortle Dub Hdrezka" and "Avengers Doomsday Hdcamrip - - 2 6gb".
+    const auto a = P("You.Can.See.Everything.2026.1080p.AMZN.WEB-DL.DDP5.1.Atmos.H.264-CHORTLE.DUB.HDrezka.mkv");
+    CHECK(a.cleanTitle == "You Can See Everything");
+    CHECK(a.year == 2026);
+    CHECK(a.contentType == ContentType::Movie);
+    const auto b = P("Avengers Doomsday (2026) 1080p HDCAMRip - x264 - 2.6GB");
+    CHECK(b.cleanTitle == "Avengers Doomsday");
+    CHECK(b.year == 2026);
+
+    // "V2" is a version, the "1080p" after it is not part of it.
+    const auto v = P("Avengers.Doomsday.2026.V2.1080p.NEW.SOURCE.HDTS.CLEAN.English.Mic.Audio.x264.CHS-BOTHD");
+    CHECK(v.cleanTitle == "Avengers Doomsday");
+    CHECK(v.year == 2026);
+
+    // The title comes after the year: it stays.
+    CHECK(P("2024 Dune Part Two 1080p").cleanTitle == "Dune Part Two");
+    CHECK(P("[Group] 2024 Dune Part Two 1080p").cleanTitle == "Dune Part Two");
+    CHECK(P("\u0414\u044e\u043d\u0430 (2021) / Dune 1080p").cleanTitle == "Dune");
+    // A year in the title, then the release's.
+    CHECK(P("1917.2019.1080p.BluRay.x264-GRP").cleanTitle == "1917");
+    CHECK(P("Blade.Runner.2049.2017.2160p.AMZN.WEB-DL-GRP").cleanTitle == "Blade Runner 2049");
+}

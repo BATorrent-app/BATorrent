@@ -57,8 +57,9 @@ ParsedName NameParser::parse(const QString &rawName)
     static const QRegularExpression gogBuildRe(QStringLiteral("\\s\\d+(?:\\.\\d+)+\\s*\\(\\d{3,}\\)"));
     work.remove(gogBuildRe);
 
-    // Strip version numbers (v1.12, v2.3.1, etc.)
-    static const QRegularExpression versionRe(QStringLiteral("[.\\s\\-]v\\d+(?:\\.\\d+)*"),
+    // Strip version numbers (v1.12, v2.3.1, etc.), but not the resolution after
+    // one: "2026.V2.1080p" lost ".V2.1080", and the year became "2026p".
+    static const QRegularExpression versionRe(QStringLiteral("[.\\s\\-]v\\d+(?:\\.\\d+(?![\\dp]))*"),
         QRegularExpression::CaseInsensitiveOption);
     work.remove(versionRe);
 
@@ -289,7 +290,24 @@ ParsedName NameParser::parse(const QString &rawName)
         lastYearMatch = it.next();
     if (lastYearMatch.hasMatch()) {
         result.year = lastYearMatch.captured(1).toInt();
-        work.remove(lastYearMatch.capturedStart(), lastYearMatch.capturedLength());
+        // A film release is "Title.Year.everything else": what follows the year
+        // is never the title, and no list of tags covers it ("AMZN",
+        // "CHORTLE.DUB.HDrezka"). Only with a title before the year, though:
+        // "2024 Title", "[Group] 2024 Title" and "Дюна (2021) / Dune" have it after.
+        static const QRegularExpression bracketsRe(QStringLiteral("\\[[^\\]]*\\]|\\([^)]*\\)"));
+        static const QRegularExpression titleCharRe(QStringLiteral("[A-Za-z0-9]"));
+        static const QRegularExpression latinLetterRe(QStringLiteral("[A-Za-z]"));
+        static const QRegularExpression otherScriptRe(QStringLiteral("[^\\x{0000}-\\x{024F}\\x{2000}-\\x{206F}]"));
+        QString head = work.left(lastYearMatch.capturedStart());
+        head.remove(bracketsRe);
+        const bool titled = head.contains(titleCharRe)
+                            && (head.contains(latinLetterRe) || !head.contains(otherScriptRe));
+        if (result.contentType == ContentType::Movie && titled) {
+            work.truncate(lastYearMatch.capturedStart());
+            static const QRegularExpression openBracketRe(QStringLiteral("[\\s(\\[]+$"));   // from "Title (2026)"
+            work.remove(openBracketRe);
+        } else
+            work.remove(lastYearMatch.capturedStart(), lastYearMatch.capturedLength());
     }
 
     static const QRegularExpression bracketRe(QStringLiteral("\\[[^\\]]*\\]|\\([^)]*\\)"));
