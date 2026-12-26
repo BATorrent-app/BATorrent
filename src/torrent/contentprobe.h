@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <functional>
@@ -37,5 +38,23 @@ using ExistsFn = std::function<bool(const QString &)>;
 bool contentPresent(const QStringList &candidates, const ExistsFn &exists);
 
 bool defaultExists(const QString &path);
+
+// One probe round's verdict, by info-hash.
+struct MissingRound {
+    QSet<QString> confirmed;   // gone: absent in this round and the one before
+    QSet<QString> pending;     // absent this round, to be confirmed by the next
+    QSet<QString> seen;        // ever found on disk this session
+};
+
+// What to believe after a probe found `absent` out of `probed`. Data is only
+// "gone" if it was ever there: found by an earlier probe (`seen`), or flagged
+// at startup from resume data (`flagged`). A download just starting has
+// pieces in flight and in libtorrent's part file but no folder yet: a Loki
+// pack two seeds were feeding was paused as "files missing" 41 s in.
+// Two rounds in a row have to agree (`pendingBefore`), so a disk spinning up
+// or a share blinking pauses nothing.
+MissingRound judgeMissing(const QSet<QString> &probed, const QSet<QString> &absent,
+                          const QSet<QString> &pendingBefore, const QSet<QString> &seen,
+                          const QSet<QString> &flagged);
 
 } // namespace bat

@@ -78,4 +78,17 @@ bool defaultExists(const QString &path)
     return QFileInfo::exists(path);
 }
 
+MissingRound judgeMissing(const QSet<QString> &probed, const QSet<QString> &absent,
+                          const QSet<QString> &pendingBefore, const QSet<QString> &seen,
+                          const QSet<QString> &flagged)
+{
+    MissingRound r;
+    r.seen = seen | (probed - absent);
+    QSet<QString> eligible = absent;
+    eligible &= (r.seen | flagged);
+    r.pending = eligible;
+    r.confirmed = eligible & pendingBefore;
+    return r;
+}
+
 } // namespace bat

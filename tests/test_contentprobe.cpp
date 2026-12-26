@@ -304,6 +304,8 @@ TEST_CASE("SessionManager flips a live torrent to missing on its own",
     // The user deletes it outside the app. Nothing reads the file, so libtorrent
     // never raises ENOENT: before the probe this stayed "seeding" forever and
     // silently re-downloaded on the next launch.
+    // Data only goes missing once a probe has found it there: let one run.
+    pumpUntil([&] { return false; }, 1500);
     REQUIRE(QDir(content).removeRecursively());
 
     // Two probes have to agree before the state changes.
@@ -420,6 +422,8 @@ TEST_CASE("confirmed-missing data pauses the torrent",
     REQUIRE(idx >= 0);
     REQUIRE(pumpUntil([&] { return session.torrentAt(idx).seeding; }, 20000));
     REQUIRE_FALSE(session.torrentAt(idx).paused);
+    // Data only goes missing once a probe has found it there: let one run.
+    pumpUntil([&] { return false; }, 1500);
 
     REQUIRE(QDir(content).removeRecursively());
 
@@ -437,4 +441,100 @@ TEST_CASE("confirmed-missing data pauses the torrent",
     // tracker, and libtorrent's shutdown then blocks on that retry for minutes.
     session.pauseTorrent(idx);
     session.removeTorrent(idx, false);
+}
+
+// Reported 2026-10-30: movies whose files were deleted by hand showed under
+// Problems, and were gone from it after closing and reopening the app. The
+// flag has to survive a restart, from the first update on.
+TEST_CASE("data deleted under a live torrent is still missing after a restart",
+          "[regression][slow][contentprobe][session]")
+{
+    app();
+    QTemporaryDir work;
+    REQUIRE(work.isValid());
+
+    const QString content = work.filePath(QStringLiteral("bat_restart"));
+    REQUIRE(QDir().mkpath(content));
+    {
+        QFile f(content + "/movie.bin");
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write(QByteArray(64 * 1024, 'x'));
+    }
+
+    lt::file_storage fs;
+    lt::add_files(fs, content.toStdString());
+    lt::create_torrent ct(fs, 16384, lt::create_torrent::v1_only);
+    ct.add_tracker("udp://tracker.test:6969/announce", 0);
+    ct.set_priv(true);
+    lt::set_piece_hashes(ct, work.path().toStdString());
+
+    std::vector<char> buf;
+    lt::bencode(std::back_inserter(buf), ct.generate());
+    const QString torrentPath = work.filePath(QStringLiteral("bat_restart.torrent"));
+    {
+        QFile f(torrentPath);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write(buf.data(), static_cast<qsizetype>(buf.size()));
+    }
+    REQUIRE(QFile::rename(content + "/movie.bin", content + "/movie.bin.!bt"));
+
+    {
+        SessionManager session;
+        session.addTorrent(torrentPath, work.path());
+        const int idx = session.torrentCount() - 1;
+        REQUIRE(idx >= 0);
+        REQUIRE(pumpUntil([&] { return session.torrentAt(idx).seeding; }, 20000));
+        // Data only goes missing once a probe has found it there: let one run.
+        pumpUntil([&] { return false; }, 1500);
+
+        REQUIRE(QDir(content).removeRecursively());
+        REQUIRE(pumpUntil([&] { return session.torrentAt(idx).filesMissing; }, 15000));
+        REQUIRE(pumpUntil([&] { return session.torrentAt(idx).paused; }, 5000));
+    }   // closing the app writes the resume data
+
+    SessionManager reopened;
+    REQUIRE(reopened.torrentCount() == 1);
+    // Several probe cycles: nothing may have cleared it in the meantime.
+    pumpUntil([&] { return false; }, 3000);
+    const TorrentInfo after = reopened.torrentAt(0);
+    INFO("state was: " << torrentStateKey(after).toStdString());
+    CHECK(after.filesMissing);
+    CHECK(torrentStateKey(after) == QStringLiteral("missing"));
+    CHECK(after.paused);
+
+    reopened.removeTorrent(0, false);
+}
+
+// A Loki pack two seeds were feeding was paused as "files missing" 41 s into
+// its download: pieces were arriving (in flight and in libtorrent's part
+// file) but its folder did not exist yet. Data can only go missing once it
+// was there: found by a probe, or flagged at startup from the resume data.
+TEST_CASE("judgeMissing only flags data that was there", "[unit][contentprobe]")
+{
+    const QSet<QString> none;
+    const QSet<QString> pack{ QStringLiteral("43205f71") };
+
+    // a download just starting: absent twice, never seen, never flagged
+    MissingRound r1 = judgeMissing(pack, pack, none, none, none);
+    CHECK(r1.confirmed.isEmpty());
+    MissingRound r2 = judgeMissing(pack, pack, r1.pending, r1.seen, none);
+    CHECK(r2.confirmed.isEmpty());
+    CHECK(r2.pending.isEmpty());
+
+    // found once, then deleted: two rounds absent confirm it
+    MissingRound found = judgeMissing(pack, none, none, none, none);
+    CHECK(found.seen.contains(QStringLiteral("43205f71")));
+    MissingRound gone1 = judgeMissing(pack, pack, found.pending, found.seen, none);
+    CHECK(gone1.confirmed.isEmpty());   // one round is a blink
+    MissingRound gone2 = judgeMissing(pack, pack, gone1.pending, gone1.seen, none);
+    CHECK(gone2.confirmed == pack);
+
+    // flagged at startup (resume data said it had pieces, the disk has none)
+    MissingRound start = judgeMissing(pack, pack, pack, none, pack);
+    CHECK(start.confirmed == pack);
+
+    // back on disk: no longer pending, and seen from now on
+    MissingRound back = judgeMissing(pack, none, gone2.pending, gone2.seen, gone2.confirmed);
+    CHECK(back.confirmed.isEmpty());
+    CHECK(back.pending.isEmpty());
 }

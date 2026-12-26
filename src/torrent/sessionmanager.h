@@ -737,6 +737,7 @@ private:
                                  : kMissingProbeMs;
     QSet<QString> m_missingHashes;   // confirmed gone: seen by two probes in a row
     QSet<QString> m_missingSeen;     // the raw result of the previous probe
+    QSet<QString> m_contentSeen;     // found on disk by some probe: only these can go missing
     bool m_missingProbeRunning = false;
     qint64 m_lastMissingProbe = 0;
     void checkMissingFiles();

@@ -303,6 +303,11 @@ void SessionManager::removeTorrent(int index, bool deleteFiles, bool permanent)
         pruneRemovedHistory();
         m_perTorrentStopAfter.remove(hash);
         m_perTorrentMaxSeed.remove(hash);
+        // Added again later, it has to be found on disk again before it can go missing.
+        m_contentSeen.remove(hash);
+        m_missingSeen.remove(hash);
+        m_missingHashes.remove(hash);
+        m_missingPaused.remove(hash);
         if (m_perTorrentDownLimit.remove(hash) || m_perTorrentUpLimit.remove(hash)) {
             QSettings s("BATorrent", "BATorrent");
             s.remove("torrentDownLimit/" + hash);

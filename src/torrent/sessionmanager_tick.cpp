@@ -59,7 +59,14 @@ void SessionManager::checkMissingFiles()
         // Nothing written yet is nothing to miss. total_wanted_done is the only
         // honest signal: progress is a float, and is_finished lies while
         // total_wanted is 0 (see torrentHasWork).
-        if (st.total_wanted_done <= 0) continue;
+        // Except a torrent already flagged and still paused: one that loaded
+        // with its data gone reports 0 done (libtorrent has not looked at the
+        // files), and skipping it here dropped the flag a second after launch.
+        const QString hash = QString::fromStdString(
+            (std::ostringstream() << st.info_hashes.get_best()).str());
+        const bool keptMissing = m_missingHashes.contains(hash)
+                              && (st.flags & lt::torrent_flags::paused);
+        if (st.total_wanted_done <= 0 && !keptMissing) continue;
 
         QString rel;
         bool multiFile = false;
@@ -73,8 +80,7 @@ void SessionManager::checkMissingFiles()
             QString::fromStdString(st.name), multiFile);
         if (candidates.isEmpty()) continue;
 
-        probes.push_back({QString::fromStdString(
-            (std::ostringstream() << st.info_hashes.get_best()).str()), candidates});
+        probes.push_back({hash, candidates});
     }
 
     if (probes.empty()) {
@@ -85,16 +91,20 @@ void SessionManager::checkMissingFiles()
 
     m_missingProbeRunning = true;
     auto *thread = QThread::create([this, probes]() {
-        QSet<QString> missing;
-        for (const auto &p : probes)
+        QSet<QString> missing, probed;
+        for (const auto &p : probes) {
+            probed.insert(p.hash);
             if (!bat::contentPresent(p.candidates, bat::defaultExists))
                 missing.insert(p.hash);
-        QMetaObject::invokeMethod(this, [this, missing]() {
-            // Two probes in a row before we believe it. A network share that
-            // drops for a moment, or an external disk still spinning up, would
-            // otherwise flip a healthy torrent to "missing" and pause it.
-            const QSet<QString> confirmed = missing & m_missingSeen;
-            m_missingSeen = missing;
+        }
+        QMetaObject::invokeMethod(this, [this, missing, probed]() {
+            // Two probes in a row before we believe it, and only for data that
+            // was there to begin with (see bat::judgeMissing).
+            const bat::MissingRound round = bat::judgeMissing(probed, missing, m_missingSeen,
+                                                              m_contentSeen, m_missingHashes);
+            const QSet<QString> confirmed = round.confirmed;
+            m_missingSeen = round.pending;
+            m_contentSeen = round.seen;
 
             // Whole-set replacement, not a merge: a torrent that was probed and
             // found is absent from `confirmed` and must stop being flagged.
