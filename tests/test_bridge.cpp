@@ -638,6 +638,43 @@ TEST_CASE("Session bridge: a loaded torrent exposes and mutates files/trackers",
     }));
 }
 
+// Renamed to just the title, the film lost ".mkv": no Watch in its menu any more.
+TEST_CASE("Session bridge: renaming a single file keeps its extension", "[bridge][session][rename]")
+{
+    app();
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const QString film = tmp.path() + "/Some.Film.2026.1080p.mkv";
+    { QFile f(film); REQUIRE(f.open(QIODevice::WriteOnly)); f.write(QByteArray(400, 'r')); }
+    lt::file_storage fs;
+    lt::add_files(fs, film.toStdString());
+    lt::create_torrent ct(fs, 16384, lt::create_torrent::v1_only);
+    ct.set_priv(true);
+    lt::set_piece_hashes(ct, tmp.path().toStdString());
+    std::vector<char> buf;
+    lt::bencode(std::back_inserter(buf), ct.generate());
+    const QString torrentPath = tmp.path() + "/film.torrent";
+    { QFile f(torrentPath); REQUIRE(f.open(QIODevice::WriteOnly)); f.write(buf.data(), static_cast<qsizetype>(buf.size())); }
+    QDir().mkpath(tmp.path() + "/dl");
+
+    SessionManager session;
+    MetadataResolver resolver;
+    QmlSessionBridge bridge(&session, &resolver);
+    const int base = session.torrentCount();   // earlier cases share the sandboxed resume data
+    session.addTorrent(torrentPath, tmp.path() + "/dl");
+    REQUIRE(pumpUntil([&] { return session.torrentCount() == base + 1; }));
+    bridge.setSelectedRows({base});
+    auto path = [&] { return bridge.selectedFiles().value(0).toMap().value("path").toString(); };
+
+    bridge.renameSelected("Some Film");
+    pumpUntil([&] { return path().startsWith("Some Film"); });
+    CHECK(path() == "Some Film.mkv");
+    // An extension typed by hand is not doubled.
+    bridge.renameSelected("Other Film.MKV");
+    pumpUntil([&] { return path().startsWith("Other Film"); });
+    CHECK(path() == "Other Film.MKV");
+}
+
 // ============================================================================
 //  Session bridge: removing a multi-row selection removes every row, not just
 //  one (reported by a user: "deleting several selected items only removes one

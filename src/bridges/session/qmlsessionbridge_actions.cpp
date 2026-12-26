@@ -380,7 +380,19 @@ int QmlSessionBridge::selectedMaxSeedDays() const
 
 void QmlSessionBridge::renameSelected(const QString &name)
 {
-    if (hasSelection() && !name.trimmed().isEmpty())
-        m_session->renameFile(m_selectedIndex, 0, name.trimmed());
+    if (hasSelection() && !name.trimmed().isEmpty()) {
+        QString to = name.trimmed();
+        // Typing just the title must not cost the file its extension: without
+        // ".mkv" the film no longer reads as a video, here or in Windows.
+        const auto files = m_session->filesAt(m_selectedIndex);
+        if (files.size() == 1) {
+            QString from = files.front().path;
+            if (from.endsWith(QLatin1String(".!bt"))) from.chop(4);
+            const QString ext = QFileInfo(from).suffix();
+            if (!ext.isEmpty() && !to.endsWith(QLatin1Char('.') + ext, Qt::CaseInsensitive))
+                to += QLatin1Char('.') + ext;
+        }
+        m_session->renameFile(m_selectedIndex, 0, to);
+    }
     emit selectionChanged(); emit selectionListsChanged();
 }
