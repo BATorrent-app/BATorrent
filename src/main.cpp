@@ -24,6 +24,7 @@
 #include "app/appservices.h"
 #include "app/boothealth.h"
 #include "app/enginechild.h"
+#include "app/hiddengraphics.h"
 #include "app/mediachild.h"
 #include "app/qmlboot.h"
 #include "app/qmlcontextwiring.h"
@@ -165,6 +166,7 @@ int main(int argc, char *argv[])
 #endif
     QmlContextWiring::registerProperties(engine.rootContext(), ctx);
 
+    app.installEventFilter(new HiddenGraphics(&app));   // before the first window
     const auto loaded = QmlBoot::loadMain(&engine, &app, &splash);
     if (!loaded.ok)
         return 1;
