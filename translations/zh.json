@@ -2075,6 +2075,7 @@
   "find_rel_n": "%1 个版本",
   "find_rel_all_from": "全部来自 %1",
   "find_rel_from_n": "来自 %1 个来源",
+  "find_rel_only_from": "仅来自 %1",
   "find_rel_yours": "你的：%1",
   "find_rel_only_fits": "只看放得下的",
   "find_rel_just_this": "仅本集",

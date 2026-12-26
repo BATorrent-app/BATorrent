@@ -2075,6 +2075,7 @@
   "find_rel_n": "релизов: %1",
   "find_rel_all_from": "все с %1",
   "find_rel_from_n": "из %1 источников",
+  "find_rel_only_from": "только с %1",
   "find_rel_yours": "ваш: %1",
   "find_rel_only_fits": "Только то, что поместится",
   "find_rel_just_this": "Только эта серия",

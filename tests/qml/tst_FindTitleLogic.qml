@@ -151,6 +151,38 @@ TestCase {
         compare(names({ myLang: false }), ["ru", "1080", "leg", "dual", "dual 720", "4k", "pack ru", "pack pt"])
     }
 
+    // Loki S02E01's 7-seed Portuguese release never opened, three times, and
+    // stayed on top of the list. One that never opened here goes last.
+    function test_aReleaseThatNeverOpenedGoesLast() {
+        var idx = logic.seasonIndex([ rel({ name: "dead pt", season: 2, episode: 1, quality: "1080p", seedsN: 7,
+                                            audioMode: "dub", native: true, deadBefore: true }),
+                                      rel({ name: "pt", season: 2, episode: 1, quality: "1080p", seedsN: 4,
+                                            audioMode: "dub", native: true }),
+                                      rel({ name: "en", season: 2, episode: 1, quality: "1080p", seedsN: 500 }) ], 2)
+        compare(logic.episodeReleases(idx, 1).map(function (r) { return r.name }), ["pt", "en", "dead pt"])
+        var rows = logic.tagged([ rel({ name: "dead", seedsN: 900, deadBefore: true }), rel({ name: "live", seedsN: 3 }) ])
+        compare(logic.sortRows(rows, "seeds")[0].name, "live")
+        compare(logic.mainRelease(rows, "").name, "live")
+        // all dead: still offered
+        compare(logic.mainRelease([ rel({ name: "only", deadBefore: true }) ], "").name, "only")
+    }
+
+    // A row never said where it came from, and an addon you trust could not
+    // be picked out of the six.
+    function test_aReleaseSaysWhereItComesFromAndCanBeFilteredBy() {
+        var rows = [ rel({ name: "a", provider: "Torrentio", sub: "Torrentio / Comando" }),
+                     rel({ name: "b", provider: "Torrentio", sub: "Torrentio / BluDV" }),
+                     rel({ name: "c", provider: "Meu Addon", sub: "Meu Addon" }),
+                     rel({ name: "d", provider: "1337x", sub: "" }) ]
+        compare(logic.originOf(rows[0]), "Torrentio · Comando")
+        compare(logic.originOf(rows[2]), "Meu Addon")
+        compare(logic.originOf(rows[3]), "1337x")
+        compare(logic.sourceCounts(rows), [ { value: "", count: 4 }, { value: "Torrentio", count: 2 },
+                                            { value: "1337x", count: 1 }, { value: "Meu Addon", count: 1 } ])
+        compare(logic.fromSource(rows, "Meu Addon").map(function (r) { return r.name }), ["c"])
+        compare(logic.fromSource(rows, "").length, 4)
+    }
+
     function test_theRecommendedEpisodeIsYourQualityNotTheBiggest() {
         var rows = logic.tagged([ rel({ name: "4k", quality: "4K", seedsN: 300, sizeBytes: 100 }),
                                   rel({ name: "1080", quality: "1080p", seedsN: 300, sizeBytes: 100 }) ])
@@ -354,21 +386,5 @@ TestCase {
         verify(!f.fits)
         compare(f.short, 300)
         verify(logic.fitOf(rel({ sizeBytes: 500 }), -1).fits)
-    }
-
-    // Loki S02E01's 7-seed Portuguese release never opened, three times, and
-    // stayed on top of the list. One that never opened here goes last.
-    function test_aReleaseThatNeverOpenedGoesLast() {
-        var idx = logic.seasonIndex([ rel({ name: "dead pt", season: 2, episode: 1, quality: "1080p", seedsN: 7,
-                                            audioMode: "dub", native: true, deadBefore: true }),
-                                      rel({ name: "pt", season: 2, episode: 1, quality: "1080p", seedsN: 4,
-                                            audioMode: "dub", native: true }),
-                                      rel({ name: "en", season: 2, episode: 1, quality: "1080p", seedsN: 500 }) ], 2)
-        compare(logic.episodeReleases(idx, 1).map(function (r) { return r.name }), ["pt", "en", "dead pt"])
-        var rows = logic.tagged([ rel({ name: "dead", seedsN: 900, deadBefore: true }), rel({ name: "live", seedsN: 3 }) ])
-        compare(logic.sortRows(rows, "seeds")[0].name, "live")
-        compare(logic.mainRelease(rows, "").name, "live")
-        // all dead: still offered
-        compare(logic.mainRelease([ rel({ name: "only", deadBefore: true }) ], "").name, "only")
     }
 }

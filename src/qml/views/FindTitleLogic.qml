@@ -268,6 +268,38 @@ QtObject {
         })
     }
 
+    // ---- where a release comes from ----
+
+    // The addon or indexer that answered: what the source filter picks by.
+    function sourceOf(r) { return r.provider || r.sub || "" }
+
+    // Where it comes from as a row says it: the addon and, when the addon
+    // says it, the site it found it on ("Torrentio · Comando").
+    function originOf(r) {
+        var s = String(r.sub || "")
+        if (s.length === 0) return r.provider || ""
+        return s.split(" / ").filter(function (p) { return p.length > 0 }).join(" · ")
+    }
+
+    // The source filter's options: every source present, most releases first.
+    function sourceCounts(rows) {
+        var counts = ({})
+        for (var i = 0; i < rows.length; i++) {
+            var s = sourceOf(rows[i])
+            if (s) counts[s] = (counts[s] || 0) + 1
+        }
+        var names = Object.keys(counts)
+        names.sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b) })
+        var out = [{ value: "", count: rows.length }]
+        for (var j = 0; j < names.length; j++) out.push({ value: names[j], count: counts[names[j]] })
+        return out
+    }
+
+    function fromSource(rows, source) {
+        if (!source) return rows
+        return rows.filter(function (r) { return sourceOf(r) === source })
+    }
+
     // The release a row speaks for: the preferred quality when someone has
     // it, otherwise the best quality on offer.
     function mainRelease(rows, pref) {

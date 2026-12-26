@@ -3,8 +3,9 @@
 // See LICENSE file for details
 
 // One release, read the way a person picks one: the quality as the only chip,
-// a name made from what it is ("BluRay · 5.1", the raw name in the tooltip),
-// the language line with the person's own language strong, then size and
+// a name made from what it is ("BluRay · 5.1"), the language line with the
+// person's own language strong, then where it comes from and the torrent's
+// own name, small, so a source you trust can be told apart. Then size and
 // seeds on the right. Seeds are a neutral bar; under 30 they turn orange and
 // say "few seeds". A release that doesn't fit says how much is missing.
 import QtQuick
@@ -20,6 +21,7 @@ Rectangle {
     property bool recommended: false
     property var langBits: []          // [{text, mine}]
     property string extra              // "8 episodes", after the language line
+    property string origin             // "Torrentio · Comando": who found it, on the last line
     property string sizeText
     property int seedsN: 0
     property real seedFill: 0
@@ -32,7 +34,7 @@ Rectangle {
     signal addRequested()
     signal openRequested()
 
-    implicitHeight: 56
+    implicitHeight: 74
     radius: Theme.rad(8)
     color: ma.containsMouse ? Theme.stageHover : "transparent"
     // Recommended is said once, in grey after the name: no ring as well
@@ -96,6 +98,18 @@ Rectangle {
                     if (row.extra.length > 0) parts.push(row.esc(row.extra))
                     return parts.join("  ·  ")
                 }
+            }
+            // where it comes from, then the torrent itself (unless the name above is already it)
+            Text {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font.pixelSize: 12; font.family: Theme.fontSans
+                color: Theme.stageMuted
+                opacity: 0.85
+                text: [row.origin, row.raw !== row.name ? row.raw : ""]
+                      .filter(function (p) { return p.length > 0 }).join("  —  ")
             }
         }
 

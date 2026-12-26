@@ -2075,6 +2075,7 @@
   "find_rel_n": "релізів: %1",
   "find_rel_all_from": "усі з %1",
   "find_rel_from_n": "з %1 джерел",
+  "find_rel_only_from": "лише з %1",
   "find_rel_yours": "ваша: %1",
   "find_rel_only_fits": "Лише те, що вміститься",
   "find_rel_just_this": "Лише ця серія",

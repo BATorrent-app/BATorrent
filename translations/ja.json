@@ -2075,6 +2075,7 @@
   "find_rel_n": "リリース %1 件",
   "find_rel_all_from": "すべて %1 から",
   "find_rel_from_n": "%1 のソースから",
+  "find_rel_only_from": "%1 のみ",
   "find_rel_yours": "あなた: %1",
   "find_rel_only_fits": "入るものだけ",
   "find_rel_just_this": "このエピソードのみ",

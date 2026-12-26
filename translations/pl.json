@@ -2075,6 +2075,7 @@
   "find_rel_n": "Wydania: %1",
   "find_rel_all_from": "wszystkie z %1",
   "find_rel_from_n": "Ze źródeł (%1)",
+  "find_rel_only_from": "tylko z %1",
   "find_rel_yours": "Twój: %1",
   "find_rel_only_fits": "Tylko wydania, które się zmieszczą",
   "find_rel_just_this": "Tylko ten odcinek.",

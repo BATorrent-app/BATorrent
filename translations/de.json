@@ -2075,6 +2075,7 @@
   "find_rel_n": "%1 Releases",
   "find_rel_all_from": "alle von %1",
   "find_rel_from_n": "aus %1 Quellen",
+  "find_rel_only_from": "nur von %1",
   "find_rel_yours": "deine: %1",
   "find_rel_only_fits": "Nur was passt",
   "find_rel_just_this": "Nur diese Folge",

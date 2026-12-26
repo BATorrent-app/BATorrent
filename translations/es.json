@@ -2075,6 +2075,7 @@
   "find_rel_n": "%1 versiones",
   "find_rel_all_from": "todas de %1",
   "find_rel_from_n": "de %1 fuentes",
+  "find_rel_only_from": "solo de %1",
   "find_rel_yours": "el tuyo: %1",
   "find_rel_only_fits": "Solo lo que cabe",
   "find_rel_just_this": "Solo este episodio",

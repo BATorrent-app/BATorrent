@@ -4,7 +4,9 @@
 
 // One episode's sources: its own releases first, then the season packs that
 // hold it. Where they come from is said once at the top, with the person's
-// language; "Only what fits" is the one filter.
+// language, and picks one source; "Only what fits" is the other filter.
+// A ListView, so only the rows on screen exist: 160 rows with their icons,
+// remade on every batch of results, made scrolling and loading stutter.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -26,17 +28,46 @@ ColumnLayout {
     signal backRequested()
 
     property bool onlyFits: false
-    onEpisodeChanged: onlyFits = false
+    // one addon or indexer, "" for all; kept from episode to episode
+    property string source: ""
+    onEpisodeChanged: { onlyFits = false; list.contentY = list.originY }
     spacing: 0
 
     readonly property var rows: index ? logic.episodeReleases(index, episode, { pref: pref, myLang: myLangFirst }) : []
-    readonly property var kept: onlyFits ? rows.filter(function (r) { return logic.fitOf(r, sv.saveFree).fits }) : rows
+    readonly property var kept: {
+        var k = logic.fromSource(rows, source)
+        return onlyFits ? k.filter(function (r) { return logic.fitOf(r, sv.saveFree).fits }) : k
+    }
     readonly property var own: kept.filter(function (r) { return (r.episode || 0) > 0 })
     readonly property var packs: kept.filter(function (r) { return !((r.episode || 0) > 0) })
     // results is read so the pick follows a new batch of releases
     readonly property int bestIdx: logic.recommendedIdx(own.concat(packs),
                                                         sv.api && sv.results.length >= 0 ? sv.api.bestResultIndex() : -1,
                                                         sv.saveFree, pref)
+
+    // the list as it is drawn: each group's heading, then its releases
+    readonly property var flat: {
+        i18n.language
+        var out = []
+        if (own.length > 0) {
+            out.push({ _hdr: true, label: i18n.t("find_rel_just_this"), count: String(own.length) })
+            out = out.concat(own)
+        }
+        if (packs.length > 0) {
+            out.push({ _hdr: true, label: i18n.t("find_rel_packs_with"),
+                       count: i18n.t("find_rel_whole_season").arg(packs.length) })
+            out = out.concat(packs)
+        }
+        return out
+    }
+    // A new batch of results keeps where you were in the list (a new model
+    // would put it back at the top).
+    onFlatChanged: {
+        var y = list.contentY
+        list.model = flat
+        list.contentY = Math.max(list.originY, Math.min(y, list.originY + Math.max(0, list.contentHeight - list.height)))
+    }
+    Component.onCompleted: list.model = flat
 
     // "PT-BR", the tag the language line uses for the person's own language
     readonly property string myTag: {
@@ -50,21 +81,27 @@ ColumnLayout {
         var t = String(i18n.localeName || "").split("_")[1] || ""
         return t.length > 0 ? n + " (" + t + ")" : n
     }
-    readonly property string providerLine: {
+    // the source filter: "from 6 sources", then "only from Torrentio (53)"…
+    readonly property var sourceOptions: {
         i18n.language
-        var seen = ({}), list = []
-        for (var i = 0; i < rows.length; i++) {
-            var p = rows[i].provider || rows[i].sub || ""
-            if (p.length > 0 && !seen[p]) { seen[p] = true; list.push(p) }
+        var counts = logic.sourceCounts(rows)
+        var out = []
+        for (var i = 0; i < counts.length; i++) {
+            var c = counts[i]
+            if (c.value === "")
+                out.push({ value: "", label: counts.length === 2
+                           ? i18n.t("find_rel_all_from").arg(counts[1].value)
+                           : i18n.t("find_rel_from_n").arg(counts.length - 1) })
+            else
+                out.push({ value: c.value, label: i18n.t("find_rel_only_from").arg(c.value) + " (" + c.count + ")" })
         }
-        var bits = [i18n.t(rows.length === 1 ? "find_rel_n_1" : "find_rel_n").arg(rows.length)]
-        if (list.length === 1) bits.push(i18n.t("find_rel_all_from").arg(list[0].replace(/\s*\(.*\)$/, "")))
-        else if (list.length > 1) bits.push(i18n.t("find_rel_from_n").arg(list.length))
-        if (myLangName.length > 0) bits.push(i18n.t("find_rel_yours").arg(myLangName))
-        return bits.join(" · ")
+        // a source picked on another episode that has nothing here still shows
+        if (source.length > 0 && !out.some(function (o) { return o.value === source }))
+            out.push({ value: source, label: i18n.t("find_rel_only_from").arg(source) + " (0)" })
+        return out
     }
 
-    // ---- header: back, the episode, where its releases come from, the one filter ----
+    // ---- header: back, the episode, where its releases come from, the filters ----
     RowLayout {
         Layout.fillWidth: true
         Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 14
@@ -91,13 +128,32 @@ ColumnLayout {
                 font.pixelSize: 17; font.weight: Font.DemiBold; font.family: Theme.fontSans
                 elide: Text.ElideRight
             }
-            Text {
+            RowLayout {
                 Layout.fillWidth: true
-                textFormat: Text.PlainText
-                text: src.providerLine
-                color: Theme.stageMuted
-                font.pixelSize: 13; font.family: Theme.fontSans; font.features: Theme.tnum
-                elide: Text.ElideRight
+                spacing: 0
+                Text {
+                    textFormat: Text.PlainText
+                    text: (i18n.language, i18n.t(src.rows.length === 1 ? "find_rel_n_1" : "find_rel_n")).arg(src.rows.length) + " · "
+                    color: Theme.stageMuted
+                    font.pixelSize: 13; font.family: Theme.fontSans; font.features: Theme.tnum
+                }
+                StageSelect {
+                    visible: src.sourceOptions.length > 1
+                    bare: true
+                    fontSize: 13
+                    options: src.sourceOptions
+                    value: src.source
+                    onPicked: function (v) { src.source = v; list.contentY = list.originY }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    visible: src.myLangName.length > 0
+                    text: " · " + (i18n.language, i18n.t("find_rel_yours")).arg(src.myLangName)
+                    color: Theme.stageMuted
+                    font.pixelSize: 13; font.family: Theme.fontSans
+                    elide: Text.ElideRight
+                }
             }
         }
         Row {
@@ -117,97 +173,96 @@ ColumnLayout {
         }
     }
 
-    Flickable {
-        id: flick
+    ListView {
+        id: list
+        objectName: "releaseList"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
-        contentHeight: groups.height + 24
         boundsBehavior: Flickable.StopAtBounds
+        // a few screens of rows made ahead, so a fast wheel never meets a blank
+        cacheBuffer: 600
+        bottomMargin: 24
+        spacing: 4
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-        WheelScroller { flick: flick }
+        WheelScroller { flick: list }
 
-        Column {
-            id: groups
-            width: flick.width
-            spacing: 18
+        delegate: Loader {
+            id: cell
+            required property var modelData
+            required property int index
+            width: ListView.view.width
+            sourceComponent: modelData._hdr === true ? heading : release
+            Component {
+                id: heading
+                Heading { label: cell.modelData.label; count: cell.modelData.count; first: cell.index === 0 }
+            }
+            Component {
+                id: release
+                ReleaseRow {
+                    readonly property var r: cell.modelData
+                    readonly property var fit: src.logic.fitOf(r, src.sv.saveFree)
+                    quality: r.quality || "?"
+                    name: src.logic.readableName(r, i18n.t)
+                    raw: r.name || ""
+                    origin: src.logic.originOf(r)
+                    recommended: r._idx === src.bestIdx
+                    langBits: (i18n.language, src.logic.langBits(r, src.myTag, i18n.t))
+                    sizeText: r.sizeStr || ""
+                    seedsN: r.seedsN || 0
+                    seedFill: src.logic.seedFillOf(r.seedsN || 0)
+                    fewSeeds: src.logic.hasFewSeeds(r)
+                    deadBefore: r.deadBefore === true
+                    shortBy: fit.fits ? "" : src.sv.fmtSize(fit.short)
+                    // a season pack says how many episodes it holds (a span of seasons doesn't know)
+                    extra: !((r.episode || 0) > 0) && src.seasonEpisodes > 0
+                           && !src.logic.seasonSpan(r.name)
+                           ? (i18n.language, i18n.t("find_rel_n_eps")).arg(src.seasonEpisodes) : ""
+                    canWatch: src.sv.canWatch(r)
+                    added: src.sv.wasAdded(r)
+                    onAddRequested: if (src.sv.api) src.sv.api.activateResult(r._idx)
+                    onWatchRequested: if (src.sv.api) src.sv.api.addAndWatchEpisode(r._idx, src.season, src.episode)
+                    onOpenRequested: src.sv.openDetail(r)
+                }
+            }
+        }
 
-            Group {
-                label: (i18n.language, i18n.t("find_rel_just_this"))
-                count: String(src.own.length)
-                items: src.own
-            }
-            Group {
-                label: (i18n.language, i18n.t("find_rel_packs_with"))
-                count: (i18n.language, i18n.t("find_rel_whole_season")).arg(src.packs.length)
-                items: src.packs
-            }
-
-            Text {
-                visible: src.kept.length === 0
-                width: groups.width
-                topPadding: 30
-                horizontalAlignment: Text.AlignHCenter
-                text: src.sv.api && src.sv.api.searching
-                      ? (i18n.language, i18n.t("search_searching2"))
-                      : (i18n.language, i18n.t(src.rows.length > 0 ? "find_no_match" : "find_no_releases"))
-                color: Theme.stageMuted
-                font.pixelSize: 13; font.family: Theme.fontSans
-            }
+        Text {
+            visible: src.kept.length === 0
+            width: list.width
+            topPadding: 30
+            horizontalAlignment: Text.AlignHCenter
+            text: src.sv.api && src.sv.api.searching
+                  ? (i18n.language, i18n.t("search_searching2"))
+                  : (i18n.language, i18n.t(src.rows.length > 0 ? "find_no_match" : "find_no_releases"))
+            color: Theme.stageMuted
+            font.pixelSize: 13; font.family: Theme.fontSans
         }
     }
 
-    component Group: Column {
-        id: grp
+    // a group's heading: what it is, and how many; space above all but the first
+    component Heading: Item {
+        id: hd
         property string label
         property string count
-        property var items: []
-        visible: items.length > 0
-        width: groups.width
-        spacing: 4
+        property bool first: false
+        implicitHeight: (first ? 0 : 18) + 24
         RowLayout {
-            width: parent.width
+            anchors.left: parent.left; anchors.right: parent.right
+            anchors.bottom: parent.bottom; anchors.bottomMargin: 4
             Text {
                 Layout.leftMargin: 8
                 Layout.fillWidth: true
-                text: grp.label
+                text: hd.label
                 color: Theme.stageMuted
                 font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 0.9
                 font.capitalization: Font.AllUppercase; font.family: Theme.fontSans
             }
             Text {
                 Layout.rightMargin: 8
-                text: grp.count
+                text: hd.count
                 color: Theme.stageMuted
                 font.pixelSize: 12; font.family: Theme.fontSans; font.features: Theme.tnum
-            }
-        }
-        Repeater {
-            model: grp.items
-            ReleaseRow {
-                required property var modelData
-                readonly property var fit: src.logic.fitOf(modelData, src.sv.saveFree)
-                width: grp.width
-                quality: modelData.quality || "?"
-                name: src.logic.readableName(modelData, i18n.t)
-                raw: modelData.name || ""
-                recommended: modelData._idx === src.bestIdx
-                langBits: (i18n.language, src.logic.langBits(modelData, src.myTag, i18n.t))
-                sizeText: modelData.sizeStr || ""
-                seedsN: modelData.seedsN || 0
-                seedFill: src.logic.seedFillOf(modelData.seedsN || 0)
-                fewSeeds: src.logic.hasFewSeeds(modelData)
-                deadBefore: modelData.deadBefore === true
-                shortBy: fit.fits ? "" : src.sv.fmtSize(fit.short)
-                // a season pack says how many episodes it holds (a span of seasons doesn't know)
-                extra: !((modelData.episode || 0) > 0) && src.seasonEpisodes > 0
-                       && !src.logic.seasonSpan(modelData.name)
-                       ? (i18n.language, i18n.t("find_rel_n_eps")).arg(src.seasonEpisodes) : ""
-                canWatch: src.sv.canWatch(modelData)
-                added: src.sv.wasAdded(modelData)
-                onAddRequested: if (src.sv.api) src.sv.api.activateResult(modelData._idx)
-                onWatchRequested: if (src.sv.api) src.sv.api.addAndWatchEpisode(modelData._idx, src.season, src.episode)
-                onOpenRequested: src.sv.openDetail(modelData)
             }
         }
     }
