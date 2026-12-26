@@ -3,6 +3,7 @@
 // See LICENSE file for details
 
 #include "app/boothealth.h"
+#include "app/redirectionsurface.h"
 
 #include <QApplication>
 #include <QDesktopServices>
@@ -37,6 +38,7 @@ CheckResult checkCrashSentinel(QWidget *cover)
         return CheckResult::Continue;
 
     if (cover) cover->hide();
+    const RedirectionSurface::KeepForDialog surface;
     QMessageBox box;
     box.setIcon(QMessageBox::Warning);
     box.setWindowTitle("BATorrent — Recovery");
@@ -65,6 +67,7 @@ CheckResult checkCrashSentinel(QWidget *cover)
 
 CheckResult checkLibtorrentAbi()
 {
+    const RedirectionSurface::KeepForDialog surface;
     if (!QString::fromLatin1(lt::version()).startsWith(QStringLiteral(LIBTORRENT_VERSION))) {
         QMessageBox box;
         box.setIcon(QMessageBox::Critical);

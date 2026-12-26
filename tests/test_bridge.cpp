@@ -42,6 +42,7 @@
 #include "services/discovery/deadreleases.h"
 #include "services/discovery/discoveryservice.h"
 #include "app/boothealth.h"
+#include "app/redirectionsurface.h"
 
 #include <QMessageBox>
 #include <QPushButton>
@@ -1633,6 +1634,46 @@ TEST_CASE("Boot health: the recovery box is not under the splash", "[bridge][boo
     CHECK_FALSE(splashShown);
     st.remove("bootCrashes");
     st.remove("bootInProgress");
+}
+
+// With the variable set, Windows gives the box no surface to paint on: it came
+// up blank, with no text and no buttons to get past it.
+TEST_CASE("Boot health: the recovery box opens with a surface to paint on", "[bridge][boothealth]")
+{
+    app();
+    QSettings st;
+    st.setValue("bootCrashes", 2);
+    st.setValue("bootInProgress", false);
+    qputenv(RedirectionSurface::kEnv, "1");
+
+    bool boxOpened = false, disabledWhileOpen = true;
+    QTimer poll;
+    QObject::connect(&poll, &QTimer::timeout, [&] {
+        auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+        if (!box) return;
+        boxOpened = true;
+        disabledWhileOpen = qEnvironmentVariableIsSet(RedirectionSurface::kEnv);
+        for (QAbstractButton *b : box->buttons())
+            if (b->text() == QStringLiteral("Continue anyway")) b->click();
+    });
+    poll.start(20);
+    BootHealth::checkCrashSentinel();
+    poll.stop();
+    CHECK(boxOpened);
+    CHECK_FALSE(disabledWhileOpen);
+    // The main window still needs it.
+    CHECK(qgetenv(RedirectionSurface::kEnv) == "1");
+    qunsetenv(RedirectionSurface::kEnv);
+    st.remove("bootCrashes");
+    st.remove("bootInProgress");
+}
+
+TEST_CASE("Boot: only Direct3D windows go without a redirection surface", "[bridge][boothealth]")
+{
+    CHECK(RedirectionSurface::canDisableFor(QString()));
+    CHECK(RedirectionSurface::canDisableFor(QStringLiteral("d3d11")));
+    CHECK_FALSE(RedirectionSurface::canDisableFor(QStringLiteral("opengl")));
+    CHECK_FALSE(RedirectionSurface::canDisableFor(QStringLiteral("software")));
 }
 
 TEST_CASE("Session bridge: nextFilmInLibrary finds the library's next film of the collection", "[bridge][session][collection]")

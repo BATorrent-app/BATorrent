@@ -4,6 +4,7 @@
 
 #include <QPainter>
 #include "app/appruntime.h"
+#include "app/redirectionsurface.h"
 
 #include "bridges/qmlthemebridge.h"
 #include "services/platform/fileassociation.h"
@@ -129,9 +130,10 @@ void applyGraphicsApiPreference()
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D11);
 #ifdef BAT_FRAMELESS
     // Direct3D draws a stray white line along the top of a window without the
-    // system title bar; QWindowKit's documented fix. OpenGL breaks with it on.
-    if (api != QLatin1String("opengl") && !qEnvironmentVariableIsSet("QT_QPA_DISABLE_REDIRECTION_SURFACE"))
-        qputenv("QT_QPA_DISABLE_REDIRECTION_SURFACE", "1");
+    // system title bar; QWindowKit's documented fix. OpenGL breaks with it on,
+    // and the software renderer draws nothing.
+    if (RedirectionSurface::canDisableFor(api) && !qEnvironmentVariableIsSet(RedirectionSurface::kEnv))
+        qputenv(RedirectionSurface::kEnv, "1");
 #endif
 }
 
@@ -210,6 +212,7 @@ void logDependencyVersions()
 void showQmlLoadFailure(const QString &logHint)
 {
     qInstallMessageHandler(nullptr);
+    const RedirectionSurface::KeepForDialog surface;
     QMessageBox box;
     box.setIcon(QMessageBox::Critical);
     box.setWindowTitle(QStringLiteral("BATorrent"));
