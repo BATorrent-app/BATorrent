@@ -61,6 +61,9 @@ Item {
             if (eps[j].episode > 0 && packs[eps[j].season]) n++
         return n
     }
+    // a TMDB collection of films, not a show
+    readonly property bool isCollection: tile.isGroup && !!controller && !!controller.rowModel
+        && !!(tile.groupCount, controller.rowModel.groupSummary(tile.index)).collection
     readonly property string groupCaption: {
         if (!tile.isGroup || !controller || !controller.rowModel) return ""
         var sum = (tile.groupCount, controller.rowModel.groupSummary(tile.index))
@@ -347,25 +350,54 @@ Item {
             }
         }
 
-        // a series: how many episodes, top left, nothing else
+        // A series or a collection: how many items, top left, with the list's
+        // chevron. It is the way in: the items are listed in the inspector,
+        // and clicking it brings that out even when it was collapsed.
         Rectangle {
+            id: groupChip
+            objectName: "groupChip"
             visible: tile.isGroup
             x: 8; y: 8
             z: 6
             radius: Theme.radCard(10)
             height: 20
-            width: countTxt.implicitWidth + 16
-            color: Qt.rgba(0, 0, 0, 0.8)
-            Text {
-                id: countTxt
+            width: chipRow.implicitWidth + 14
+            color: chipMa.containsMouse ? Qt.rgba(0, 0, 0, 0.92) : Qt.rgba(0, 0, 0, 0.8)
+            border.color: chipMa.containsMouse ? Qt.rgba(1, 1, 1, 0.35) : "transparent"
+            border.width: 1
+            Row {
+                id: chipRow
                 anchors.centerIn: parent
-                text: tile.groupCount
-                color: "#ffffff"
-                font.pixelSize: 11
-                font.weight: Font.Bold
-                font.family: Theme.fontSans
-                font.features: Theme.tnum
+                spacing: 3
+                Text {
+                    id: countTxt
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: tile.groupCount
+                    color: "#ffffff"
+                    font.pixelSize: 11
+                    font.weight: Font.Bold
+                    font.family: Theme.fontSans
+                    font.features: Theme.tnum
+                }
+                IconImg {
+                    anchors.verticalCenter: parent.verticalCenter
+                    src: "qrc:/icons/chevron.svg"
+                    tint: "#ffffff"
+                    s: 10
+                    rotation: -90
+                }
             }
+            MouseArea {
+                id: chipMa
+                anchors.fill: parent
+                anchors.margins: -4
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: if (tile.controller) tile.controller.showGroupItems(tile.index)
+            }
+            ToolTip.visible: chipMa.containsMouse
+            ToolTip.delay: 400
+            ToolTip.text: (i18n.language, i18n.t(tile.isCollection ? "lib_group_open_films" : "lib_group_open"))
         }
 
         // Dark Star: the selected card glows violet from behind

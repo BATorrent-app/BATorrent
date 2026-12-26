@@ -130,9 +130,22 @@ QtObject {
     }
 
     // Opens or closes the series group on this row. False when it is not one.
+    // The grid keeps a group as one card, so there opening it means showing
+    // what is in it in the inspector beside the grid (showGroupItems).
     function toggleGroup(row) {
         if (!root.keyedRows || !root.rowModel.isGroup(row)) return false
+        if (root.gridView) return root.showGroupItems(row)
         root.rowModel.toggleGroup(row)
+        return true
+    }
+
+    // Asks Main to bring out the inspector, which lists a group's films or
+    // episodes. A collapsed inspector left a collection card with no way in.
+    signal groupItemsRequested()
+    function showGroupItems(row) {
+        if (!root.keyedRows || !root.rowModel.isGroup(row)) return false
+        root.selectRow(row, 0)
+        root.groupItemsRequested()
         return true
     }
 

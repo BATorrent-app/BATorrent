@@ -30,6 +30,8 @@ Item {
         id: ctrlStub
         property var selectedRows: []
         property var toggled: []
+        property var shown: []
+        function showGroupItems(r) { selectedRows = [r]; shown = shown.concat([r]); return true }
         function isRowSelected(r) { return selectedRows.indexOf(r) >= 0 }
         function selectRow(r, m) { selectedRows = [r] }
         function episodeName(t, s, e) { return "" }
@@ -81,6 +83,7 @@ Item {
             rows.append(row("Bleach S01E01", false, 0, false, true))
             rows.append(row("Dune", false, 0, false, false))
             ctrlStub.toggled = []
+            ctrlStub.shown = []
             ctrlStub.selectedRows = []
             winStub.pagesOpened = []
         }
@@ -118,6 +121,21 @@ Item {
             // the group rather than expanding it into tiles
             compare(ctrlStub.toggled.length, 0)
             compare(ctrlStub.selectedRows, [0])
+        }
+
+        // Reported 2026-10-30: a collection card had no arrow and no way to its
+        // films. The chip carries the list's chevron and asks for the items,
+        // which also brings out a collapsed inspector.
+        function test_groupChipShowsTheItems() {
+            tryVerify(function() { return grid.itemAtIndex(2) !== null })
+            waitForRendering(grid)
+            var chip = findChild(grid.itemAtIndex(0), "groupChip")
+            verify(chip !== null, "a group card has the chip")
+            verify(chip.visible)
+            verify(!findChild(grid.itemAtIndex(2), "groupChip").visible, "a plain film has none")
+            mouseClick(chip)
+            compare(ctrlStub.shown, [0])
+            compare(ctrlStub.toggled.length, 0)
         }
 
         // Clicking a film that is already selected kept opening Find, when the

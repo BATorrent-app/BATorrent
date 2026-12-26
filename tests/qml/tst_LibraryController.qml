@@ -42,6 +42,8 @@ Item {
         }
     }
 
+    Component { id: spyComp; SignalSpy {} }
+
     TestCase {
         name: "LibraryController"
         when: windowShown
@@ -84,12 +86,30 @@ Item {
 
         function test_toggleGroupOnlyOnGroupRows() {
             var m = createTemporaryObject(modelComp, root)
-            var c = createTemporaryObject(ctrlComp, root, { rowModel: m })
+            var c = createTemporaryObject(ctrlComp, root, { rowModel: m, gridView: false })
             verify(c.keyedRows)
             verify(!c.toggleGroup(0), "a film has nothing to open")
             compare(m.toggles, 0)
             verify(c.toggleGroup(1))
             verify(m.open)
+        }
+
+        // Reported 2026-10-30: in the grid a collection is one card, and with
+        // the inspector collapsed nothing led to its films. "Show films" there
+        // toggled an expansion the grid never draws. Opening a group in the
+        // grid selects it and asks for the inspector instead.
+        function test_openingAGroupInTheGridBringsOutItsItems() {
+            var m = createTemporaryObject(modelComp, root)
+            var c = createTemporaryObject(ctrlComp, root, { rowModel: m, gridView: true })
+            var asked = createTemporaryObject(spyComp, root, { target: c, signalName: "groupItemsRequested" })
+            verify(!c.showGroupItems(0), "a film has no items to show")
+            compare(asked.count, 0)
+            verify(c.toggleGroup(1))
+            compare(m.toggles, 0, "the grid does not expand the group into hidden rows")
+            compare(c.selectedRows, [1])
+            compare(asked.count, 1)
+            verify(c.showGroupItems(1))
+            compare(asked.count, 2)
         }
 
         function test_toggleGroupWithoutModelIsNoop() {

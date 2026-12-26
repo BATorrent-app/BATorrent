@@ -184,6 +184,7 @@ Window {
             if (fb && fb.searchInput && fb.searchInput.activeFocus)
                 fb.searchInput.focus = false
         }
+        onGroupItemsRequested: if (win.detailsCollapsed) win.toggleDetailsCollapsed()
         onScrollToRowRequested: function(row) {
             var v = library.gridView ? libraryChrome.libraryView.grid : libraryChrome.libraryView.list
             if (v) v.positionViewAtIndex(row, ListView.Contain)
