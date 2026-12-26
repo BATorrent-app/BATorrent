@@ -1118,6 +1118,105 @@ TEST_CASE("Poster model: the state key and the state label agree on every row",
     CHECK(model.data(doneRow, QmlPosterModel::StateStringRole).toString() != seeding);
 }
 
+namespace {
+// Reads a row's hash the way a card does: once when the row appears, again
+// only when the model says that row changed. Whatever the model announces
+// has to leave this equal to what the model now answers.
+struct RowMirror {
+    const QAbstractItemModel *m;
+    QStringList rows;
+    QString at(int r) const { return m->data(m->index(r, 0), QmlPosterModel::InfoHashRole).toString(); }
+    void reload() { rows.clear(); for (int r = 0; r < m->rowCount(); ++r) rows << at(r); }
+    explicit RowMirror(QAbstractItemModel *model) : m(model)
+    {
+        reload();
+        QObject::connect(model, &QAbstractItemModel::rowsInserted, model, [this](const QModelIndex &, int a, int b) {
+            for (int r = a; r <= b; ++r) rows.insert(r, at(r));
+        });
+        QObject::connect(model, &QAbstractItemModel::rowsRemoved, model, [this](const QModelIndex &, int a, int b) {
+            rows.remove(a, b - a + 1);
+        });
+        QObject::connect(model, &QAbstractItemModel::rowsMoved, model,
+                         [this](const QModelIndex &, int a, int, const QModelIndex &, int dest) {
+            rows.move(a, dest > a ? dest - 1 : dest);
+        });
+        QObject::connect(model, &QAbstractItemModel::modelReset, model, [this] { reload(); });
+        QObject::connect(model, &QAbstractItemModel::dataChanged, model,
+                         [this](const QModelIndex &tl, const QModelIndex &br, const QList<int> &roles) {
+            if (!roles.isEmpty() && !roles.contains(QmlPosterModel::InfoHashRole)) return;
+            for (int r = tl.row(); r <= br.row() && r < rows.size(); ++r) rows[r] = at(r);
+        });
+    }
+    QStringList truth() const { QStringList t; for (int r = 0; r < m->rowCount(); ++r) t << at(r); return t; }
+};
+} // namespace
+
+// Reported 2026-11-07: in Downloads, two Loki cards were gone and in their
+// place sat second copies of other cards, with the footer still counting every
+// torrent. A row reads its torrent by position, and when the session's list
+// shifted without a removal or an append at the end, nothing told the views:
+// the tick only resends the live roles, so the cards kept the old row's name
+// and cover. The model now notices the shift by hash and announces it.
+TEST_CASE("Poster model: a card follows its torrent when the list shifts under it",
+          "[bridge][model][regression]")
+{
+    app();
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    QDir().mkpath(tmp.path() + "/dl");
+
+    SECTION("a torrent added before a direct download") {
+        // Direct downloads sit after the torrents, so a new torrent lands
+        // before them, not at the end.
+        httptest::RangeServer server(httptest::makePayload(5000));
+        REQUIRE(server.listen(QHostAddress::LocalHost));
+        HttpDownloadManager http;
+        SessionManager inner;
+        while (inner.torrentCount() > 0) inner.removeTorrent(0, false, true);
+        while (http.count() > 0) http.remove(http.at(0)->id(), false);
+        http.add(server.url(), tmp.path());
+        HttpMergeEngine merged(&inner, &http);
+        MetadataResolver resolver;
+        QmlPosterModel model(&merged, &resolver);
+        RowMirror cards(&model);
+        REQUIRE(cards.rows.size() == 1);
+
+        inner.addTorrent(makeFixtureTorrent(tmp.path(), QStringLiteral("shiftHttp")), tmp.path() + "/dl");
+        REQUIRE(pumpUntil([&] { return inner.torrentCount() == 1; }));
+        model.refresh();
+        REQUIRE(model.rowCount() == 2);
+        CHECK(cards.rows == cards.truth());
+        CHECK(cards.rows.at(1) == bat::httpRowHash(http.at(0)->id()));
+    }
+
+    SECTION("the session reorders its list on its own") {
+        // A queue move made in the engine reaches this process only as a new
+        // snapshot, with the same count and the rows in another order.
+        SessionManager session;
+        while (session.torrentCount() > 0) session.removeTorrent(0, false, true);
+        session.addTorrent(makeFixtureTorrent(tmp.path(), QStringLiteral("shiftA")), tmp.path() + "/dl");
+        session.addTorrent(makeFixtureTorrent(tmp.path(), QStringLiteral("shiftB")), tmp.path() + "/dl");
+        REQUIRE(pumpUntil([&] { return session.torrentCount() == 2; }));
+        MetadataResolver resolver;
+        QmlPosterModel model(&session, &resolver);
+        RowMirror cards(&model);
+        const QStringList before = cards.rows;
+        REQUIRE(before.size() == 2);
+
+        session.setTorrentQueuePosition(1, 0);
+        model.refresh();
+        CHECK(cards.rows == cards.truth());
+        CHECK(cards.rows == QStringList{before.at(1), before.at(0)});
+
+        // and a removal the views hear of only from the next refresh
+        session.removeTorrent(0, false, true);
+        model.refresh();
+        CHECK(cards.rows == cards.truth());
+        CHECK(cards.rows == QStringList{before.at(0)});
+        while (session.torrentCount() > 0) session.removeTorrent(0, false, true);
+    }
+}
+
 // A file that is not a title still has a place: TeoVeo's installers, disc
 // images and archives sat in no category, so only "Movies" ever showed.
 TEST_CASE("categoryForExtension sorts files that are not titles", "[bridge][category]")

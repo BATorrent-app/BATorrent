@@ -79,12 +79,23 @@ QmlPosterModel::QmlPosterModel(IEngine *session, MetadataResolver *resolver,
                                QObject *parent)
     : QAbstractListModel(parent), m_session(session), m_resolver(resolver)
 {
-    m_lastCount = m_session->torrentCount();
+    m_rowHashes = sessionHashes();
 }
 
-int QmlPosterModel::rowCount(const QModelIndex &) const
+// What the views were told, not the session's live count: the two differ for
+// the moment between a change in the session and the signal for it.
+int QmlPosterModel::rowCount(const QModelIndex &parent) const
 {
-    return m_session->torrentCount();
+    return parent.isValid() ? 0 : int(m_rowHashes.size());
+}
+
+QStringList QmlPosterModel::sessionHashes() const
+{
+    const int n = m_session->torrentCount();
+    QStringList out;
+    out.reserve(n);
+    for (int i = 0; i < n; ++i) out << m_session->torrentHashAt(i);
+    return out;
 }
 
 // Time-to-complete for the classic view. "" when done, "∞" when stalled (no rate
@@ -108,7 +119,8 @@ static QString formatEta(const TorrentInfo &info)
 
 QVariant QmlPosterModel::data(const QModelIndex &index, int role) const
 {
-    if (!index.isValid() || index.row() >= m_session->torrentCount())
+    if (!index.isValid() || index.row() >= m_rowHashes.size()
+            || index.row() >= m_session->torrentCount())
         return {};
 
     TorrentInfo info = m_session->torrentAt(index.row());
@@ -400,34 +412,66 @@ QHash<int, QByteArray> QmlPosterModel::roleNames() const
 
 void QmlPosterModel::moveRow(int from, int to)
 {
-    if (from < 0 || to < 0 || from == to) return;
-    int count = m_session->torrentCount();
-    if (from >= count || to >= count) return;
-    int destRow = to > from ? to + 1 : to;
+    const int n = int(m_rowHashes.size());
+    if (from < 0 || to < 0 || from == to || from >= n || to >= n) { syncRows(); return; }
+    // A queue move animates as a move only when the session already shows it
+    // (in the engine's own process it does; across the IPC split the next
+    // snapshot brings it, and syncRows() takes it from there).
+    QStringList moved = m_rowHashes;
+    moved.move(from, to);
+    if (sessionHashes() != moved) {
+        if (syncRows()) emitRows(true);
+        return;
+    }
+    const int destRow = to > from ? to + 1 : to;
     beginMoveRows(QModelIndex(), from, from, QModelIndex(), destRow);
+    m_rowHashes = moved;
     endMoveRows();
 }
 
-void QmlPosterModel::syncCount()
+bool QmlPosterModel::syncRows()
 {
-    int newCount = m_session->torrentCount();
-    if (newCount > m_lastCount) {
-        // appends always land at the end, so an incremental insert is correct
-        beginInsertRows(QModelIndex(), m_lastCount, newCount - 1);
-        m_lastCount = newCount;
-        endInsertRows();
-    } else if (newCount < m_lastCount) {
-        // Safety net only: removals are normally handled by removeRow() with the
-        // exact index. If we somehow get here desynced, reset to stay correct.
-        beginResetModel();
-        m_lastCount = newCount;
-        endResetModel();
+    const QStringList cur = sessionHashes();
+    if (cur == m_rowHashes) return false;
+
+    // Keep the rows whose torrent is still there, in the session's order;
+    // whatever does not fit that order goes and comes back where it now is.
+    const int oldN = int(m_rowHashes.size());
+    QVector<int> keptAt(oldN, -1);
+    QVector<bool> used(cur.size(), false);
+    for (int i = 0, from = 0; i < oldN; ++i) {
+        const int k = int(cur.indexOf(m_rowHashes.at(i), from));
+        if (k < 0) continue;
+        keptAt[i] = k;
+        used[k] = true;
+        from = k + 1;
     }
+    for (int i = oldN - 1; i >= 0;) {
+        if (keptAt[i] >= 0) { --i; continue; }
+        const int last = i;
+        while (i >= 0 && keptAt[i] < 0) --i;
+        const int first = i + 1;
+        beginRemoveRows(QModelIndex(), first, last);
+        m_rowHashes.remove(first, last - first + 1);
+        endRemoveRows();
+    }
+    // What is left now matches the session up to each gap: insert the gaps.
+    for (int p = 0; p < cur.size();) {
+        if (used[p]) { ++p; continue; }
+        int q = p;
+        while (q + 1 < cur.size() && !used[q + 1]) ++q;
+        beginInsertRows(QModelIndex(), p, q);
+        for (int k = p; k <= q; ++k) m_rowHashes.insert(k, cur.at(k));
+        endInsertRows();
+        p = q + 1;
+    }
+    return true;
 }
 
 void QmlPosterModel::emitRows(bool fullRoles)
 {
-    if (m_lastCount <= 0) return;
+    const int n = int(m_rowHashes.size());
+    if (n <= 0) return;
     // The per-second tick only changes live stats; re-reading the immutable
     // roles (poster/name/size) every tick re-ran the cover's layer+MultiEffect
     // pipeline and made the proxy re-sort live. Send only the volatile roles on
@@ -442,20 +486,21 @@ void QmlPosterModel::emitRows(bool fullRoles)
         // queue position shifts as items are added / finish / are reordered
         QueuePosRole };
     if (fullRoles)
-        emit dataChanged(index(0), index(m_lastCount - 1));
+        emit dataChanged(index(0), index(n - 1));
     else
-        emit dataChanged(index(0), index(m_lastCount - 1), volatileRoles);
+        emit dataChanged(index(0), index(n - 1), volatileRoles);
 }
 
-void QmlPosterModel::refresh()      { syncCount(); emitRows(false); }
-void QmlPosterModel::refreshFull()  { m_showCache.clear(); syncCount(); emitRows(true); }
+// A row that stayed may have been read while the list under it was shifting,
+// so after any change in which rows there are, every role is sent again.
+void QmlPosterModel::refresh()      { emitRows(syncRows()); }
+void QmlPosterModel::refreshFull()  { m_showCache.clear(); syncRows(); emitRows(true); }
 
-void QmlPosterModel::removeRow(int index)
+// The engine names an index, but across the IPC split its snapshot can still
+// hold the old list: the rows follow the session's hashes, not the index.
+void QmlPosterModel::removeRow(int)
 {
-    if (index < 0 || index >= m_lastCount) { syncCount(); return; }
-    beginRemoveRows(QModelIndex(), index, index);
-    --m_lastCount;
-    endRemoveRows();
+    if (syncRows()) emitRows(true);
 }
 
 void QmlPosterModel::posterResolved(const QString &hash)
@@ -464,8 +509,8 @@ void QmlPosterModel::posterResolved(const QString &hash)
     // No early return: a hash can legitimately back more than one row (a resume
     // round-trip mid-add, or a list that predates the addMagnet duplicate guard).
     // Stopping at the first match left the other tile blank with no way to fix it.
-    for (int row = 0; row < m_lastCount; ++row) {
-        if (m_session->torrentHashAt(row) == hash) {
+    for (int row = 0; row < m_rowHashes.size(); ++row) {
+        if (m_rowHashes.at(row) == hash) {
             emit dataChanged(index(row), index(row),
                              {PosterPathRole, MetaTitleRole, YearRole, GenresRole,
                               AutoCategoryRole, ShowTmdbRole, ShowKeyRole, ShowTitleRole,

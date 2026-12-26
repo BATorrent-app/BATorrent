@@ -7,6 +7,8 @@
 
 #include "bridges/bridgecommon.h"
 
+#include <QStringList>
+
 class QmlPosterModel : public QAbstractListModel
 {
     Q_OBJECT
@@ -79,11 +81,19 @@ public slots:
     void moveRow(int from, int to);
 
 private:
-    void syncCount();                       // insert/remove rows to match session
+    // Brings the rows to the session's list. True when anything moved.
+    bool syncRows();
+    QStringList sessionHashes() const;
     void emitRows(bool fullRoles);          // dataChanged over the whole list
     IEngine *m_session;
     MetadataResolver *m_resolver;
-    int m_lastCount = 0;
+    // Which torrent each row stood for when the views were last told. A row
+    // reads its data by position, so when the session's list shifts under it
+    // (a torrent added before the direct downloads, a queue move, a removal
+    // the engine reports before its next snapshot) this is how the shift is
+    // noticed and announced. Without it the cards kept another row's name and
+    // cover: the tick only resends the live roles.
+    QStringList m_rowHashes;
     // PlayableRole needs the file list, and filesAt() is a blocking sync_call
     // into the libtorrent thread. Asking once per row per refresh froze the UI
     // for seconds whenever that thread was busy (peer crypto saturates it). The
