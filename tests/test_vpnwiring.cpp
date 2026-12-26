@@ -22,6 +22,8 @@
 #include <QTimer>
 #include <QVariantMap>
 
+#include <utility>
+
 namespace {
 
 const QString KEY_A = QString(43, QLatin1Char('A')) + "=";
@@ -73,6 +75,13 @@ private:
     bool m_up = false;
 };
 
+// The same, standing for the real batwg: the app only reconnects a real tunnel.
+class RealSocksTunnel : public SocksTunnel
+{
+public:
+    bool isReal() const override { return true; }
+};
+
 // The engine side: only what it was told.
 class RecordingEngine : public SessionManager
 {
@@ -105,6 +114,37 @@ TEST_CASE("VpnWiring: a new engine is given the proxy of a VPN that is up", "[vp
     CHECK(p.value(QStringLiteral("port")).toInt() == 40123);
     CHECK(p.value(QStringLiteral("user")).toString() == QStringLiteral("u"));
     CHECK(p.value(QStringLiteral("pass")).toString() == QStringLiteral("p"));
+}
+
+// A VPN connected once while the feature was being built came back on every
+// launch for weeks: the hold reconnected it with the kill switch off and
+// "connect on launch" off, and the person never knew it was on.
+TEST_CASE("VpnWiring: launch reconnects a held VPN only for the kill switch or auto-connect", "[vpn][wiring]")
+{
+    auto launch = [](bool killSwitch, bool autoConnect) {
+        freshStore();
+        QObject context;
+        VpnManager vpn(new RealSocksTunnel);
+        const QString id = vpn.importConfig(QStringLiteral("Proton"), validConf());
+        REQUIRE(!id.isEmpty());
+        QSettings st(QStringLiteral("BATorrent"), QStringLiteral("BATorrent"));
+        st.setValue(QStringLiteral("vpnLastProfileId"), id);
+        QSettings().setValue(QStringLiteral("vpnLastProfileId"), id);
+        st.setValue(QStringLiteral("vpnHold"), true);      // quit while connected
+        st.setValue(QStringLiteral("killSwitchEnabled"), killSwitch);
+        st.setValue(QStringLiteral("vpnAutoConnect"), autoConnect);
+        RecordingEngine eng;
+        VpnWiring::wire(&context, &vpn, &eng);
+        QSignalSpy upSpy(&vpn, &VpnManager::interfaceUp);
+        upSpy.wait(1500);
+        return std::make_pair(upSpy.count() > 0, st.contains(QStringLiteral("vpnHold")));
+    };
+
+    const auto off = launch(false, false);
+    CHECK_FALSE(off.first);      // starts without it
+    CHECK_FALSE(off.second);     // and forgets it was on
+    CHECK(launch(true, false).first);    // the kill switch brings it back
+    CHECK(launch(false, true).first);    // so does "connect on launch"
 }
 
 TEST_CASE("VpnWiring: a new engine holds traffic for a dropped VPN only with the kill switch", "[vpn][wiring]")

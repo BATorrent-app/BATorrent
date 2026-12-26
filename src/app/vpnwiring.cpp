@@ -78,13 +78,21 @@ static void wireSocks(QObject *context, VpnManager *vpn, IEngine *eng)
     bool known = false;
     for (const QVariant &p : vpn->profiles())
         known = known || p.toMap().value(QStringLiteral("id")).toString() == last;
-    const bool hold = s.value(QStringLiteral("vpnHold"), false).toBool();
+    bool hold = s.value(QStringLiteral("vpnHold"), false).toBool();
     // Held for a VPN that can no longer come back (its profile is gone, or the
     // VPN component is): let the torrents go rather than hold them forever.
     if (hold && (!known || !vpn->tunnelIsReal())) {
         setProxy(0);
         s.remove(QStringLiteral("vpnHold"));
         return;
+    }
+    // The hold is the kill switch's: it brings the VPN back so nothing leaks.
+    // With the kill switch off it brought it back anyway, on every launch:
+    // a VPN tried once in October was still on in November, unseen, with
+    // "connect on launch" off. Off means the app starts without it.
+    if (hold && !s.value(QStringLiteral("killSwitchEnabled"), true).toBool()) {
+        s.remove(QStringLiteral("vpnHold"));
+        hold = false;
     }
     if (known && vpn->tunnelIsReal() && (hold || s.value(QStringLiteral("vpnAutoConnect"), false).toBool()))
         QTimer::singleShot(500, vpn, &VpnManager::connectLastUsed);
