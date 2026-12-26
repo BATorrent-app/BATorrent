@@ -177,6 +177,8 @@
   "ctx_force_recheck": "Erneute Prüfung erzwingen",
   "ctx_force_start": "Erzwungener Start (Warteschlange umgehen)",
   "ctx_force_start_plain": "Erzwungener Start",
+  "ctx_skip_vpn": "VPN umgehen (direkte Verbindung)",
+  "ctx_skip_vpn_busy": "Während der Wiedergabe kann nicht gewechselt werden. Schließe den Player und versuche es erneut.",
   "ctx_grp_copy": "Kopieren",
   "ctx_grp_download": "Tempo & Download",
   "ctx_grp_more": "Erweitert",

@@ -199,7 +199,7 @@ SessionManager::SessionManager(QObject *parent)
     pack.set_int(lt::settings_pack::out_enc_policy, lt::settings_pack::pe_enabled);
     pack.set_int(lt::settings_pack::in_enc_policy, lt::settings_pack::pe_enabled);
 
-    m_session.apply_settings(pack);
+    applySettings(pack);
 
     // Load global stats from previous sessions
     QSettings settings("BATorrent", "BATorrent");

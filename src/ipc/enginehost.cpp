@@ -312,6 +312,8 @@ QByteArray EngineHost::dispatch(const QString &method, const QByteArray &args)
         QString p; in >> p; out << qint32(m_session->importFromQBittorrent(p));
     } else if (method == QLatin1String("exportTorrent")) {
         qint32 i; QString d; in >> i >> d; out << m_session->exportTorrent(i, d);
+    } else if (method == QLatin1String("setTorrentDirect")) {
+        qint32 i; bool d; in >> i >> d; out << m_session->setTorrentDirect(i, d);
     } else if (method == QLatin1String("categories")) {
         out << m_session->categories();
     } else if (method == QLatin1String("allCategorySavePaths")) {

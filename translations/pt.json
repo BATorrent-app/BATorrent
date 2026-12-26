@@ -177,6 +177,8 @@
   "ctx_force_recheck": "Forçar verificação",
   "ctx_force_start": "Force start (ignorar fila)",
   "ctx_force_start_plain": "Forçar início",
+  "ctx_skip_vpn": "Sem VPN (conexão direta)",
+  "ctx_skip_vpn_busy": "Não dá para trocar enquanto ele está tocando. Feche o player e tente de novo.",
   "ctx_grp_copy": "Copiar",
   "ctx_grp_download": "Velocidade e download",
   "ctx_grp_more": "Avançado",

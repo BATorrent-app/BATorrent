@@ -45,6 +45,7 @@ public:
     void setTorrentQueuePosition(int index, int position) override;
     void resumeTorrent(int index) override;
     void setSequentialDownload(int index, bool sequential) override;
+    bool setTorrentDirect(int index, bool direct) override;
     void prioritizeFilePieceBoundaries(int torrentIndex, int fileIndex) override;
     void addTorrent(const QString &filePath, const QString &savePath) override;
     std::vector<TrackerInfo> trackersAt(int index) const override;

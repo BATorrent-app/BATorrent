@@ -177,6 +177,8 @@
   "ctx_force_recheck": "Wymuś ponowną weryfikację plików",
   "ctx_force_start": "Wymuś uruchomienie (pomiń kolejkę)",
   "ctx_force_start_plain": "Wymuś uruchomienie",
+  "ctx_skip_vpn": "Pomiń VPN (połączenie bezpośrednie)",
+  "ctx_skip_vpn_busy": "Nie można przełączyć podczas odtwarzania. Zamknij odtwarzacz i spróbuj ponownie.",
   "ctx_grp_copy": "Kopiuj",
   "ctx_grp_download": "Szybkość i pobieranie",
   "ctx_grp_more": "Zaawansowane",

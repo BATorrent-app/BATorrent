@@ -28,6 +28,8 @@
 #include <libtorrent/magnet_uri.hpp>
 #include <libtorrent/session.hpp>
 #include <libtorrent/torrent_info.hpp>
+#include <libtorrent/address.hpp>
+#include <libtorrent/socket.hpp>
 
 #include "services/platform/utils.h"
 #include "torrent/types.h"
@@ -2183,6 +2185,63 @@ TEST_CASE("SessionManager: the language setting reaches the engine's words", "[u
     Translator::instance().setLanguage(before);
 }
 
+// A swarm of one on 127.0.0.1: a plain libtorrent session seeding two
+// small files made for this run (new bytes every run: a run that failed
+// midway leaves its torrent saved, and the same hash would load back as a
+// duplicate). No trackers, no DHT: peers find it only when told its port.
+struct LocalSeed {
+    std::shared_ptr<lt::torrent_info> ti;
+    std::unique_ptr<lt::session> ses;
+    QString torrentFile;
+    QString hash() const { return QString::fromStdString((std::ostringstream() << ti->info_hashes().get_best()).str()); }
+    int port() const { return ses->listen_port(); }
+    QString magnet() const {
+        return QString::fromStdString(lt::make_magnet_uri(*ti)) + "&x.pe=127.0.0.1:" + QString::number(port());
+    }
+};
+static LocalSeed makeLocalSeed(const QString &dir, int fileBytes = 40000)
+{
+    LocalSeed seed;
+    const QString seedDir = dir + "/seed";
+    QDir().mkpath(seedDir + "/bat_choose");
+    for (const char *n : {"a.bin", "b.bin"}) {
+        QFile f(seedDir + "/bat_choose/" + n);
+        if (!f.open(QIODevice::WriteOnly)) return seed;
+        QByteArray b(fileBytes, n[0]);
+        const QByteArray salt = QByteArray::number(QDateTime::currentMSecsSinceEpoch()) + n;
+        b.replace(0, salt.size(), salt);
+        f.write(b);
+    }
+    lt::file_storage fs;
+    lt::add_files(fs, (seedDir + "/bat_choose").toStdString());
+    lt::create_torrent ct(fs, 16384, lt::create_torrent::v1_only);
+    lt::set_piece_hashes(ct, seedDir.toStdString());
+    std::vector<char> buf;
+    lt::bencode(std::back_inserter(buf), ct.generate());
+    seed.ti = std::make_shared<lt::torrent_info>(buf, lt::from_span);
+    seed.torrentFile = dir + "/bat_choose.torrent";
+    QFile tf(seed.torrentFile);
+    if (tf.open(QIODevice::WriteOnly)) tf.write(buf.data(), qint64(buf.size()));
+    tf.close();
+
+    lt::settings_pack sp;
+    sp.set_str(lt::settings_pack::listen_interfaces, "127.0.0.1:0");
+    sp.set_bool(lt::settings_pack::enable_dht, false);
+    sp.set_bool(lt::settings_pack::enable_lsd, false);
+    sp.set_bool(lt::settings_pack::enable_upnp, false);
+    sp.set_bool(lt::settings_pack::enable_natpmp, false);
+    seed.ses = std::make_unique<lt::session>(sp);
+    lt::add_torrent_params satp;
+    satp.ti = seed.ti;
+    satp.save_path = seedDir.toStdString();
+    satp.flags |= lt::torrent_flags::seed_mode;
+    seed.ses->add_torrent(satp);
+    QElapsedTimer t;
+    t.start();
+    while (seed.ses->listen_port() == 0 && t.elapsed() < 5000) QTest::qWait(20);
+    return seed;
+}
+
 // #44: "Add & choose files" on a magnet still fetching in the Add window put
 // it in the library paused, and a paused torrent never fetches its metadata:
 // the Files tab stayed empty. It has to get the file list (and no data), then
@@ -2193,47 +2252,11 @@ TEST_CASE("SessionManager: a magnet added paused still gets its file list", "[un
     QSettings().setValue("addPublicTrackers", false);   // the seeder is the only peer
     QTemporaryDir tmp;
     REQUIRE(tmp.isValid());
-    const QString seedDir = tmp.filePath("seed");
-    QDir().mkpath(seedDir + "/bat_choose");
-    for (const char *n : {"a.bin", "b.bin"}) {
-        QFile f(seedDir + "/bat_choose/" + n);
-        REQUIRE(f.open(QIODevice::WriteOnly));
-        // new bytes every run: a run that failed midway leaves its torrent saved,
-        // and the same hash would load back as a duplicate
-        QByteArray b(40000, n[0]);
-        const QByteArray salt = QByteArray::number(QDateTime::currentMSecsSinceEpoch());
-        b.replace(0, salt.size(), salt);
-        f.write(b);
-    }
-    lt::file_storage fs;
-    lt::add_files(fs, (seedDir + "/bat_choose").toStdString());
-    lt::create_torrent ct(fs, 16384, lt::create_torrent::v1_only);
-    lt::set_piece_hashes(ct, seedDir.toStdString());
-    std::vector<char> buf;
-    lt::bencode(std::back_inserter(buf), ct.generate());
-    auto ti = std::make_shared<lt::torrent_info>(buf, lt::from_span);
-
-    lt::settings_pack sp;
-    sp.set_str(lt::settings_pack::listen_interfaces, "127.0.0.1:0");
-    sp.set_bool(lt::settings_pack::enable_dht, false);
-    sp.set_bool(lt::settings_pack::enable_lsd, false);
-    sp.set_bool(lt::settings_pack::enable_upnp, false);
-    sp.set_bool(lt::settings_pack::enable_natpmp, false);
-    lt::session seeder(sp);
-    lt::add_torrent_params satp;
-    satp.ti = ti;
-    satp.save_path = seedDir.toStdString();
-    satp.flags |= lt::torrent_flags::seed_mode;
-    seeder.add_torrent(satp);
+    const LocalSeed seed = makeLocalSeed(tmp.path());
+    REQUIRE(seed.port() != 0);
+    const QString hash = seed.hash();
+    const QString uri = seed.magnet();
     QElapsedTimer t;
-    t.start();
-    while (seeder.listen_port() == 0 && t.elapsed() < 5000) QTest::qWait(20);
-    REQUIRE(seeder.listen_port() != 0);
-
-    const std::string ih = (std::ostringstream() << ti->info_hashes().get_best()).str();
-    const QString hash = QString::fromStdString(ih);
-    const QString uri = QString::fromStdString(lt::make_magnet_uri(*ti))
-                      + "&x.pe=127.0.0.1:" + QString::number(seeder.listen_port());
 
     SessionManager session;
     session.stageMagnet(uri);                       // the Add window has it fetching
@@ -2254,6 +2277,66 @@ TEST_CASE("SessionManager: a magnet added paused still gets its file list", "[un
     QTest::qWait(4000);
     CHECK(session.torrentAt(i).paused);
     CHECK(session.torrentAt(i).totalDone == 0);     // with no data fetched
+    session.removeTorrent(i, false);
+    QSettings().remove("addPublicTrackers");
+}
+
+// #43: a torrent can go around the in-app VPN. With the VPN holding traffic
+// (its proxy on a dead port, what the app does while it reconnects) a torrent
+// gets nothing; switched to the direct session it reaches the peer at once,
+// keeps its place in the list, and the choice is kept for the next run.
+TEST_CASE("SessionManager: a torrent switched around the VPN downloads while the VPN holds", "[unit][session][route]")
+{
+    app();
+    QSettings().setValue("addPublicTrackers", false);
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const LocalSeed seed = makeLocalSeed(tmp.path(), 200000);
+    REQUIRE(seed.port() != 0);
+    const lt::tcp::endpoint peer(lt::make_address("127.0.0.1"), std::uint16_t(seed.port()));
+
+    SessionManager session;
+    session.setVpnProxy(1, QString(), QString());       // the VPN holds every connection
+    session.addTorrent(seed.torrentFile, tmp.filePath("dl"));
+    const int i = session.torrentIndexByInfoHash(seed.hash());
+    REQUIRE(i >= 0);
+    CHECK_FALSE(session.torrentAt(i).direct);
+    session.torrentAt(i).handle.connect_peer(peer);
+    QTest::qWait(3000);
+    CHECK(session.torrentAt(i).totalDone == 0);         // nothing gets past the VPN's hold
+
+    REQUIRE(session.setTorrentDirect(i, true));
+    QElapsedTimer t;
+    t.start();
+    // the switch lands once the resume data is in: a new handle, same row
+    while (!session.hasDirectSession() && t.elapsed() < 10000) QTest::qWait(50);
+    REQUIRE(session.hasDirectSession());
+    CHECK(session.torrentAt(i).direct);
+    CHECK(session.torrentIndexByInfoHash(seed.hash()) == i);
+    CHECK(QSettings("BATorrent", "BATorrent").value("torrentDirect/" + seed.hash()).toBool());
+    t.restart();
+    while (session.torrentAt(i).progress < 1.0f && t.elapsed() < 20000) {
+        session.torrentAt(i).handle.connect_peer(peer);   // no tracker, no DHT: told where the peer is
+        QTest::qWait(500);
+    }
+    CHECK(session.torrentAt(i).progress == Catch::Approx(1.0f));   // around the VPN, it got through
+
+    // one speed limit for both sessions, shared: not the whole of it each
+    session.setDownloadLimit(1000);
+    const auto [mainShare, directShare] = session.downloadLimitShares();
+    CHECK(mainShare + directShare == 1000 * 1024);
+    CHECK(mainShare > 0);
+    CHECK(directShare > 0);
+    session.setDownloadLimit(0);
+    CHECK(session.downloadLimitShares() == std::pair<int, int>(0, 0));
+
+    // and back through the VPN: the choice goes with it
+    REQUIRE(session.setTorrentDirect(i, false));
+    t.restart();
+    while (session.torrentAt(i).direct && t.elapsed() < 10000) QTest::qWait(50);
+    CHECK_FALSE(session.torrentAt(i).direct);
+    QTest::qWait(500);
+    CHECK_FALSE(QSettings("BATorrent", "BATorrent").contains("torrentDirect/" + seed.hash()));
     session.removeTorrent(i, false);
     QSettings().remove("addPublicTrackers");
 }

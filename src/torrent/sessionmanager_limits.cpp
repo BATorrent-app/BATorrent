@@ -31,7 +31,7 @@ void SessionManager::setDownloadLimit(int kbps)
         return;
     lt::settings_pack pack;
     pack.set_int(lt::settings_pack::download_rate_limit, kbps > 0 ? kbps * 1024 : 0);
-    m_session.apply_settings(pack);
+    applySettings(pack);
 }
 
 void SessionManager::setUploadLimit(int kbps)
@@ -42,7 +42,7 @@ void SessionManager::setUploadLimit(int kbps)
         return;
     lt::settings_pack pack;
     pack.set_int(lt::settings_pack::upload_rate_limit, kbps > 0 ? kbps * 1024 : 0);
-    m_session.apply_settings(pack);
+    applySettings(pack);
 }
 
 int SessionManager::downloadLimit() const
@@ -74,7 +74,7 @@ void SessionManager::setListenPort(int port)
     // a v4-only listen silently halves reachability on v6-capable swarms.
     const QString iface = SessionConfig::listenInterfaces(listenAddr, port, m_forceIpv4);
     pack.set_str(lt::settings_pack::listen_interfaces, iface.toStdString());
-    m_session.apply_settings(pack);
+    applySettings(pack);
     QSettings("BATorrent", "BATorrent").setValue("listenPort", port);
 }
 
@@ -92,7 +92,7 @@ void SessionManager::setMaxConnections(int max)
 {
     lt::settings_pack pack;
     pack.set_int(lt::settings_pack::connections_limit, max);
-    m_session.apply_settings(pack);
+    applySettings(pack);
     QSettings("BATorrent", "BATorrent").setValue("maxConnections", max);
 }
 
@@ -106,7 +106,7 @@ void SessionManager::setDhtEnabled(bool enabled)
     m_dhtEnabled = enabled;
     lt::settings_pack pack;
     pack.set_bool(lt::settings_pack::enable_dht, enabled);
-    m_session.apply_settings(pack);
+    applySettings(pack);
     QSettings("BATorrent", "BATorrent").setValue("dhtEnabled", enabled);
 }
 
@@ -125,7 +125,7 @@ void SessionManager::setUtpEnabled(bool enabled)
     // uTP is off; the user just biases libtorrent's transport choice.
     pack.set_bool(lt::settings_pack::enable_outgoing_tcp, true);
     pack.set_bool(lt::settings_pack::enable_incoming_tcp, true);
-    m_session.apply_settings(pack);
+    applySettings(pack);
     QSettings("BATorrent", "BATorrent").setValue("utpEnabled", enabled);
 }
 
@@ -140,7 +140,7 @@ void SessionManager::setAnonymousMode(bool enabled)
     m_anonymousMode = enabled;
     lt::settings_pack pack;
     pack.set_bool(lt::settings_pack::anonymous_mode, enabled);
-    m_session.apply_settings(pack);
+    applySettings(pack);
     QSettings("BATorrent", "BATorrent").setValue("anonymousMode", enabled);
 }
 
@@ -159,7 +159,7 @@ void SessionManager::setForceIpv4(bool enabled)
         ? QString("0.0.0.0:%1").arg(port)
         : QString("0.0.0.0:%1,[::]:%1").arg(port);
     pack.set_str(lt::settings_pack::listen_interfaces, iface.toStdString());
-    m_session.apply_settings(pack);
+    applySettings(pack);
     QSettings("BATorrent", "BATorrent").setValue("forceIpv4", enabled);
 }
 
@@ -179,7 +179,7 @@ void SessionManager::setPtMode(bool enabled)
     // toggling PT mode off must not drop it below that baseline.
     pack.set_bool(lt::settings_pack::announce_to_all_tiers, true);
     pack.set_bool(lt::settings_pack::anonymous_mode, enabled || m_anonymousMode);
-    m_session.apply_settings(pack);
+    applySettings(pack);
     QSettings("BATorrent", "BATorrent").setValue("ptMode", enabled);
 }
 
@@ -224,8 +224,10 @@ void SessionManager::checkAndBlockLeechers()
             }
         }
     }
-    if (filterChanged)
+    if (filterChanged) {
         m_session.set_ip_filter(filter);
+        if (m_direct) m_direct->set_ip_filter(filter);
+    }
 }
 
 void SessionManager::setEncryptionMode(int mode)
@@ -240,7 +242,7 @@ void SessionManager::setEncryptionMode(int mode)
     }
     pack.set_int(lt::settings_pack::out_enc_policy, policy);
     pack.set_int(lt::settings_pack::in_enc_policy, policy);
-    m_session.apply_settings(pack);
+    applySettings(pack);
     QSettings("BATorrent", "BATorrent").setValue("encryptionMode", mode);
 }
 

@@ -47,6 +47,7 @@ set(COMMON_SOURCES
     ${CMAKE_SOURCE_DIR}/src/torrent/sessionmanager_security.cpp
     ${CMAKE_SOURCE_DIR}/src/torrent/sessionmanager_lifecycle.cpp
     ${CMAKE_SOURCE_DIR}/src/torrent/sessionmanager_staging.cpp
+    ${CMAKE_SOURCE_DIR}/src/torrent/sessionmanager_route.cpp
     ${CMAKE_SOURCE_DIR}/src/torrent/sessionmanager_tick.cpp
     ${CMAKE_SOURCE_DIR}/src/torrent/sessionmanager_scheduler.cpp
     ${CMAKE_SOURCE_DIR}/src/torrent/sessionmanager_stats.cpp

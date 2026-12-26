@@ -177,6 +177,8 @@
   "ctx_force_recheck": "强制重新校验",
   "ctx_force_start": "强制启动(忽略队列)",
   "ctx_force_start_plain": "强制开始",
+  "ctx_skip_vpn": "不使用 VPN（直接连接）",
+  "ctx_skip_vpn_busy": "播放时无法切换。请关闭播放器后重试。",
   "ctx_grp_copy": "复制",
   "ctx_grp_download": "速度和下载",
   "ctx_grp_more": "高级",

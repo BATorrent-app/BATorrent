@@ -336,6 +336,15 @@ void QmlSessionBridge::setSelectedSequential(bool on)
     emit selectionChanged(); emit selectionListsChanged();
 }
 
+bool QmlSessionBridge::setSelectedDirect(bool on)
+{
+    bool ok = true;
+    for (int r : resolveRows(m_selectedRows, m_selectedIndex))
+        ok = m_session->setTorrentDirect(r, on) && ok;
+    emit selectionChanged(); emit selectionListsChanged();
+    return ok;
+}
+
 bool QmlSessionBridge::selectedSequential() const
 {
     const EngineFlags *f = selectedEngineFlags();

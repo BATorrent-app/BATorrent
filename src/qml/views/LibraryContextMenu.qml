@@ -172,6 +172,20 @@ DMenu {
         DMenuItem { iconSrc: "qrc:/icons/upload.svg"; text: (i18n.language, i18n.t("ctx_speed_up")); onTriggered: inputPrompt.openWith(i18n.t("ctx_speed_up"), i18n.t("prompt_speed_kbs"), String(session.selectedUploadLimit()), "0", function(t){ session.setSelectedUploadLimit(parseInt(t) || 0) }) }
         DMenuItem { iconSrc: "qrc:/icons/arrows-sort.svg"; checkable: true; checked: session.selectedSequential(); text: (i18n.language, i18n.t("ctx_sequential")); onTriggered: session.setSelectedSequential(!session.selectedSequential()) }
         DMenuItem { iconSrc: "qrc:/icons/bolt.svg"; checkable: true; checked: session.selectedForceStart; text: (i18n.language, i18n.t("ctx_force_start_plain")); onTriggered: session.setSelectedForceStart(!session.selectedForceStart) }
+        // Around the in-app VPN, on the network as it is without it (#43).
+        // Only where there is a VPN to go around, or the torrent already does.
+        DMenuItem {
+            hideWhenDisabled: true
+            enabled: session.selectedDirect
+                     || (typeof vpn !== "undefined" && vpn !== null && vpn.profiles.length > 0)
+            iconSrc: "qrc:/icons/set-vpn.svg"
+            checkable: true; checked: session.selectedDirect
+            text: (i18n.language, i18n.t("ctx_skip_vpn"))
+            onTriggered: {
+                if (!session.setSelectedDirect(!session.selectedDirect))
+                    root.host.notifyUser(i18n.t("ctx_skip_vpn"), i18n.t("ctx_skip_vpn_busy"), 1)
+            }
+        }
         // Only on a complete seed: libtorrent ignores the flag otherwise but
         // still reports it set, so the menu would tick a no-op.
         DMenuItem {

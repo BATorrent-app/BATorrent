@@ -28,7 +28,7 @@ void SessionManager::setAdvancedSettings(const AdvancedSettings &a)
     SessionConfig::persistAdvanced(s, a);
     lt::settings_pack pack;
     SessionConfig::fillAdvancedPack(pack, a);
-    m_session.apply_settings(pack);
+    applySettings(pack);
     qDebug() << "[session] advanced settings applied";
 }
 
@@ -82,11 +82,11 @@ void SessionManager::retryPortMapping()
     lt::settings_pack off;
     off.set_bool(lt::settings_pack::enable_upnp, false);
     off.set_bool(lt::settings_pack::enable_natpmp, false);
-    m_session.apply_settings(off);
+    applySettings(off);
     lt::settings_pack on;
     on.set_bool(lt::settings_pack::enable_upnp, true);
     on.set_bool(lt::settings_pack::enable_natpmp, true);
-    m_session.apply_settings(on);
+    applySettings(on);
 }
 
 void SessionManager::updatePortStatus()

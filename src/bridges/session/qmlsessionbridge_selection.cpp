@@ -141,6 +141,11 @@ bool QmlSessionBridge::selectedDataDone() const
     return hasSelection() && m_session->torrentAt(m_selectedIndex).finished;
 }
 
+bool QmlSessionBridge::selectedDirect() const
+{
+    return hasSelection() && m_session->torrentAt(m_selectedIndex).direct;
+}
+
 QString QmlSessionBridge::selectedState() const
 {
     if (!hasSelection()) return {};

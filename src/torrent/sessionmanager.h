@@ -79,6 +79,18 @@ public:
     void setFilePriority(int torrentIndex, int fileIndex, int priority);
     void setSequentialDownload(int index, bool sequential);
     bool isSequentialDownload(int index) const;
+    // HighPriest #43: a torrent can go around the in-app VPN. It then lives in
+    // a second libtorrent session that never gets the VPN's proxy (the same
+    // network it would have with the VPN off), so it cannot reach the tunnel
+    // and a VPN torrent cannot reach the real address. Switching saves the
+    // resume data and re-adds the torrent in the other session; false when it
+    // can't switch now (a player is reading it). Kept per hash across runs.
+    bool setTorrentDirect(int index, bool direct) override;
+    bool torrentDirect(int index) const;
+    bool hasDirectSession() const { return m_direct != nullptr; }
+    // Exposed for tests: the download limit each session has now (main,
+    // direct), bytes/s; the user's one limit is shared between them
+    std::pair<int, int> downloadLimitShares() const;
     // Exposed for tests: one-time copy of pre-3.0 resume data into the new dir.
     void migrateLegacyResumeData();   // one-time pull from the pre-3.0 data dir
     QString resumeDataDir() const;
@@ -474,7 +486,7 @@ private:
     void onPortmapFailed();
     void onMetadataFailed(const lt::metadata_failed_alert *mf);
     void onResumeDataReady(const lt::save_resume_data_alert *rd);
-    void onResumeDataFailed();
+    void onResumeDataFailed(const lt::save_resume_data_failed_alert *rf);
     void onPieceFinished(const lt::piece_finished_alert *pf);
     void onAlertsDropped(const lt::alerts_dropped_alert *ad);
     void onFastresumeRejected(const lt::fastresume_rejected_alert *fr);
@@ -539,6 +551,34 @@ private:
     qint64 effectiveMaxSeedSeconds(const QString &hash) const;
 
     lt::session m_session;
+    // The session for torrents that skip the VPN (setTorrentDirect): made the
+    // first time one needs it. Settings applied through applySettings() reach
+    // it too, except the ones that pick the route (proxy, interfaces, ports).
+    std::unique_ptr<lt::session> m_direct;
+    std::set<lt::torrent_handle> m_directHandles;
+    std::vector<lt::alert *> m_alertDrainDirect;
+    // a switch waiting for its resume data: handle -> goes direct
+    std::map<lt::torrent_handle, bool> m_routeMoves;
+    // after a switch: the new handle waits paused until the old session lets
+    // go of the files (its torrent_removed_alert), hash -> resume it then
+    QMap<QString, std::pair<lt::torrent_handle, bool>> m_routeHandover;
+    // the new handle reads its resume data a moment before it knows its
+    // pieces: until it catches up (or 10 s), the list keeps the old numbers
+    // instead of flashing 0 B. handle -> (bytes it had, until when)
+    std::map<lt::torrent_handle, std::pair<qint64, qint64>> m_routeCarry;
+    qint64 m_totalDownLimit = 0;   // bytes/s the user set for both sessions together
+    qint64 m_totalUpLimit = 0;
+    lt::session &sessionOf(const lt::torrent_handle &h);
+    lt::session &directSession();
+    lt::session &sessionForNew(const QString &hash);   // where a torrent with this hash is added
+    lt::torrent_handle addToSession(const lt::add_torrent_params &atp);
+    void applySettings(const lt::settings_pack &pack);
+    void applyDirectRoute();
+    void balanceRateLimits();
+    void finishRouteMove(const lt::torrent_handle &from, lt::add_torrent_params atp, bool direct);
+    void rekeyHandle(const lt::torrent_handle &from, const lt::torrent_handle &to);
+    void dispatchAlert(lt::alert *a, bool fromDirect, std::set<lt::torrent_handle> &renamed);
+    void onTorrentRemovedAlert(const lt::torrent_removed_alert *tr);
     std::vector<lt::torrent_handle> m_torrents;
     // Snapshot of the most recent libtorrent state for each handle. Updated
     // from state_update_alert; consumed by every UI getter so we don't call

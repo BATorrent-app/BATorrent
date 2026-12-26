@@ -53,7 +53,7 @@ bool SessionManager::restoreFromResumeData(const QByteArray &data)
     }
     lt::torrent_handle h;
     try {
-        h = m_session.add_torrent(atp);
+        h = addToSession(atp);
     } catch (const std::exception &) {
         return false;
     }
@@ -171,8 +171,14 @@ void SessionManager::flushResumeDataBlocking(int timeoutMs)
         auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
             deadline - std::chrono::steady_clock::now());
         if (remaining.count() <= 0) break;
-        lt::alert const *a = m_session.wait_for_alert(remaining);
-        if (!a) break;
+        // two sessions: neither wait may sit out the whole deadline on one
+        // while the other's alerts are the ones still to come
+        if (m_direct) {
+            const auto slice = std::min(remaining, std::chrono::milliseconds(50));
+            if (!m_session.wait_for_alert(slice)) m_direct->wait_for_alert(slice);
+        } else if (!m_session.wait_for_alert(remaining)) {
+            break;
+        }
         processAlerts();
     }
 }
@@ -333,7 +339,7 @@ void SessionManager::loadResumeData()
 
         lt::torrent_handle h;
         try {
-            h = m_session.add_torrent(atp);
+            h = addToSession(atp);
         } catch (const std::exception &e) {
             qWarning("loadResumeData: skipping %s: %s",
                      qPrintable(fileName), e.what());

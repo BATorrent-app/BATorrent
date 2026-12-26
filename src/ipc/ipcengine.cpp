@@ -359,6 +359,9 @@ QList<RemovedEntry> IpcEngine::recentlyRemoved() const
 int IpcEngine::importFromQBittorrent(const QString &p)
 { QByteArray d; QDataStream o(&d, QIODevice::WriteOnly); o.setVersion(ipc::kStreamVersion); o << p;
   QDataStream in(request(QStringLiteral("importFromQBittorrent"), d)); in.setVersion(ipc::kStreamVersion); qint32 v = 0; in >> v; return v; }
+bool IpcEngine::setTorrentDirect(int i, bool direct)
+{ QByteArray d; QDataStream o(&d, QIODevice::WriteOnly); o.setVersion(ipc::kStreamVersion); o << qint32(i) << direct;
+  QDataStream in(request(QStringLiteral("setTorrentDirect"), d)); in.setVersion(ipc::kStreamVersion); bool b = false; in >> b; return b; }
 bool IpcEngine::exportTorrent(int i, const QString &dest)
 { QByteArray d; QDataStream o(&d, QIODevice::WriteOnly); o.setVersion(ipc::kStreamVersion); o << qint32(i) << dest;
   QDataStream in(request(QStringLiteral("exportTorrent"), d)); in.setVersion(ipc::kStreamVersion); bool b = false; in >> b; return b; }

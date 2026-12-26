@@ -177,6 +177,8 @@
   "ctx_force_recheck": "Force re-check",
   "ctx_force_start": "Force start (bypass queue)",
   "ctx_force_start_plain": "Force start",
+  "ctx_skip_vpn": "Skip the VPN (direct connection)",
+  "ctx_skip_vpn_busy": "It can't switch while it's playing. Close the player and try again.",
   "ctx_grp_copy": "Copy",
   "ctx_grp_download": "Speed & download",
   "ctx_grp_more": "Advanced",

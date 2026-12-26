@@ -164,6 +164,8 @@ void SessionManager::updateStats()
     // arrives, m_statusCache may be one tick stale: acceptable trade-off
     // for getting rid of dozens of synchronous status() calls per second.
     m_session.post_torrent_updates();
+    if (m_direct) m_direct->post_torrent_updates();
+    balanceRateLimits();
 
     processAlerts();
     // daily usage history sample (cheap: cachedStatus sums), every 5s

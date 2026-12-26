@@ -177,6 +177,8 @@
   "ctx_force_recheck": "Yeniden kontrolü zorla",
   "ctx_force_start": "Zorla başlat (kuyruğu atla)",
   "ctx_force_start_plain": "Zorla başlat",
+  "ctx_skip_vpn": "VPN'siz (doğrudan bağlantı)",
+  "ctx_skip_vpn_busy": "Oynatılırken değiştirilemez. Oynatıcıyı kapatıp tekrar deneyin.",
   "ctx_grp_copy": "Kopyala",
   "ctx_grp_download": "Hız ve indirme",
   "ctx_grp_more": "Gelişmiş",

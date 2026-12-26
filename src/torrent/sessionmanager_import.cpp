@@ -84,7 +84,7 @@ int SessionManager::importFromQBittorrent(const QString &defaultSavePath)
             }
             if (duplicate) continue;
 
-            lt::torrent_handle h = m_session.add_torrent(atp);
+            lt::torrent_handle h = addToSession(atp);
             m_torrents.push_back(h);
             ++imported;
         } catch (const std::exception &e) {

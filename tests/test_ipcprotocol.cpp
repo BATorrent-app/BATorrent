@@ -113,6 +113,7 @@ TEST_CASE("ipc: a torrent's state flags survive the wire", "[ipc]")
     in.stateDetailShort = QStringLiteral("No seeds");
     in.finished = false;
     in.seeding = false;
+    in.direct = true;   // around the VPN (#43): the menu's tick reads it
 
     QByteArray buf;
     {
@@ -127,5 +128,6 @@ TEST_CASE("ipc: a torrent's state flags survive the wire", "[ipc]")
     CHECK(out.fetchingSecs == 155);
     CHECK(out.hasError);
     CHECK(out.stateDetailShort == QStringLiteral("No seeds"));
+    CHECK(out.direct);
     CHECK(torrentStateKey(out) == QStringLiteral("error"));
 }

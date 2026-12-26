@@ -71,7 +71,7 @@ void SessionManager::setAltSpeedLimits(int downKbps, int upKbps)
         lt::settings_pack pack;
         pack.set_int(lt::settings_pack::download_rate_limit, downKbps > 0 ? downKbps * 1024 : 0);
         pack.set_int(lt::settings_pack::upload_rate_limit,   upKbps   > 0 ? upKbps   * 1024 : 0);
-        m_session.apply_settings(pack);
+        applySettings(pack);
     }
 }
 
@@ -111,7 +111,7 @@ void SessionManager::setAltSpeedsActive(bool active)
     lt::settings_pack pack;
     pack.set_int(lt::settings_pack::download_rate_limit, d > 0 ? d * 1024 : 0);
     pack.set_int(lt::settings_pack::upload_rate_limit,   u > 0 ? u * 1024 : 0);
-    m_session.apply_settings(pack);
+    applySettings(pack);
     emit altSpeedsActiveChanged(active);
 }
 
@@ -134,7 +134,7 @@ void SessionManager::checkBandwidthSchedule()
         lt::settings_pack pack;
         pack.set_int(lt::settings_pack::download_rate_limit, dKbps > 0 ? dKbps * 1024 : 0);
         pack.set_int(lt::settings_pack::upload_rate_limit,   uKbps > 0 ? uKbps * 1024 : 0);
-        m_session.apply_settings(pack);
+        applySettings(pack);
     };
 
     if (inSchedule && !m_altSpeedsActive) {

@@ -177,6 +177,8 @@
   "ctx_force_recheck": "強制再チェック",
   "ctx_force_start": "強制開始 (キューを無視)",
   "ctx_force_start_plain": "強制開始",
+  "ctx_skip_vpn": "VPNを使わない（直接接続）",
+  "ctx_skip_vpn_busy": "再生中は切り替えられません。プレーヤーを閉じてからもう一度お試しください。",
   "ctx_grp_copy": "コピー",
   "ctx_grp_download": "速度とダウンロード",
   "ctx_grp_more": "詳細",

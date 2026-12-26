@@ -36,6 +36,8 @@ public:
     virtual void setTorrentQueuePosition(int index, int position) = 0;
     virtual void resumeTorrent(int index) = 0;
     virtual void setSequentialDownload(int index, bool sequential) = 0;
+    // around the in-app VPN (true) or through it; false when it can't switch now
+    virtual bool setTorrentDirect(int index, bool direct) = 0;
     virtual void prioritizeFilePieceBoundaries(int torrentIndex, int fileIndex) = 0;
     virtual void addTorrent(const QString &filePath, const QString &savePath) = 0;
     virtual std::vector<TrackerInfo> trackersAt(int index) const = 0;

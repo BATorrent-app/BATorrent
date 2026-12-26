@@ -87,6 +87,7 @@ add_executable(BATorrent WIN32 MACOSX_BUNDLE
     src/torrent/sessionmanager_security.cpp
     src/torrent/sessionmanager_lifecycle.cpp
     src/torrent/sessionmanager_staging.cpp
+    src/torrent/sessionmanager_route.cpp
     src/torrent/sessionmanager_tick.cpp
     src/torrent/sessionmanager_scheduler.cpp
     src/torrent/sessionmanager_stats.cpp

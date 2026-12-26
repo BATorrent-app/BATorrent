@@ -91,6 +91,8 @@ class QmlSessionBridge : public QObject
     Q_PROPERTY(bool selectedSuperSeeding READ selectedSuperSeeding NOTIFY selectionChanged)
     Q_PROPERTY(bool selectedCompleted READ selectedCompleted NOTIFY selectionChanged)
     Q_PROPERTY(bool selectedDataDone READ selectedDataDone NOTIFY selectionChanged)
+    // goes around the in-app VPN (#43): see SessionManager::setTorrentDirect
+    Q_PROPERTY(bool selectedDirect READ selectedDirect NOTIFY selectionChanged)
     Q_PROPERTY(bool selectedPaused READ selectedPaused NOTIFY selectionChanged)
     Q_PROPERTY(bool selectedHasArchives READ selectedHasArchives NOTIFY selectionChanged)
     Q_PROPERTY(bool selectedHasVideo READ selectedHasVideo NOTIFY selectionChanged)
@@ -268,6 +270,8 @@ public:
     Q_INVOKABLE void setSelectedDownloadLimit(int kbps);
     Q_INVOKABLE void setSelectedUploadLimit(int kbps);
     Q_INVOKABLE void setSelectedSequential(bool on);
+    // false when one of them can't switch now (a player is reading it)
+    Q_INVOKABLE bool setSelectedDirect(bool on);
     Q_INVOKABLE bool selectedSequential() const;
     // per-torrent seed rules: stopAfter -1=use default,0=off,1=on; maxSeedDays -1=default,0=unlimited
     Q_INVOKABLE void setSelectedStopAfter(int mode);
@@ -476,6 +480,7 @@ public:
     bool selectedSuperSeeding() const;
     bool selectedCompleted() const;
     bool selectedDataDone() const;
+    bool selectedDirect() const;
     bool selectedPaused() const;
     bool selectedHasArchives() const;
     bool selectedHasVideo() const;

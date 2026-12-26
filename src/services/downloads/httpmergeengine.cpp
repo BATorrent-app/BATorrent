@@ -272,6 +272,7 @@ bool HttpMergeEngine::isSequentialDownload(int i) const { return isHttp(i) ? fal
 bool HttpMergeEngine::isForceStart(int i) const { return isHttp(i) ? false : m_inner->isForceStart(i); }
 void HttpMergeEngine::forceRecheck(int i) { if (!isHttp(i)) m_inner->forceRecheck(i); }
 void HttpMergeEngine::forceReannounce(int i) { if (!isHttp(i)) m_inner->forceReannounce(i); }
+bool HttpMergeEngine::setTorrentDirect(int i, bool d) { return isHttp(i) ? false : m_inner->setTorrentDirect(i, d); }
 bool HttpMergeEngine::exportTorrent(int i, const QString &d) { return isHttp(i) ? false : m_inner->exportTorrent(i, d); }
 void HttpMergeEngine::addTracker(int i, const QString &u) { if (!isHttp(i)) m_inner->addTracker(i, u); }
 void HttpMergeEngine::addTorrentWithPriorities(const QString &fp, const QString &sp, const std::vector<int> &pr) { m_inner->addTorrentWithPriorities(fp, sp, pr); }

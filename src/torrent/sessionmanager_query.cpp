@@ -32,6 +32,7 @@ TorrentInfo SessionManager::torrentAt(int index) const
     try {
     lt::torrent_status st = cachedStatus(m_torrents[index]);
     info.handle = m_torrents[index];
+    info.direct = torrentDirect(index);
     info.name = QString::fromStdString(st.name);
     info.savePath = QString::fromStdString(st.save_path);
     info.totalSize = st.total_wanted;

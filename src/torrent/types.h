@@ -51,6 +51,7 @@ struct TorrentInfo {
     qint64 totalUploaded = 0;
     qint64 addedTime = 0;       // unix seconds
     qint64 completedTime = 0;   // unix seconds it finished, 0 while it hasn't
+    bool direct = false;        // goes around the in-app VPN (SessionManager::setTorrentDirect)
     QString category;
     QStringList tags;
 };

@@ -46,6 +46,7 @@ void SessionManager::setOutgoingInterface(const QString &interfaceName)
         if (h.is_valid()) h.resume();
     }
     m_killSwitchPaused.clear();
+    applyDirectRoute();   // the direct session binds to it even while the VPN is up
 
     // The VPN's proxy is reached on 127.0.0.1, which a socket bound to an
     // adapter cannot do: the choice is kept and applied once it is lifted.
@@ -84,7 +85,7 @@ void SessionManager::setOutgoingInterface(const QString &interfaceName)
         pack.set_str(lt::settings_pack::listen_interfaces, listenIface.toStdString());
     }
 
-    m_session.apply_settings(pack);
+    applySettings(pack);
 }
 
 QString SessionManager::outgoingInterface() const
@@ -193,6 +194,7 @@ void SessionManager::setProxyLeakProof(bool enabled)
 
 void SessionManager::applyProxy()
 {
+    applyDirectRoute();   // torrents around the VPN: the network as with it off
     if (m_vpnProxyPort <= 0) {
         lt::settings_pack pack = m_proxy.settings(m_anonymousMode);
         setAnnouncePort(pack, 0);
@@ -205,7 +207,7 @@ void SessionManager::applyProxy()
                                                      m_vpnProxyUser, m_vpnProxyPass, true, m_anonymousMode);
     pack.set_str(lt::settings_pack::outgoing_interfaces, "");
     setAnnouncePort(pack, m_vpnAnnouncePort);
-    m_session.apply_settings(pack);
+    m_session.apply_settings(pack);   // the VPN's session only
 }
 
 void SessionManager::setVpnAnnouncePort(int port)
@@ -220,7 +222,7 @@ void SessionManager::setVpnAnnouncePort(int port)
     m_session.apply_settings(pack);
     // tell the trackers and the DHT now, not at the next interval
     for (auto &h : m_torrents) {
-        if (!h.is_valid()) continue;
+        if (!h.is_valid() || m_directHandles.count(h)) continue;
         h.force_reannounce(0, -1, lt::torrent_handle::ignore_min_interval);
         h.force_dht_announce();
     }
@@ -286,6 +288,7 @@ void SessionManager::rebuildIpFilter()
         bat::parseP2pBlocklistInto(QString::fromUtf8(file.readAll()), filter, &count);
     }
     m_session.set_ip_filter(filter);
+    if (m_direct) m_direct->set_ip_filter(filter);
     m_ipFilterCount = count;
 }
 
@@ -295,6 +298,7 @@ void SessionManager::clearIpFilter()
     m_autoBlocklistPath.clear();
     m_ipFilterCount = 0;
     m_session.set_ip_filter(lt::ip_filter());
+    if (m_direct) m_direct->set_ip_filter(lt::ip_filter());
 }
 
 QString SessionManager::ipFilterPath() const { return m_ipFilterPath; }

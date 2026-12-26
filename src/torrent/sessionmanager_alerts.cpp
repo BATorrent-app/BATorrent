@@ -16,6 +16,7 @@
 
 #include <libtorrent/torrent_info.hpp>
 #include <QString>
+#include <QSettings>
 #include <QDebug>
 #include <QDateTime>
 #include <QTimer>
@@ -33,69 +34,40 @@ void SessionManager::processAlerts()
 {
     // Cap work per tick so an alert storm can't freeze the GUI thread. Alerts
     // stay valid until the *next* pop_alerts: drain the current batch across
-    // zero-delay ticks instead of dropping mid-batch.
+    // zero-delay ticks instead of dropping mid-batch. Each session has its
+    // own batch (the direct one, see sessionmanager_route.cpp).
     if (m_alertDrain.empty())
         m_session.pop_alerts(&m_alertDrain);
+    if (m_direct && m_alertDrainDirect.empty())
+        m_direct->pop_alerts(&m_alertDrainDirect);
 
     constexpr size_t kMaxPerTick = 1000;
-    if (m_alertDrain.size() > kMaxPerTick) {
+    const size_t queued = m_alertDrain.size() + m_alertDrainDirect.size();
+    if (queued > kMaxPerTick) {
         static qint64 lastStormLog = 0;
         const qint64 now = QDateTime::currentSecsSinceEpoch();
         if (now - lastStormLog >= 5) {
-            qWarning() << "[session] alert storm:" << m_alertDrain.size()
+            qWarning() << "[session] alert storm:" << queued
                        << "queued, processing" << kMaxPerTick << "this tick";
             lastStormLog = now;
         }
     }
 
-    const size_t n = std::min(m_alertDrain.size(), kMaxPerTick);
     // A rename lives only in resume data, so a crash before the next save puts
     // the old name back. Coalesced: a finished pack renames every file at once.
     std::set<lt::torrent_handle> renamed;
-    for (size_t i = 0; i < n; ++i) {
-      auto *a = m_alertDrain[i];
-      try {
-        if (auto *su = lt::alert_cast<lt::state_update_alert>(a)) { onStateUpdate(su); continue; }
-        // a magnet waiting in the Add window is only here for its metadata
-        if (!m_staged.empty()) {
-            if (auto *ta = dynamic_cast<lt::torrent_alert *>(a); ta && isStaged(ta->handle)) {
-                if (auto *mr = lt::alert_cast<lt::metadata_received_alert>(a)) onStagedMetadata(mr->handle);
-                continue;
-            }
-        }
-        if (auto *fa = lt::alert_cast<lt::torrent_finished_alert>(a)) onTorrentFinished(fa);
-        if (auto *ea = lt::alert_cast<lt::torrent_error_alert>(a)) onTorrentError(ea);
-        if (auto *fe = lt::alert_cast<lt::file_error_alert>(a)) onFileError(fe);
-        if (auto *sm = lt::alert_cast<lt::storage_moved_failed_alert>(a)) onStorageMovedFailed(sm);
-        if (auto *lf = lt::alert_cast<lt::listen_failed_alert>(a)) onListenFailed(lf);
-        if (lt::alert_cast<lt::listen_succeeded_alert>(a)) onListenSucceeded();
-        if (lt::alert_cast<lt::portmap_alert>(a)) onPortmapSucceeded();
-        if (lt::alert_cast<lt::portmap_error_alert>(a)) onPortmapFailed();
-        if (auto *mf = lt::alert_cast<lt::metadata_failed_alert>(a)) onMetadataFailed(mf);
-        if (auto *rd = lt::alert_cast<lt::save_resume_data_alert>(a)) onResumeDataReady(rd);
-        if (lt::alert_cast<lt::save_resume_data_failed_alert>(a)) onResumeDataFailed();
-        if (auto *pf = lt::alert_cast<lt::piece_finished_alert>(a)) onPieceFinished(pf);
-        if (auto *ad = lt::alert_cast<lt::alerts_dropped_alert>(a)) onAlertsDropped(ad);
-        if (auto *fr = lt::alert_cast<lt::fastresume_rejected_alert>(a)) onFastresumeRejected(fr);
-        if (auto *tc = lt::alert_cast<lt::torrent_checked_alert>(a)) onTorrentChecked(tc);
-        if (auto *mr = lt::alert_cast<lt::metadata_received_alert>(a)) onMetadataReceived(mr);
-        if (auto *fc = lt::alert_cast<lt::file_completed_alert>(a)) onFileCompleted(fc);
-        if (auto *rn = lt::alert_cast<lt::file_renamed_alert>(a)) renamed.insert(rn->handle);
-#ifdef BAT_LIBTORRENT_FORK
-        if (auto *xi = lt::alert_cast<lt::external_ip_alert>(a)) onExternalIp(xi);
-#endif
-      } catch (const std::exception &e) {
-        qWarning() << "[session] alert processing exception:" << e.what();
-      } catch (...) {
-        qWarning() << "[session] alert processing: unknown exception caught";
-      }
-    }
+    const size_t n = std::min(m_alertDrain.size(), kMaxPerTick);
+    for (size_t i = 0; i < n; ++i) dispatchAlert(m_alertDrain[i], false, renamed);
     m_alertDrain.erase(m_alertDrain.begin(), m_alertDrain.begin() + static_cast<std::ptrdiff_t>(n));
+    const size_t nd = std::min(m_alertDrainDirect.size(), kMaxPerTick - n);
+    for (size_t i = 0; i < nd; ++i) dispatchAlert(m_alertDrainDirect[i], true, renamed);
+    m_alertDrainDirect.erase(m_alertDrainDirect.begin(),
+                             m_alertDrainDirect.begin() + static_cast<std::ptrdiff_t>(nd));
     for (const auto &h : renamed) stageResumeSave(h);
 
     // Don't keep pumping after quit was requested: otherwise smoke/exit and a
     // user close can sit behind thousands of resume/check alerts.
-    if (!m_alertDrain.empty() && !m_alertDrainScheduled
+    if ((!m_alertDrain.empty() || !m_alertDrainDirect.empty()) && !m_alertDrainScheduled
             && !QCoreApplication::closingDown()) {
         m_alertDrainScheduled = true;
         QTimer::singleShot(0, this, [this]() {
@@ -105,12 +77,66 @@ void SessionManager::processAlerts()
     }
 }
 
+void SessionManager::dispatchAlert(lt::alert *a, bool fromDirect, std::set<lt::torrent_handle> &renamed)
+{
+      try {
+        if (auto *su = lt::alert_cast<lt::state_update_alert>(a)) { onStateUpdate(su); return; }
+        // a magnet waiting in the Add window is only here for its metadata
+        if (!m_staged.empty()) {
+            if (auto *ta = dynamic_cast<lt::torrent_alert *>(a); ta && isStaged(ta->handle)) {
+                if (auto *mr = lt::alert_cast<lt::metadata_received_alert>(a)) onStagedMetadata(mr->handle);
+                return;
+            }
+        }
+        if (auto *fa = lt::alert_cast<lt::torrent_finished_alert>(a)) onTorrentFinished(fa);
+        if (auto *ea = lt::alert_cast<lt::torrent_error_alert>(a)) onTorrentError(ea);
+        if (auto *fe = lt::alert_cast<lt::file_error_alert>(a)) onFileError(fe);
+        if (auto *sm = lt::alert_cast<lt::storage_moved_failed_alert>(a)) onStorageMovedFailed(sm);
+        // the port indicator and the external address are the main session's:
+        // the direct one listens on a port of its own, outside the VPN
+        if (!fromDirect) {
+            if (auto *lf = lt::alert_cast<lt::listen_failed_alert>(a)) onListenFailed(lf);
+            if (lt::alert_cast<lt::listen_succeeded_alert>(a)) onListenSucceeded();
+            if (lt::alert_cast<lt::portmap_alert>(a)) onPortmapSucceeded();
+            if (lt::alert_cast<lt::portmap_error_alert>(a)) onPortmapFailed();
+        } else if (auto *lf = lt::alert_cast<lt::listen_failed_alert>(a)) {
+            qWarning() << "[session] direct session can't listen:" << lf->message().c_str();
+        }
+        if (auto *mf = lt::alert_cast<lt::metadata_failed_alert>(a)) onMetadataFailed(mf);
+        if (auto *rd = lt::alert_cast<lt::save_resume_data_alert>(a)) onResumeDataReady(rd);
+        if (auto *rf = lt::alert_cast<lt::save_resume_data_failed_alert>(a)) onResumeDataFailed(rf);
+        if (auto *pf = lt::alert_cast<lt::piece_finished_alert>(a)) onPieceFinished(pf);
+        if (auto *ad = lt::alert_cast<lt::alerts_dropped_alert>(a)) onAlertsDropped(ad);
+        if (auto *fr = lt::alert_cast<lt::fastresume_rejected_alert>(a)) onFastresumeRejected(fr);
+        if (auto *tc = lt::alert_cast<lt::torrent_checked_alert>(a)) onTorrentChecked(tc);
+        if (auto *mr = lt::alert_cast<lt::metadata_received_alert>(a)) onMetadataReceived(mr);
+        if (auto *fc = lt::alert_cast<lt::file_completed_alert>(a)) onFileCompleted(fc);
+        if (auto *rn = lt::alert_cast<lt::file_renamed_alert>(a)) renamed.insert(rn->handle);
+        if (auto *tr = lt::alert_cast<lt::torrent_removed_alert>(a)) onTorrentRemovedAlert(tr);
+#ifdef BAT_LIBTORRENT_FORK
+        if (!fromDirect)
+            if (auto *xi = lt::alert_cast<lt::external_ip_alert>(a)) onExternalIp(xi);
+#endif
+      } catch (const std::exception &e) {
+        qWarning() << "[session] alert processing exception:" << e.what();
+      } catch (...) {
+        qWarning() << "[session] alert processing: unknown exception caught";
+      }
+}
+
 void SessionManager::onStateUpdate(const lt::state_update_alert *su)
 {
     // Status snapshots arrive in one batch per post_torrent_updates(),
     // refreshing every cache entry at once. This is what makes the UI
     // 1/Nth as expensive as polling each handle individually.
     for (const auto &st : su->status) {
+        // just switched sessions (finishRouteMove): not until it has caught up
+        if (auto c = m_routeCarry.find(st.handle); c != m_routeCarry.end()) {
+            if (st.total_done < c->second.first
+                    && QDateTime::currentSecsSinceEpoch() < c->second.second)
+                continue;
+            m_routeCarry.erase(c);
+        }
         m_statusCache[st.handle] = st;
         // Deferred .!bt strip for files already 100% on resume.
         // Storage is bound by the time we get here, so file_progress
@@ -188,11 +214,24 @@ void SessionManager::onResumeDataReady(const lt::save_resume_data_alert *rd)
     // request has been serviced.
     persistResumeAlert(rd);
     if (m_resumeOutstanding > 0) --m_resumeOutstanding;
+    // a torrent switching between the VPN and the direct session
+    if (auto it = m_routeMoves.find(rd->handle); it != m_routeMoves.end()) {
+        const bool direct = it->second;
+        m_routeMoves.erase(it);
+        finishRouteMove(rd->handle, rd->params, direct);
+    }
 }
 
-void SessionManager::onResumeDataFailed()
+void SessionManager::onResumeDataFailed(const lt::save_resume_data_failed_alert *rf)
 {
     if (m_resumeOutstanding > 0) --m_resumeOutstanding;
+    if (auto it = m_routeMoves.find(rf->handle); it != m_routeMoves.end()) {
+        m_routeMoves.erase(it);
+        qWarning() << "[session] route switch dropped: no resume data:" << rf->message().c_str();
+        const int i = static_cast<int>(std::find(m_torrents.begin(), m_torrents.end(), rf->handle) - m_torrents.begin());
+        if (i < static_cast<int>(m_torrents.size()))
+            setTorrentDirect(i, m_directHandles.count(rf->handle) > 0);   // saved choice back to where it is
+    }
 }
 
 void SessionManager::onPieceFinished(const lt::piece_finished_alert *pf)
@@ -309,6 +348,11 @@ void SessionManager::handleMetadata(const lt::torrent_handle &h)
             rekey(m_torrentIntendedPath);
             rekey(m_coverHints);
             rekey(m_perTorrentStopAfter);
+            {   // the VPN-or-direct choice is kept by hash too
+                QSettings s("BATorrent", "BATorrent");
+                const QString oldKey = "torrentDirect/" + oldHash;
+                if (s.contains(oldKey)) { s.setValue("torrentDirect/" + best, s.value(oldKey)); s.remove(oldKey); }
+            }
             mit->second = best;
         }
     }

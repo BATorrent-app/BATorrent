@@ -78,7 +78,7 @@ void SessionManager::addTorrent(const QString &filePath, const QString &savePath
             atp.save_path = m_tempPath.toStdString();
         }
 
-        lt::torrent_handle h = m_session.add_torrent(atp);
+        lt::torrent_handle h = addToSession(atp);
         m_torrents.push_back(h);
         incrementTorrentCount();
         if (m_autoRecheck && h.is_valid()) h.force_recheck();   // verify pre-existing data on disk
@@ -144,7 +144,7 @@ void SessionManager::addTorrentInfo(std::shared_ptr<lt::torrent_info> ti, const 
             atp.save_path = m_tempPath.toStdString();
         }
 
-        lt::torrent_handle h = m_session.add_torrent(atp);
+        lt::torrent_handle h = addToSession(atp);
         m_torrents.push_back(h);
         incrementTorrentCount();
         if (m_autoRecheck && h.is_valid()) h.force_recheck();   // verify pre-existing data on disk
@@ -214,7 +214,7 @@ void SessionManager::addMagnet(const QString &uri, const QString &savePath,
         }
         applyStorageMode(atp);
 
-        lt::torrent_handle h = m_session.add_torrent(atp);
+        lt::torrent_handle h = addToSession(atp);
         m_torrents.push_back(h);
         m_magnetAddedAt[h] = QDateTime::currentSecsSinceEpoch();
         m_magnetHashes[h] = realHash;
@@ -338,6 +338,7 @@ void SessionManager::removeTorrent(int index, bool deleteFiles, bool permanent)
         m_magnetAddedAt.erase(h);
         m_magnetHashes.erase(h);
         m_pauseOnMetadata.erase(h);
+        m_routeCarry.erase(h);
 
         // "delete files" sends the data to the OS trash instead of erasing it:
         // recoverable removal is a safety net users expect from a desktop app.
@@ -365,7 +366,10 @@ void SessionManager::removeTorrent(int index, bool deleteFiles, bool permanent)
         // the handle release immediately, and we retry on a backoff (~27s total)
         // until the handles are gone instead of giving up after one attempt.
         if (deleteFiles) h.pause();
-        m_session.remove_torrent(h, {});
+        sessionOf(h).remove_torrent(h, {});
+        m_directHandles.erase(h);
+        m_routeMoves.erase(h);
+        QSettings("BATorrent", "BATorrent").remove("torrentDirect/" + hash);
         switch (SessionResume::removalDisposition(deleteFiles, permanent, trashTargets)) {
         case SessionResume::RemovalDisposition::Trash:
             scheduleTrash(trashTargets, 0);
