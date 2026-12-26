@@ -28,6 +28,13 @@ $Vcpkg    = if ($env:VCPKG_ROOT)    { $env:VCPKG_ROOT }    else { 'C:\vcpkg' }
 $VsDir    = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
               -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 
+# DevLab.qml is a local test harness that is not in resources.qrc: an exe built
+# with its line still in Main.qml cannot load its interface.
+if (-not $Target -and (Select-String -Path "$Root\src\qml\Main.qml" -Pattern 'DevLab' -Quiet)) {
+    Write-Host 'Main.qml still has the DevLab line: remove it before building the app.'
+    exit 1
+}
+
 # MSVC environment (cl, link, rc, ninja) imported into this process.
 cmd /c "`"$VsDir\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && set" | ForEach-Object {
     if ($_ -match '^([^=]+)=(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] }
