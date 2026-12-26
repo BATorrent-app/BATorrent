@@ -10,7 +10,7 @@ import "../widgets"
 // Downloads right-click menu. Same structure for every item, with what does
 // not apply left out: Play or Watch only when there is something to play;
 // Pause upload, Pause or Resume by state; Extract only for archives; the
-// Defender exclusion only for games; Fix cover only when there is one; "Mark
+// Defender exclusion only for games; No cover only when there is one; "Mark
 // as…" names the type (watched, played, done). Everything that copies sits in
 // Copy ▸. session/i18n/torrentFilter are context properties; dialogs and host
 // helpers are injected.
@@ -237,15 +237,15 @@ DMenu {
     }
     DMenu {
         sub: true
-        id: coverMenu
         title: (i18n.language, i18n.t("ctx_fix_cover"))
         iconSrc: "qrc:/icons/photo-off.svg"
         implicitWidth: 210
         DMenuItem { iconSrc: "qrc:/icons/movie.svg"; text: host.catLabel("Movies"); onTriggered: inputPrompt.openWith(i18n.t("ctx_fix_cover"), i18n.t("ctx_fix_cover_hint"), "", "Euphoria", function(t){ session.relinkSelectedCover(t, "movie") }) }
         DMenuItem { iconSrc: "qrc:/icons/device-tv.svg"; text: host.catLabel("Series"); onTriggered: inputPrompt.openWith(i18n.t("ctx_fix_cover"), i18n.t("ctx_fix_cover_hint"), "", "Euphoria", function(t){ session.relinkSelectedCover(t, "series") }) }
         DMenuItem { iconSrc: "qrc:/icons/device-gamepad-2.svg"; text: host.catLabel("Games"); onTriggered: inputPrompt.openWith(i18n.t("ctx_fix_cover"), i18n.t("ctx_fix_cover_hint"), "", "Cyberpunk 2077", function(t){ session.relinkSelectedCover(t, "game") }) }
-        DMenuSep {}
-        DMenuItem { iconSrc: "qrc:/icons/photo-off.svg"; text: (i18n.language, i18n.t("ctx_no_cover")); onTriggered: session.clearSelectedCover() }
+        // Nothing to take off a tile that has no cover. The rest stays: that
+        // tile is the one that needs a cover found for it.
+        DMenuItem { hideWhenDisabled: true; enabled: (session.selectedHash, session.selectedPoster.length > 0); iconSrc: "qrc:/icons/photo-off.svg"; text: (i18n.language, i18n.t("ctx_no_cover")); onTriggered: session.clearSelectedCover() }
     }
     DMenu {
         sub: true
@@ -272,16 +272,4 @@ DMenu {
     }
     DMenuSep {}
     DMenuItem { iconSrc: "qrc:/icons/trash.svg"; tone: "danger"; text: (i18n.language, i18n.t("ctx_remove_short")); shortcutText: "Del"; onTriggered: removeDialog.open() }
-
-    // Fix cover only means something when there is a cover. A submenu has
-    // no `visible` of its own: its row is the menu item that opens it.
-    Component.onCompleted: {
-        for (var i = 0; i < count; ++i) {
-            var it = itemAt(i)
-            if (it && it.subMenu === coverMenu) {
-                it.hideWhenDisabled = true
-                it.enabled = Qt.binding(function () { return (session.selectedHash, session.selectedPoster.length > 0) })
-            }
-        }
-    }
 }
