@@ -15,6 +15,7 @@
 #include <QSize>
 #include <QUrl>
 #include <memory>
+#include <optional>
 #include "ipc/mediaprotocol.h"
 #include "ipc/sharedsegment.h"
 
@@ -118,7 +119,7 @@ signals:
     void activeTracksChanged();
     void decoderCrashed();
     void noPictureChanged();
-    void softwareDecodingStarted();   // sound with no picture: decoding again in software
+    void softwareDecodingStarted();   // no picture, or too many frames lost: decoding again in software
     void pictureRectChanged();
 
 private:
@@ -137,6 +138,9 @@ private:
     void teardown();
     void logPlaybackSummary();
     void checkPicture();
+    void checkPace(qint32 sent, qint32 dropped);
+    void restartInSoftware();
+    qint64 keepPlace(const media::State &s);
     void send(const QString &method, const QByteArray &args = {});
     QVideoSink *sink() const;
 
@@ -201,11 +205,22 @@ private:
     // Sound without picture: some files' video never reaches the screen
     // (frames the hardware decoder hands over that cannot be read). Watched
     // per file; the first answer is a fresh decoder that decodes in software.
+    // The same answer serves a GPU too busy (a game) to hand frames over in time.
     bool m_softwareDecode = false;
     bool m_noPicture = false;
     qint64 m_noPictureAfterMs = 5000;
     qint64 m_soundFrom = -1;              // position when sound began with no picture yet
     QElapsedTimer m_soundClock;
+    QSize m_frameSize;                    // of the last frame shown
+    // A decoder restarted mid-film starts at zero with the default tracks:
+    // what was playing is put back once it can take it.
+    qint64 m_returnTo = -1;
+    int m_returnTries = 0;
+    QElapsedTimer m_returnClock;
+    bool m_returnTracks = false;
+    // As asked: ffmpeg's player does not report back a track that was chosen.
+    std::optional<int> m_askedAudio;
+    std::optional<int> m_askedSubtitle;
     bool m_loggedBadFrame = false;
     bool m_noChild = false;               // listenWithoutChild: a test drives the child side
 

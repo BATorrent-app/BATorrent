@@ -93,6 +93,11 @@ void IsolatedMediaPlayer::setSource(const QUrl &source)
     emit sourceChanged();
     // another file: the hardware decoder gets its chance again
     m_softwareDecode = false;
+    m_returnTo = -1;
+    m_returnTracks = false;
+    m_askedAudio.reset();
+    m_askedSubtitle.reset();
+    m_frameSize = {};
     resetPicture();
     if (m_noPicture) { m_noPicture = false; emit noPictureChanged(); }
     if (source.isEmpty()) {
@@ -132,6 +137,7 @@ void IsolatedMediaPlayer::setMuted(bool muted)
 void IsolatedMediaPlayer::setPosition(qint64 ms)
 {
     ms = std::max<qint64>(0, ms);
+    if (m_returnTo >= 0) { m_returnTo = ms; m_returnTries = 0; }
     if (m_opened) send(QStringLiteral("seek"), media::encode(ms));
     else m_pendingSeek = ms;
     // Show the target now: waiting a round trip makes the scrubber snap back.
@@ -145,11 +151,13 @@ void IsolatedMediaPlayer::setPlaybackRate(qreal rate)
 
 void IsolatedMediaPlayer::setActiveAudioTrack(int index)
 {
+    m_askedAudio = index;
     send(QStringLiteral("audioTrack"), media::encode(qint32(index)));
 }
 
 void IsolatedMediaPlayer::setActiveSubtitleTrack(int index)
 {
+    m_askedSubtitle = index;
     send(QStringLiteral("subTrack"), media::encode(qint32(index)));
 }
 
@@ -343,6 +351,9 @@ void IsolatedMediaPlayer::onEvent(const QString &name, const QByteArray &args)
     } else if (name == QLatin1String("frame")) {
         qint32 gen = 0; media::FrameHeader hdr; in >> gen >> hdr;
         if (in.status() == QDataStream::Ok) showFrame(gen, hdr);
+    } else if (name == QLatin1String("pace")) {
+        qint32 gen = 0, sent = 0, dropped = 0; in >> gen >> sent >> dropped;
+        if (in.status() == QDataStream::Ok && gen == m_sourceGen) checkPace(sent, dropped);
     } else if (name == QLatin1String("sub")) {
         QString text; in >> text;
         if (in.status() == QDataStream::Ok) {
@@ -366,6 +377,7 @@ void IsolatedMediaPlayer::applyState(const media::State &in)
     s.duration = std::max<qint64>(0, s.duration);
     s.position = std::max<qint64>(0, s.position);
     if (!(s.playbackRate > 0.0 && s.playbackRate <= 16.0)) s.playbackRate = 1.0;
+    s.position = keepPlace(s);
 
     const media::State old = m_state;
     m_state = s;
@@ -410,6 +422,11 @@ void IsolatedMediaPlayer::applyTracks(const media::Tracks &t)
         m_activeSubtitle = subs;
         emit activeTracksChanged();
     }
+    if (m_returnTracks && !(m_audioTracks.isEmpty() && m_subtitleTracks.isEmpty())) {
+        m_returnTracks = false;
+        if (m_askedAudio) setActiveAudioTrack(*m_askedAudio);
+        if (m_askedSubtitle) setActiveSubtitleTrack(*m_askedSubtitle);
+    }
 }
 
 // The UI makes the ring and keeps a read-only view; the child only gets to map
@@ -451,6 +468,7 @@ void IsolatedMediaPlayer::showFrame(qint32 generation, const media::FrameHeader 
         qInfo().noquote() << "[play] first frame after" << m_openClock.elapsed() << "ms," << hdr.width << "x" << hdr.height;
     }
     if (frame.isValid()) {
+        m_frameSize = frame.size();
         measurePicture(frame);
         if (QVideoSink *s = sink()) s->setVideoFrame(frame);
     }
@@ -524,27 +542,73 @@ void IsolatedMediaPlayer::checkPicture()
     if (!m_softwareDecode) {
         qWarning().noquote() << "[media] sound but no picture for" << m_soundClock.elapsed()
                              << "ms: trying again with software decoding";
-        m_softwareDecode = true;
-        emit softwareDecodingStarted();
-        m_soundFrom = -1;
-        m_soundClock.invalidate();
-        if (m_noChild) return;   // a test's child: nothing to restart
-        const qint64 at = m_state.position;
-        // Not from here: this runs while the socket's bytes are being read,
-        // and the teardown would free them underneath.
-        QTimer::singleShot(0, this, [this, at]() {
-            const int want = m_wantState;
-            teardown();
-            if (!ensureChild()) return;
-            m_pendingSeek = at;
-            m_wantState = want;
-            startFeed();
-        });
+        restartInSoftware();
         return;
     }
     qWarning().noquote() << "[media] still no picture with software decoding";
     m_noPicture = true;
     emit noPictureChanged();
+}
+
+// With a game holding the GPU, reading each decoded frame back waits behind it:
+// frames arrive in bursts and most are thrown away (12 to 46 of 140 measured).
+// The CPU decodes the same film without losing any. Only up to 1080p: above it,
+// software decoding can be the slower of the two.
+void IsolatedMediaPlayer::checkPace(qint32 sent, qint32 dropped)
+{
+    constexpr qint64 kMaxPixels = 1920 * 1088;
+    constexpr qint32 kMinDropped = 20;
+    if (m_softwareDecode || m_state.playbackState != QMediaPlayer::PlayingState) return;
+    if (sent < 0 || dropped < kMinDropped || qint64(dropped) * 2 < sent) return;   // a third lost
+    if (m_frameSize.isEmpty() || qint64(m_frameSize.width()) * m_frameSize.height() > kMaxPixels) return;
+    qWarning().noquote() << "[media] lost" << dropped << "of" << qint64(sent) + dropped
+                         << "frames: decoding in software";
+    restartInSoftware();
+}
+
+void IsolatedMediaPlayer::restartInSoftware()
+{
+    m_softwareDecode = true;
+    emit softwareDecodingStarted();
+    m_soundFrom = -1;
+    m_soundClock.invalidate();
+    if (m_noChild) return;   // a test's child: nothing to restart
+    // Not from here: this runs while the socket's bytes are being read,
+    // and the teardown would free them underneath.
+    QTimer::singleShot(0, this, [this, source = m_source]() {
+        if (source != m_source || !m_channel) return;   // closed or replaced meanwhile
+        const int want = m_wantState;
+        const double rate = m_state.playbackRate;
+        m_returnTo = m_state.position;
+        m_returnTries = 0;
+        m_returnClock.invalidate();
+        m_returnTracks = m_askedAudio || m_askedSubtitle;
+        teardown();
+        if (!ensureChild()) return;
+        m_wantState = want;
+        setPlaybackRate(rate);
+        startFeed();
+    });
+}
+
+// After a restart the new decoder reports from zero, and ffmpeg on Windows can
+// drop a seek sent while it buffers: ask until it lands, and show the place the
+// film is going back to meanwhile.
+qint64 IsolatedMediaPlayer::keepPlace(const media::State &s)
+{
+    constexpr int kTries = 10;
+    if (m_returnTo < 0) return s.position;
+    if (s.error != QMediaPlayer::NoError || std::abs(s.position - m_returnTo) <= 2000
+        || m_returnTries >= kTries) {
+        m_returnTo = -1;
+        return s.position;
+    }
+    if (s.duration > 0 && s.seekable && (!m_returnClock.isValid() || m_returnClock.elapsed() >= 300)) {
+        ++m_returnTries;
+        m_returnClock.start();
+        send(QStringLiteral("seek"), media::encode(m_returnTo));
+    }
+    return m_returnTo;
 }
 
 void IsolatedMediaPlayer::logPlaybackSummary()

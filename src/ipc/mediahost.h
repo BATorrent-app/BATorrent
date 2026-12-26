@@ -45,6 +45,7 @@ private:
     void sendTracks();
     void refuse(const QString &why);
     void sendEvent(const QString &name, const QByteArray &args);
+    void reportPace();
 
     QString m_serverName;
     bool m_wantSandbox = false;

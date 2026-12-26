@@ -180,6 +180,8 @@ void MediaHost::openSource(qint32 generation, qint64 size, const QString &hint)
     if (size <= 0) { refuse(QStringLiteral("empty source")); return; }
     m_sourceGen = generation;
     m_loggedUnmappable = m_loggedFirstFrame = false;   // said once per file
+    m_framesSent = m_framesDropped = 0;
+    m_frameWindow.invalidate();
     auto *src = new RemoteSource(size, 120000, this);
     connect(src, &RemoteSource::readRequested, this, [this, generation](quint32 id, qint64 offset, qint32 length) {
         sendEvent(QStringLiteral("read"), media::encode(generation, id, offset, length));
@@ -248,14 +250,8 @@ void MediaHost::onFrame(const QVideoFrame &frame)
     for (int i = 0; i < media::kSlots; ++i)
         if (!m_busy[size_t(i)]) { slot = i; break; }
     if (!m_frameWindow.isValid()) m_frameWindow.start();
-    if (m_frameWindow.elapsed() > 5000) {
-        if (m_framesDropped > 0)
-            qInfo().noquote() << "[media] dropped" << m_framesDropped << "of"
-                              << m_framesSent + m_framesDropped << "frames in 5 s (UI behind)";
-        m_framesSent = m_framesDropped = 0;
-        m_frameWindow.restart();
-    }
-    if (slot < 0) { ++m_framesDropped; f.unmap(); return; }   // UI is behind: the next frame supersedes this one
+    if (m_frameWindow.elapsed() > 5000) reportPace();
+    if (slot < 0) { ++m_framesDropped; f.unmap(); return; }   // no slot free: the next frame supersedes this one
 
     media::FrameHeader hdr;
     uchar *base = m_ring->data() + qint64(slot) * m_slotBytes;
@@ -266,6 +262,19 @@ void MediaHost::onFrame(const QVideoFrame &frame)
     m_busy[size_t(slot)] = true;
     ++m_framesSent;
     sendEvent(QStringLiteral("frame"), media::encode(m_generation, hdr));
+}
+
+// Dropped frames mean the UI is behind, or that reading frames back from a busy
+// GPU holds this thread until they arrive in a burst. The UI decides what to do.
+void MediaHost::reportPace()
+{
+    if (m_framesDropped > 0)
+        qInfo().noquote() << "[media] dropped" << m_framesDropped << "of"
+                          << m_framesSent + m_framesDropped << "frames in 5 s";
+    sendEvent(QStringLiteral("pace"),
+              media::encode(m_sourceGen, qint32(m_framesSent), qint32(m_framesDropped)));
+    m_framesSent = m_framesDropped = 0;
+    m_frameWindow.restart();
 }
 
 void MediaHost::scheduleState()

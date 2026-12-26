@@ -28,6 +28,7 @@
 #include "ipc/mediaframe.h"
 #include "ipc/mediahost.h"
 #include "ipc/remotesource.h"
+#include "ipc/sharedsegment.h"
 
 using namespace media;
 
@@ -684,6 +685,92 @@ TEST_CASE("sound with no picture tries software decoding, then says so", "[integ
     player.setSource(QUrl(QStringLiteral("file:///other.mkv")));
     CHECK_FALSE(player.noPicture());
     CHECK_FALSE(player.softwareDecoding());
+}
+
+// With a game using the GPU, most frames of a film were lost on the way back
+// from the hardware decoder and the picture stuttered.
+TEST_CASE("a decoder losing many frames is replaced by software decoding", "[integration][media]")
+{
+    app();
+    IsolatedMediaPlayer player;
+    QVideoSink sink;
+    player.setVideoOutput(&sink);
+    const QString name = player.listenWithoutChild();
+    QTemporaryDir dir;
+    player.setSource(QUrl::fromLocalFile(writeY4m(dir)));
+    QLocalSocket child;
+    child.connectToServer(name);
+    REQUIRE(child.waitForConnected(3000));
+    ipc::writeFrame(&child, ipc::Kind::Hello, {});
+    child.flush();
+    QSignalSpy software(&player, &IsolatedMediaPlayer::softwareDecodingStarted);
+    Inbox inbox;
+    auto settle = [&] { pumpUntil([&] { inbox.drain(&child); return false; }, 60); };
+
+    // the generation the UI gave this file, and a frame of the size it plays
+    REQUIRE(pumpUntil([&] { inbox.drain(&child); return inbox.count("open") == 1; }, 3000));
+    qint32 gen = 0;
+    for (const auto &r : inbox.requests)
+        if (r.first == QLatin1String("open")) { QDataStream in(r.second); in.setVersion(ipc::kStreamVersion); in >> gen; }
+
+    std::unique_ptr<SharedSegment> ring;   // only grows: the 4K frame's fits the next
+    qint32 ringGen = 0;
+    qint64 bytes = 0;
+    auto showFrame = [&](int w, int h) {
+        QVideoFrame f = patternFrame(QVideoFrameFormat::Format_NV12, w, h);
+        REQUIRE(f.map(QVideoFrame::ReadOnly));
+        if (!ring) {
+            sendEvent(&child, "needRing", encode(packedSize(f)));
+            REQUIRE(pumpUntil([&] { inbox.drain(&child); return inbox.count("ring") == 1; }, 3000));
+            QString token;
+            for (const auto &r : inbox.requests)
+                if (r.first == QLatin1String("ring")) { QDataStream in(r.second); in.setVersion(ipc::kStreamVersion); in >> ringGen >> bytes >> token; }
+            ring = SharedSegment::openWritable(token);
+            REQUIRE(ring);
+        }
+        FrameHeader hdr;
+        REQUIRE(pack(f, ring->data(), bytes, hdr));
+        f.unmap();
+        hdr.slot = 0;
+        sendEvent(&child, "frame", encode(ringGen, hdr));
+        REQUIRE(pumpUntil([&] { inbox.drain(&child); return sink.videoFrame().size() == QSize(w, h); }, 3000));
+    };
+    auto state = [&](int playback) {
+        media::State s;
+        s.playbackState = playback;
+        s.mediaStatus = QMediaPlayer::BufferedMedia;
+        s.hasVideo = true;
+        s.duration = 600000;
+        sendEvent(&child, "state", encode(s));
+        settle();
+    };
+    auto pace = [&](qint32 g, qint32 sent, qint32 dropped) {
+        sendEvent(&child, "pace", encode(g, sent, dropped));
+        settle();
+    };
+
+    // 4K stays on the hardware decoder: software can be slower there
+    showFrame(3840, 2160);
+    state(QMediaPlayer::PlayingState);
+    pace(gen, 40, 80);
+    CHECK(software.count() == 0);
+
+    showFrame(1440, 1080);
+    pace(gen, 110, 10);        // a hiccup
+    pace(gen, 118, 0);
+    pace(gen - 1, 40, 80);     // about another file
+    pace(gen, -5, 80);         // nonsense
+    state(QMediaPlayer::PausedState);
+    pace(gen, 40, 80);
+    CHECK(software.count() == 0);
+    CHECK_FALSE(player.softwareDecoding());
+
+    state(QMediaPlayer::PlayingState);
+    pace(gen, 18, 62);
+    REQUIRE(software.count() == 1);
+    CHECK(player.softwareDecoding());
+    pace(gen, 18, 62);         // already in software: not again
+    CHECK(software.count() == 1);
 }
 
 // A tester's screen went dark in the middle of a film: nothing asked the
