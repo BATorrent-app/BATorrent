@@ -2110,6 +2110,7 @@
   "wait_t_info": "Pobieranie listy plików",
   "wait_t_peers": "Wyszukiwanie uczestników",
   "wait_t_slow": "Powolny start · %1",
+  "wait_t_stalled": "Nic nie przychodzi",
   "wait_t_starting": "Zaczynając od %1",
   "wait_t_buffering": "Buforowanie",
   "wait_r_nosource": "Przez %1 s nie znaleziono żadnego uczestnika. Pozycja pozostanie na liście, a pobieranie ruszy, gdy ktoś się połączy.",

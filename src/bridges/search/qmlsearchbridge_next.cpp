@@ -236,11 +236,11 @@ QVariantMap QmlSearchBridge::nextFrom(const NextAsk &ask, int pick)
 // A next episode's release that nobody shared: remembered as never opening,
 // and the best of the other releases the addons offered for that episode, or
 // an empty map when there is none (then the player goes back to Find).
-QVariantMap QmlSearchBridge::anotherReleaseFor(const QString &infoHash)
+QVariantMap QmlSearchBridge::anotherReleaseFor(const QString &infoHash, bool neverOpened)
 {
     const QString hash = infoHash.toLower();
     if (!m_nextPlayed.contains(hash)) return {};
-    DeadReleases::mark(hash);
+    if (neverOpened) DeadReleases::mark(hash);
     NextAsk ask = m_nextPlayed.take(hash);
     ask.streams.erase(std::remove_if(ask.streams.begin(), ask.streams.end(), [&](const StreamResult &s) {
         return SearchBridgeUtil::btihFromMagnet(s.magnet).toLower() == hash;

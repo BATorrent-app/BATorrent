@@ -71,9 +71,11 @@ Window {
     // it, the next best release the addons offered plays instead (a tester's
     // "choose another release" only closed the player: there was no list
     // behind it to choose from). Otherwise, back to the releases.
-    function chooseOtherRelease() {
+    // neverOpened: nobody shared it at all (marked so lists pass it over),
+    // not merely slow.
+    function chooseOtherRelease(neverOpened) {
         if (!waiting) return
-        var other = typeof search !== "undefined" ? search.anotherReleaseFor(waiting.hash) : null
+        var other = typeof search !== "undefined" ? search.anotherReleaseFor(waiting.hash, neverOpened !== false) : null
         if (!other || !other.magnet) { cancelWait(false); return }
         var h = waiting.hash
         waiting = null

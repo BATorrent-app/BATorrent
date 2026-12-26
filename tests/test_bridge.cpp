@@ -1981,3 +1981,35 @@ TEST_CASE("Search bridge: another release after the next episode's had nobody", 
     DeadReleases::clear();
     ContentLanguage::followApp();
 }
+// Too slow is not dead: another release is offered, and the slow one keeps
+// its place in the lists.
+TEST_CASE("Search bridge: another release for a slow next episode does not mark it", "[bridge][search][next]")
+{
+    app();
+    ContentLanguage::set(Translator::Portuguese);
+    DeadReleases::clear();
+    auto stream = [](const QString &hash, const QString &name, int seeds) {
+        StreamResult s;
+        s.torrentName = name; s.title = name; s.fileName = name + QStringLiteral(".mkv");
+        s.magnet = QStringLiteral("magnet:?xt=urn:btih:") + hash;
+        s.seeders = seeds;
+        return s;
+    };
+    const QString slow = QStringLiteral("43205f71880c2805c8f221277d3780de40535b07");
+    const QString other = QStringLiteral("5741794239f2dd5a8e587ea4ee5444e081c7f97e");
+    QmlSearchBridge bridge(nullptr);
+    QSignalSpy found(&bridge, &QmlSearchBridge::nextEpisodeFound);
+    const QString id = QStringLiteral("tt9140554:2:2");
+    bridge.expectNextRelease(id, QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1"),
+                             QStringLiteral("Loki S02E01.mkv"), 5000);
+    emit AddonManager::instance().streamsFor(id, {
+        stream(slow, QStringLiteral("Loki.S2.2023.COMPLETE.1080p.WEBRip.x264.Dual.YG"), 4),
+        stream(other, QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1"), 3) });
+    REQUIRE(found.count() == 1);
+    const QVariantMap next = bridge.anotherReleaseFor(slow, false);
+    CHECK(SearchBridgeUtil::btihFromMagnet(next.value(QStringLiteral("magnet")).toString()).toLower() == other);
+    CHECK_FALSE(DeadReleases::contains(slow));
+    DeadReleases::clear();
+    ContentLanguage::followApp();
+}
+

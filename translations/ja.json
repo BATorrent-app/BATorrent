@@ -2110,6 +2110,7 @@
   "wait_t_info": "ファイル一覧を取得中",
   "wait_t_peers": "ピアを探しています",
   "wait_t_slow": "開始が遅い · %1",
+  "wait_t_stalled": "何も届いていません",
   "wait_t_starting": "%1 で開始",
   "wait_t_buffering": "バッファ中",
   "wait_r_nosource": "%1 秒探しましたがピアは 0 です。ダウンロードはリストに残り、誰かがオンラインになると始まります。",

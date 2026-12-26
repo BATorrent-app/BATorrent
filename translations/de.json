@@ -2110,6 +2110,7 @@
   "wait_t_info": "Dateiliste wird geholt",
   "wait_t_peers": "Peers werden gesucht",
   "wait_t_slow": "Langsamer Start · %1",
+  "wait_t_stalled": "Es kommt nichts an",
   "wait_t_starting": "Startet in %1",
   "wait_t_buffering": "Wird gepuffert",
   "wait_r_nosource": "%1 s gesucht, 0 Peers. Der Download bleibt in der Liste und startet, sobald jemand online kommt.",

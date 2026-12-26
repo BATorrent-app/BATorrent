@@ -56,6 +56,20 @@ Item {
     }
 
     function fmtSize(b) { return pw ? pw.fmtBytes(b) : "" }
+    // "1.2 / 3.0 MB", the unit said once when both share it: "27 KB / 3.0 MB"
+    // otherwise (it read "27 / 3.0 MB", 27 MB of 3).
+    function haveOfNeed(have, need) {
+        var h = fmtSize(have), n = fmtSize(need)
+        var hu = h.split(" "), nu = n.split(" ")
+        if (hu.length === 2 && nu.length === 2 && hu[1] === nu[1]) return hu[0] + " / " + n
+        return h + " / " + n
+    }
+    // The title while the start is slow: with how long it should take, or,
+    // when nothing is arriving at all, saying that (it read "Slow start ·").
+    function slowTitle(etaSec) {
+        var a = about(etaSec)
+        return a.length > 0 ? i18n.t("wait_t_slow").arg(a) : i18n.t("wait_t_stalled")
+    }
     function clock(sec) { var m = Math.floor(sec / 60), x = sec % 60; return m + ":" + (x < 10 ? "0" : "") + x }
     function about(sec) {
         if (!isFinite(sec)) return ""
@@ -164,7 +178,7 @@ Item {
                 if (root.noSource) return i18n.t("wait_t_nosource")
                 if (root.stage === 0) return i18n.t(root.wait.episode > 0 ? "wait_t_info_ep" : "wait_t_info")
                 if (root.stage === 1) return i18n.t("wait_t_peers")
-                if (root.slow) return i18n.t("wait_t_slow").arg(root.about(root.eta))
+                if (root.slow) return root.slowTitle(root.eta)
                 return isFinite(root.eta) ? i18n.t("wait_t_starting").arg(root.about(root.eta)) : i18n.t("wait_t_buffering")
             }
         }
@@ -197,7 +211,7 @@ Item {
                 visible: root.noSource
                 stage: true; fontSize: 14
                 text: (i18n.language, i18n.t("wait_choose_other"))
-                onClicked: root.pw.chooseOtherRelease()
+                onClicked: root.pw.chooseOtherRelease(true)
             }
             WaitBtn {
                 visible: root.noSource
@@ -215,6 +229,15 @@ Item {
                 visible: !root.noSource && !!root.betterRelease
                 text: (i18n.language, i18n.t("wait_keep"))
                 onClicked: root.keepWaiting = true
+            }
+            // slow with nothing better from a list (a "next episode" pick):
+            // another release of the same episode, or back to the releases
+            LightBtn {
+                objectName: "slowChooseOther"
+                visible: !root.noSource && !root.betterRelease && (root.slow || root.late)
+                stage: true; fontSize: 14
+                text: (i18n.language, i18n.t("wait_choose_other"))
+                onClicked: root.pw.chooseOtherRelease(false)
             }
             // early on: just the way back
             WaitBtn {
@@ -275,7 +298,7 @@ Item {
         }
         Text {
             anchors.left: parent.left; anchors.bottom: parent.bottom
-            text: root.stage === 2 && !root.noSource ? root.fmtSize(root.have).replace(/ \S+$/, "") + " / " + root.fmtSize(root.need)
+            text: root.stage === 2 && !root.noSource ? root.haveOfNeed(root.have, root.need)
                                                     : root.clock(root.elapsed)
             color: "#ffffff"; font.pixelSize: 13; font.weight: Font.DemiBold; font.family: Theme.fontSans; font.features: Theme.tnum
         }

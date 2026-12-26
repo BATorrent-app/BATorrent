@@ -2110,6 +2110,7 @@
   "wait_t_info": "Dosya listesi alınıyor",
   "wait_t_peers": "Eş aranıyor",
   "wait_t_slow": "Yavaş başlangıç · %1",
+  "wait_t_stalled": "Hiçbir şey gelmiyor",
   "wait_t_starting": "%1 içinde başlıyor",
   "wait_t_buffering": "Arabelleğe alınıyor",
   "wait_r_nosource": "%1 sn arandı, 0 eş. İndirme listede kalır ve biri çevrimiçi olunca başlar.",

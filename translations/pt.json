@@ -2110,6 +2110,7 @@
   "wait_t_info": "Buscando a lista de arquivos",
   "wait_t_peers": "Procurando peers",
   "wait_t_slow": "Começo lento · %1",
+  "wait_t_stalled": "Nada está chegando",
   "wait_t_starting": "Começa em %1",
   "wait_t_buffering": "Carregando",
   "wait_r_nosource": "Procurou por %1 s sem nenhum peer. O download fica na lista e começa se alguém aparecer.",

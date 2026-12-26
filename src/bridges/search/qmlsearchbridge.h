@@ -126,10 +126,11 @@ public:
     // Answers with nextFilmFound when there is one (released or not).
     Q_INVOKABLE void findNextFilm(const QString &infoHash, int collectionId, int tmdbId);
     Q_INVOKABLE void playFoundEpisode(const QVariantMap &next);
-    // The found episode `infoHash` had nobody sharing it: it is remembered as
-    // never opening, and this is the next best release for the same episode
-    // (a map for playFoundEpisode), or empty when there is no other.
-    Q_INVOKABLE QVariantMap anotherReleaseFor(const QString &infoHash);
+    // The found episode `infoHash` had nobody sharing it (`neverOpened`: then it
+    // is remembered as never opening) or was too slow: this is the next best
+    // release for the same episode (a map for playFoundEpisode), or empty when
+    // there is no other.
+    Q_INVOKABLE QVariantMap anotherReleaseFor(const QString &infoHash, bool neverOpened = true);
     Q_INVOKABLE void back();                       // streams → catalog
     // A title browse already knows (a tile, the billboard): straight to its releases.
     Q_INVOKABLE void openTitle(const QVariantMap &work);
