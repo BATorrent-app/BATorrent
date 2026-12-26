@@ -115,14 +115,15 @@ Item {
             id: ring
             anchors.centerIn: parent
             src: sb.dir > 0 ? "qrc:/icons/skip-ring-fwd.svg" : "qrc:/icons/skip-ring-back.svg"
-            s: 28; tint: "#ffffff"
+            // a 30 px ring with a fine line: at 25 px the 10 was squeezed against it
+            s: 30; tint: "#ffffff"
         }
         Text {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: 1
             text: "10"
             color: "#ffffff"
-            font.pixelSize: 10; font.weight: Font.Bold; font.family: Theme.fontSans
+            font.pixelSize: 9; font.weight: Font.DemiBold; font.family: Theme.fontSans; font.features: Theme.tnum
         }
         NumberAnimation {
             id: turn
@@ -323,28 +324,57 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 40
-                spacing: 6
+                spacing: 4
+                // the transport: play is the big one, the skips sit close to it
                 SkipBtn { id: skipBackBtn; dir: -1; tip: (i18n.language, i18n.t("player_back10")); onClicked: if (pw) pw.seekBy(-10000) }
                 CtlBtn {
                     readonly property bool playing: !!mediaPlayer && mediaPlayer.playbackState === MediaPlayer.PlayingState
+                    implicitWidth: 44; implicitHeight: 44
+                    s: 24
                     icon: playing ? "qrc:/icons/pause.svg" : "qrc:/icons/play.svg"
                     tip: (i18n.language, i18n.t("player_play_pause"))
                     onClicked: if (pw) pw.togglePlay()
                 }
                 SkipBtn { id: skipFwdBtn; dir: 1; tip: (i18n.language, i18n.t("player_fwd10")); onClicked: if (pw) pw.seekBy(10000) }
-                CtlBtn {
+                // next episode: apart from the transport, smaller and quieter,
+                // its icon and its name one button
+                Rectangle {
+                    id: nextBtn
                     visible: !!pw && pw.hasNext
-                    icon: "qrc:/icons/skip-forward.svg"; s: 18
-                    tip: (i18n.language, i18n.t("player_next"))
-                    onClicked: if (pw) pw.playNext()
-                }
-                Text {
-                    visible: !!pw && pw.hasNext && text.length > 0
-                    Layout.leftMargin: 6
-                    Layout.maximumWidth: Math.max(0, root.width * 0.3)
-                    text: !pw ? "" : (i18n.language, i18n.t("player_next_label")).arg(pw.nextSubtitle.length > 0 ? pw.nextSubtitle : pw.nextTitle)
-                    color: Theme.stageT2; font.pixelSize: 13; font.family: Theme.fontSans
-                    elide: Text.ElideRight
+                    Layout.leftMargin: 18
+                    Layout.maximumWidth: Math.max(0, root.width * 0.34)
+                    implicitHeight: 30
+                    implicitWidth: nextRow.implicitWidth + 20
+                    radius: 7
+                    color: nextMa.containsMouse ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
+                    border.width: 1
+                    border.color: nextMa.containsMouse ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, 0.14)
+                    Behavior on color { ColorAnimation { duration: Theme.durFast } }
+                    Row {
+                        id: nextRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left; anchors.leftMargin: 10
+                        spacing: 7
+                        IconImg {
+                            anchors.verticalCenter: parent.verticalCenter
+                            src: "qrc:/icons/skip-forward.svg"; s: 13
+                            tint: nextMa.containsMouse ? "#ffffff" : Theme.stageT2
+                        }
+                        Text {
+                            id: nextTxt
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, nextBtn.Layout.maximumWidth - 37)
+                            text: !pw || !root.formatHelper ? ""
+                                  : (i18n.language, root.formatHelper.nextLabel(pw.nextTitle, pw.nextSubtitle, i18n.t))
+                            color: nextMa.containsMouse ? "#ffffff" : Theme.stageT2
+                            font.pixelSize: 12; font.family: Theme.fontSans
+                            elide: Text.ElideRight
+                        }
+                    }
+                    MouseArea { id: nextMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (pw) pw.playNext() }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: nextTxt.text
+                    Accessible.onPressAction: if (pw) pw.playNext()
                 }
                 Item { Layout.fillWidth: true }
                 // speed lives on this button alone

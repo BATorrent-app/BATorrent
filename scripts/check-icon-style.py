@@ -32,9 +32,15 @@ HEAVIER = {
     "lock-solid.svg": "2",
     "lock-open-solid.svg": "2",
     # Lighter: the player's skip rings hold the "10" as text in the middle,
-    # and at 2.2 the ring crowds the number.
-    "skip-ring-back.svg": "1.9",
-    "skip-ring-fwd.svg": "1.9",
+    # and a heavier ring crowds the number.
+    "skip-ring-back.svg": "1.3",
+    "skip-ring-fwd.svg": "1.3",
+    # Lighter: only the player uses these, drawn over the picture.
+    "maximize.svg": "1.6",
+    "pip.svg": "1.6",
+    "skip-forward.svg": "1.6",
+    "volume.svg": "1.6",
+    "volume-mute.svg": "1.6",
 }
 
 WIDTH_RE = re.compile(r'stroke-width="([0-9.]+)"')

@@ -139,13 +139,9 @@ RowLayout {
                 }
             }
         }
-        Rectangle {
-            visible: root.stillDownloading && seek.buffered > 0.005 && seek.buffered < 0.995
-            width: 2; height: 12; radius: 1
-            color: Theme.accent
-            anchors.verticalCenter: parent.verticalCenter
-            x: seek.leftPadding + seek.buffered * seek.availableWidth - width / 2
-        }
+        // What is on disk is the lighter grey run in the track. A red tick
+        // also marked its end, in the watched part's colour: early in an
+        // episode it sat on the playhead and read as a second progress bar.
     }
     Text {
         text: "−" + root.fmt(mediaPlayer ? Math.max(0, mediaPlayer.duration - mediaPlayer.position) : 0)

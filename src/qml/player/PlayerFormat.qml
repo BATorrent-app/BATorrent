@@ -5,6 +5,13 @@
 import QtQuick
 
 QtObject {
+    // The next button's label: "Next: S02E02 · Name", or just "Next episode"
+    // when nothing names it ("Next:" with nothing after it used to show).
+    function nextLabel(title, subtitle, tr) {
+        var name = String(subtitle || "").length > 0 ? subtitle : String(title || "")
+        return name.length > 0 ? tr("player_next_label").arg(name) : tr("player_next")
+    }
+
     function fmt(ms) {
         if (ms <= 0) return "0:00"
         var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60
