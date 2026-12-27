@@ -28,7 +28,7 @@ Item {
     property alias below: belowHost.data      // under the credits
     property bool hasBelow: false
     property real artVeil: 0.6
-    property real panelVeil: 0.86
+    property real panelVeil: 0.85
 
     readonly property real panelX: width - panelWidth
     // The fade is drawn for a 1440px window; scaled so it always finishes
@@ -56,17 +56,14 @@ Item {
                 ? stage.artUrl.replace("/w1280/", "/original/") : ""
         sourceSize.width: 2560
     }
-    // One dark layer over all of the art, so text reads wherever it falls, and
-    // a deeper one behind the panel, whose text is small.
+    // One dark layer over all of the art, so text reads wherever it falls.
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0;                    color: Theme.stageWash(stage.artVeil + 0.12) }
             GradientStop { position: stage.fadeEnd * 0.55;   color: Theme.stageWash(stage.artVeil) }
-            GradientStop { position: stage.fadeEnd * 0.88;   color: Theme.stageWash(stage.artVeil) }
-            GradientStop { position: stage.fadeEnd * 0.98;   color: Theme.stageWash(stage.panelVeil) }
-            GradientStop { position: 1.0;                    color: Theme.stageWash(stage.panelVeil) }
+            GradientStop { position: 1.0;                    color: Theme.stageWash(stage.artVeil) }
         }
     }
     Rectangle {
@@ -197,6 +194,15 @@ Item {
         ColumnLayout { id: belowHost; Layout.fillWidth: true; visible: stage.hasBelow }
     }
 
+    // The panel is a surface of its own; the art only just shows through it.
+    Rectangle {
+        objectName: "panelBack"
+        x: stage.panelX
+        width: stage.panelWidth
+        height: parent.height
+        color: Qt.alpha(Theme.stagePanel, stage.panelVeil)
+        Rectangle { width: 1; height: parent.height; color: Theme.stageHair }
+    }
     Item {
         id: panelHost
         anchors.right: parent.right
