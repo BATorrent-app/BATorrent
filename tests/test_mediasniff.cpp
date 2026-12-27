@@ -19,6 +19,7 @@
 #include "services/security/mediaguard.h"
 #include "services/security/mediasniff.h"
 #include "torrent/sessionmanager.h"
+#include "nointernet.h"
 
 using namespace MediaSniff;
 
@@ -81,7 +82,9 @@ QCoreApplication &app()
         // clearing settings or resume data would pull the rug from a sibling.
         // Every torrent below is unique per run instead (see makeTorrent).
         QStandardPaths::setTestModeEnabled(true);
-        return new QCoreApplication(s_argc, s_argv);
+        auto *inst = new QCoreApplication(s_argc, s_argv);
+        nointernet::install();   // every SessionManager fetches the GeoIP database
+        return inst;
     }();
     return *a;
 }

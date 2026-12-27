@@ -15,6 +15,7 @@
 
 #include "webui/webserver.h"
 #include "torrent/sessionmanager.h"
+#include "nointernet.h"
 #include "services/security/passwordhash.h"
 #include "services/security/suspiciousscan.h"
 
@@ -37,7 +38,11 @@ static char *s_argv[] = { s_arg0, nullptr };
 // ~QObject then dereferences a dead signal-slot table and the process segfaults
 // on exit, long after Catch2 has reported every assertion green.
 static QCoreApplication &qtApp() {
-    static QCoreApplication *a = new QCoreApplication(s_argc, s_argv);
+    static QCoreApplication *a = [] {
+        auto *inst = new QCoreApplication(s_argc, s_argv);
+        nointernet::install();   // every SessionManager fetches the GeoIP database
+        return inst;
+    }();
     return *a;
 }
 

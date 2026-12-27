@@ -71,6 +71,8 @@ std::vector<int> finishOrder(bool inOrder)
     seed.ti = ti;
     seed.save_path = seedDir.path().toStdString();
     seed.flags |= lt::torrent_flags::seed_mode;
+    // queued, it would turn the leecher away and be tried again 15 s later
+    seed.flags &= ~(lt::torrent_flags::auto_managed | lt::torrent_flags::paused);
     seeder.add_torrent(seed);
 
     lt::settings_pack lp = loopback();

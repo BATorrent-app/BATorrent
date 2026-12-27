@@ -19,6 +19,7 @@
 
 #include "torrent/contentprobe.h"
 #include "torrent/sessionmanager.h"
+#include "nointernet.h"
 #include "torrent/types.h"
 
 using namespace bat;
@@ -43,6 +44,7 @@ QCoreApplication &app()
         qputenv("BAT_MISSING_PROBE_MS", "500");
         QStandardPaths::setTestModeEnabled(true);
         auto *inst = new QCoreApplication(s_argc, s_argv);
+        nointernet::install();   // every SessionManager fetches the GeoIP database
         QSettings("BATorrent", "BATorrent").clear();
         // Resume data outlives QSettings. A torrent left behind by an earlier
         // run resurrects pointing at a deleted QTemporaryDir, and then the add

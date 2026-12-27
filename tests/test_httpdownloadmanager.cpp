@@ -17,6 +17,7 @@
 #include <QTemporaryDir>
 #include <QStandardPaths>
 #include <QFile>
+#include <QNetworkReply>
 
 using httptest::makePayload;
 using httptest::RangeServer;
@@ -30,7 +31,10 @@ void freshStore()
     httptest::ensureApp();
     const QString p = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
                       + QStringLiteral("/downloads/http.json");
-    QFile::remove(p);
+    // More than once: run from a packaged app (the Claude desktop one), AppData
+    // is two layers, and removing the top file uncovers the one below it.
+    for (int i = 0; i < 3 && QFile::exists(p); ++i) QFile::remove(p);
+    REQUIRE_FALSE(QFile::exists(p));
     QFile::remove(p + QStringLiteral(".corrupt"));
 }
 
@@ -43,6 +47,21 @@ bool waitFinished(HttpDownloadManager &mgr, int timeoutMs = 15000)
 }
 
 } // namespace
+
+// A SessionManager asks the internet for its GeoIP database. A name lookup
+// still running when the process exits never lets it go on Windows: the case
+// printed "All tests passed" and sat there until ctest gave up on it. Outside
+// requests have to be refused here, before any lookup.
+TEST_CASE("test setup: a request to the internet is refused with no lookup", "[httpmanager]")
+{
+    httptest::ensureApp();
+    QNetworkAccessManager nam;
+    QNetworkReply *reply = nam.get(QNetworkRequest(QUrl(QStringLiteral("http://batorrent.invalid/"))));
+    QSignalSpy done(reply, &QNetworkReply::finished);
+    REQUIRE((reply->isFinished() || done.wait(10000)));
+    CHECK(reply->error() == QNetworkReply::ProxyConnectionRefusedError);   // HostNotFoundError: it was looked up
+    reply->deleteLater();
+}
 
 TEST_CASE("HttpDownloadManager: add downloads a file and tracks it", "[httpmanager]")
 {

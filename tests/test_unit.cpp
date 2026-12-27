@@ -36,7 +36,9 @@
 #include "torrent/filetree.h"
 #include "torrent/addkind.h"
 #include "services/metadata/metadatamatch.h"
+#include "torrent/sessionconfig.h"
 #include "torrent/sessionmanager.h"
+#include "nointernet.h"
 #include "webui/webserver.h"
 #include "services/platform/translator.h"
 #include "services/integrations/updater.h"
@@ -61,6 +63,7 @@ static QCoreApplication &app() {
         QStandardPaths::setTestModeEnabled(true);
         auto *inst = new QCoreApplication(s_argc, s_argv);
         QSettings("BATorrent", "BATorrent").clear();
+        nointernet::install();   // every SessionManager fetches the GeoIP database
         return inst;
     }();
     return *a;
@@ -2225,7 +2228,9 @@ static LocalSeed makeLocalSeed(const QString &dir, int fileBytes = 40000)
     tf.close();
 
     lt::settings_pack sp;
-    sp.set_str(lt::settings_pack::listen_interfaces, "127.0.0.1:0");
+    // not port 0: the system may give one whose UDP side Windows keeps for itself
+    sp.set_str(lt::settings_pack::listen_interfaces,
+               "127.0.0.1:" + std::to_string(SessionConfig::randomListenPort()));
     sp.set_bool(lt::settings_pack::enable_dht, false);
     sp.set_bool(lt::settings_pack::enable_lsd, false);
     sp.set_bool(lt::settings_pack::enable_upnp, false);
@@ -2235,6 +2240,10 @@ static LocalSeed makeLocalSeed(const QString &dir, int fileBytes = 40000)
     satp.ti = seed.ti;
     satp.save_path = seedDir.toStdString();
     satp.flags |= lt::torrent_flags::seed_mode;
+    // Up from the start. Queued, as a torrent is added by default, it turns
+    // away whoever comes in its first half second, and a peer turned away only
+    // tries again some 15 s later.
+    satp.flags &= ~(lt::torrent_flags::auto_managed | lt::torrent_flags::paused);
     seed.ses->add_torrent(satp);
     QElapsedTimer t;
     t.start();
@@ -2270,6 +2279,7 @@ TEST_CASE("SessionManager: a magnet added paused still gets its file list", "[un
     t.restart();
     while (session.filesAt(i).empty() && t.elapsed() < 20000) QTest::qWait(50);
     REQUIRE(session.filesAt(i).size() == 2);        // the file list came
+    CHECK(t.elapsed() < 10000);                     // on the first try: the seeder was up
     t.restart();
     while (!session.torrentAt(i).paused && t.elapsed() < 5000) QTest::qWait(50);
     CHECK(session.torrentAt(i).paused);             // and then it held, as asked

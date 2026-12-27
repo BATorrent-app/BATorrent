@@ -10,6 +10,8 @@
 #ifndef BAT_TESTS_HTTPTESTSERVER_H
 #define BAT_TESTS_HTTPTESTSERVER_H
 
+#include "nointernet.h"
+
 #include <QCoreApplication>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -33,7 +35,9 @@ inline QCoreApplication &ensureApp()
         // a second one took its place, and the next widget in that process
         // aborted with "Cannot create a QWidget without QApplication".
         if (QCoreApplication *have = QCoreApplication::instance()) return have;
-        return new QCoreApplication(argc, argv);
+        auto *inst = new QCoreApplication(argc, argv);
+        nointernet::install();   // the servers here are local; a SessionManager looks further
+        return inst;
     }();
     return *a;
 }
