@@ -530,6 +530,10 @@ TEST_CASE("SessionManager: max connections", "[unit][session]")
 
     session.setMaxConnections(200);
     REQUIRE(session.maxConnections() == 200);
+
+    // 0 reached libtorrent, which takes it as no limit
+    session.setMaxConnections(0);
+    REQUIRE(session.maxConnections() == session.advancedSettings().connectionsLimit);
 }
 
 TEST_CASE("SessionManager: global stats with no torrents", "[unit][session]")

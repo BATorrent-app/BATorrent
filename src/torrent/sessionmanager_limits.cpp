@@ -90,6 +90,9 @@ int SessionManager::listenPort() const
 
 void SessionManager::setMaxConnections(int max)
 {
+    // libtorrent reads 0 as no limit at all, and a zeroed setting is not
+    // someone asking for that (see SessionConfig::loadAdvanced)
+    if (max == 0) max = SessionManager::advancedSettings().connectionsLimit;
     lt::settings_pack pack;
     pack.set_int(lt::settings_pack::connections_limit, max);
     applySettings(pack);
