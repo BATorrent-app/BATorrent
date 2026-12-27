@@ -4,6 +4,7 @@
 
 #include "torrent/sessionmanager.h"
 #include "torrent/bandwidthschedule.h"
+#include "torrent/sessionconfig.h"
 #include "torrent/magnettrackers.h"
 #include "services/platform/logger.h"
 #include "services/platform/translator.h"
@@ -39,7 +40,6 @@
 #include <QRegularExpression>
 #include <libtorrent/ip_filter.hpp>
 #include <boost/asio/ip/address.hpp>
-#include <QRandomGenerator>
 #include <algorithm>
 #ifdef BAT_LIBTORRENT_FORK
 #include <libtorrent/aux_/ip_helpers.hpp>   // fork-only geo-locality hook
@@ -324,7 +324,7 @@ SessionManager::SessionManager(QObject *parent)
         // at all). Persisted so the user's port forward stays valid.
         // The "randomPort" toggle re-rolls it on every launch instead.
         if (port <= 0 || settings.value("randomPort", false).toBool()) {
-            port = static_cast<int>(QRandomGenerator::global()->bounded(49152, 65536));
+            port = SessionConfig::randomListenPort();
             settings.setValue("listenPort", port);
         }
         setListenPort(port);

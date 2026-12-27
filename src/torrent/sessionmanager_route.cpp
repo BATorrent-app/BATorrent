@@ -20,7 +20,6 @@
 #include <QDateTime>
 #include <QDebug>
 #include <QNetworkInterface>
-#include <QRandomGenerator>
 #include <QSettings>
 #include <QTimer>
 #include <algorithm>
@@ -77,7 +76,7 @@ int directListenPort()
     QSettings s(QStringLiteral("BATorrent"), QStringLiteral("BATorrent"));
     int port = s.value(QStringLiteral("directListenPort"), 0).toInt();
     if (port <= 0) {
-        port = QRandomGenerator::global()->bounded(20000, 60000);
+        port = SessionConfig::randomListenPort();
         s.setValue(QStringLiteral("directListenPort"), port);
     }
     return port;

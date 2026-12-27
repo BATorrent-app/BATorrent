@@ -1,7 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include "torrent/sessionconfig.h"
 #include "torrent/types.h"
+#include <QNetworkProxy>
 #include <QSettings>
+#include <QUdpSocket>
 
 TEST_CASE("listenInterfaces: dual-stack by default", "[sessionconfig]") {
     REQUIRE(SessionConfig::listenInterfaces(QStringLiteral("0.0.0.0"), 6881, false)
@@ -110,4 +112,31 @@ TEST_CASE("loadAdvanced: a zeroed block falls back to the defaults", "[sessionco
     REQUIRE(a.maxUploadsPerTorrent == -1);
     REQUIRE(a.diskIOWriteMode == 0);   // 0 is a real mode here
     s.clear();
+}
+
+// A port the system refuses left the app with no socket: nothing downloaded,
+// and the port was saved, so it stayed that way.
+TEST_CASE("SessionConfig: the random listen port is one that can be used", "[sessionconfig]")
+{
+    int asked = 0;
+    const int port = SessionConfig::randomListenPort([&](int) { return ++asked == 4; });
+    CHECK(asked == 4);          // three refused, the fourth kept
+    CHECK(port >= 49152);
+    CHECK(port <= 65535);
+    CHECK(SessionConfig::portUsable(SessionConfig::randomListenPort()));
+}
+
+TEST_CASE("SessionConfig: a port taken for UDP alone is not usable", "[sessionconfig]")
+{
+    const int port = SessionConfig::randomListenPort();
+    QUdpSocket taken;
+    REQUIRE(taken.bind(QHostAddress::AnyIPv4, quint16(port), QAbstractSocket::DontShareAddress));
+    CHECK_FALSE(SessionConfig::portUsable(port));
+    taken.close();
+    CHECK(SessionConfig::portUsable(port));
+    // an application proxy does not change what the port is
+    const QNetworkProxy before = QNetworkProxy::applicationProxy();
+    QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, QStringLiteral("127.0.0.1"), 1));
+    CHECK(SessionConfig::portUsable(port));
+    QNetworkProxy::setApplicationProxy(before);
 }

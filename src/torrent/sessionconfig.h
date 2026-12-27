@@ -10,6 +10,7 @@
 #include <QStringList>
 #include <QVariant>
 #include <QtGlobal>
+#include <functional>
 #include <string>
 #include <vector>
 #include <map>
@@ -22,6 +23,14 @@ class QSettings;
 namespace SessionConfig {
 
 QString listenInterfaces(const QString &listenAddr, int port, bool forceIpv4);
+
+// Whether a session can listen on this port, for TCP and for UDP both.
+bool portUsable(int port);
+
+// A random high port that `usable` accepts. Windows keeps blocks of a hundred
+// ports for Hyper-V, WSL and Docker, and a session told to listen on one of
+// them gets no socket at all: it does not even connect out.
+int randomListenPort(const std::function<bool(int)> &usable = portUsable);
 
 QString expandOnCompleteCommand(const QString &tmpl,
                                 const QString &name,

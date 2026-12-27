@@ -9,8 +9,36 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QVariant>
+#include <QHostAddress>
+#include <QNetworkProxy>
+#include <QRandomGenerator>
+#include <QTcpServer>
+#include <QUdpSocket>
 
 namespace SessionConfig {
+
+bool portUsable(int port)
+{
+    // Bound to every address, like the session: a port free on one address
+    // only is no use to it.
+    QTcpServer tcp;
+    QUdpSocket udp;
+    // Qt would go by the application proxy, and refuse every port behind one
+    tcp.setProxy(QNetworkProxy::NoProxy);
+    udp.setProxy(QNetworkProxy::NoProxy);
+    return tcp.listen(QHostAddress::AnyIPv4, quint16(port))
+        && udp.bind(QHostAddress::AnyIPv4, quint16(port), QAbstractSocket::DontShareAddress);
+}
+
+int randomListenPort(const std::function<bool(int)> &usable)
+{
+    int port = 0;
+    for (int tries = 0; tries < 50; ++tries) {
+        port = QRandomGenerator::global()->bounded(49152, 65536);
+        if (usable(port)) break;
+    }
+    return port;
+}
 
 QString listenInterfaces(const QString &listenAddr, int port, bool forceIpv4)
 {
