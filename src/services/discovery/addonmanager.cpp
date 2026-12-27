@@ -17,7 +17,9 @@
 #include <QJsonArray>
 #include <QSettings>
 #include <QUrl>
+#include <QDateTime>
 #include <QDebug>
+#include <QTimer>
 #include <algorithm>
 
 AddonManager &AddonManager::instance()
@@ -87,57 +89,72 @@ void AddonManager::installDefaults()
     // 5 = TorrentsDB + Peerflix, the public torrent addons beside Torrentio.
     // 6 = sync again now that Content language is right at startup: the
     //     language packs had been switched by English for everyone.
-    constexpr int kAddonSeedGen = 6;
+    // 7 = Mico-Leão Dublado; Brazuca and Torrentio · Português retired. The
+    //     first one to leave the switches of an older install alone.
+    constexpr int kAddonSeedGen = 7;
     QSettings settings("BATorrent", "BATorrent");
     const int have = settings.value(QStringLiteral("addonCatalogSeed"), 0).toInt();
     if (have < kAddonSeedGen) {
         settings.setValue(QStringLiteral("addonsInitialized"), true);
-        syncCuratedAddons();
+        if (have < 6) syncCuratedAddons();
+        addNewCuratedAddons();
         settings.setValue(QStringLiteral("addonCatalogSeed"), kAddonSeedGen);
     }
 }
 
+static int indexOfAddon(const QList<AddonManifest> &addons, const CuratedAddon &d)
+{
+    for (int i = 0; i < addons.size(); ++i)
+        if (addons[i].url == d.url || (!d.id.isEmpty() && addons[i].id == d.id)) return i;
+    return -1;
+}
+
+static AddonManifest manifestOf(const CuratedAddon &d)
+{
+    AddonManifest m;
+    m.id = d.id;
+    m.name = d.name;
+    m.description = d.description;
+    m.url = d.url;
+    m.types = d.types;
+    m.resources = d.resources;
+    // on for everyone, for anime, or for whoever wants that language
+    m.enabled = d.alwaysOn || d.lang.isEmpty() || d.lang == QLatin1String("anime")
+                || d.lang == Translator::codeOf(ContentLanguage::current());
+    return m;
+}
+
 void AddonManager::syncCuratedAddons()
 {
-    const QString contentLang = Translator::codeOf(ContentLanguage::current());
-
     bool changed = false;
     for (const auto &d : curatedCatalog()) {
         if (d.needsConfig || d.url.isEmpty() || !d.seedDefault)
             continue;
-
-        int idx = -1;
-        for (int i = 0; i < m_addons.size(); ++i) {
-            if (m_addons[i].url == d.url || (!d.id.isEmpty() && m_addons[i].id == d.id)) {
-                idx = i;
-                break;
-            }
-        }
+        const AddonManifest want = manifestOf(d);
+        const int idx = indexOfAddon(m_addons, d);
         if (idx < 0) {
-            AddonManifest m;
-            m.id = d.id;
-            m.name = d.name;
-            m.description = d.description;
-            m.url = d.url;
-            m.types = d.types;
-            m.resources = d.resources;
-            m.enabled = true;
-            m_addons.append(m);
-            idx = m_addons.size() - 1;
+            m_addons.append(want);
             changed = true;
-        }
-
-        const bool wantOn = d.alwaysOn
-                            || d.lang.isEmpty()
-                            || d.lang == QLatin1String("anime")
-                            || d.lang == contentLang;
-        if (m_addons[idx].enabled != wantOn) {
-            m_addons[idx].enabled = wantOn;
+        } else if (m_addons[idx].enabled != want.enabled) {
+            m_addons[idx].enabled = want.enabled;
             changed = true;
         }
     }
     if (changed)
         saveAddons();
+    // the search providers of that language too, once they are loaded
+    if (!m_searchProviders.isEmpty()) installDefaultProviders();
+}
+
+void AddonManager::addNewCuratedAddons()
+{
+    for (const auto &d : curatedCatalog()) {
+        if (d.needsConfig || d.url.isEmpty()) continue;
+        const int idx = indexOfAddon(m_addons, d);
+        if (d.retired && idx >= 0) m_addons[idx].enabled = false;
+        else if (d.seedDefault && idx < 0) m_addons.append(manifestOf(d));
+    }
+    saveAddons();
 }
 
 QList<CuratedAddon> AddonManager::curatedCatalog()
@@ -339,10 +356,8 @@ void AddonManager::getStreams(const QString &type, const QString &id)
 
         QNetworkRequest req{QUrl(streamUrl)};
         req.setHeader(QNetworkRequest::UserAgentHeader, "BATorrent/1.9");
-        auto *reply = m_net->get(req);
-
-        connect(reply, &QNetworkReply::finished, this, [this, reply, gen, addonName = addon.name]() {
-            reply->deleteLater();
+        getRetrying(req, [this, gen] { return gen == m_streamGen; },
+                    [this, gen, addonName = addon.name](QNetworkReply *reply) {
             const auto outcome = AddonFinish::applyStreamReply(
                 m_streamGen, m_pendingStreams, m_streamResults, gen,
                 reply->error() == QNetworkReply::NoError, reply->readAll(), addonName);
@@ -358,6 +373,36 @@ void AddonManager::getStreams(const QString &type, const QString &id)
         emit streamFinished();
 }
 
+void AddonManager::getRetrying(QNetworkRequest req, std::function<bool()> wanted,
+                               std::function<void(QNetworkReply *)> done, int triesLeft, qint64 since)
+{
+    constexpr int kTries = 3;
+    // A source that is up answers in a few seconds. Two tries that time out
+    // are enough of a wait; tries that fail at once get the third.
+    constexpr qint64 kPatienceMs = 12000;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (since == 0) since = now;
+    req.setTransferTimeout(triesLeft == kTries - 1 ? 10000 : 12000);
+    auto *reply = m_net->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, req, wanted, done, triesLeft, since]() mutable {
+        reply->deleteLater();
+        if (!wanted()) return;
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool enough = triesLeft <= 0 || QDateTime::currentMSecsSinceEpoch() - since > kPatienceMs;
+        const int wait = reply->error() == QNetworkReply::NoError || enough ? -1
+                       : AddonParse::retryDelayMs(status, reply->rawHeader("Retry-After"), kTries - triesLeft);
+        if (wait < 0) { done(reply); return; }
+        qInfo().noquote() << "[net]" << req.url().host() << "HTTP" << status << reply->errorString()
+                          << "asking again in" << wait << "ms";
+        // One HTTP/2 connection carries every request to a host, and when it
+        // breaks they all fail together: the next tries go on their own.
+        req.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
+        QTimer::singleShot(wait, this, [this, req, wanted, done, triesLeft, since] {
+            if (wanted()) getRetrying(req, wanted, done, triesLeft - 1, since);
+        });
+    });
+}
+
 void AddonManager::getStreamsFor(const QString &type, const QString &id)
 {
     for (const auto &addon : m_addons) {
@@ -367,19 +412,19 @@ void AddonManager::getStreamsFor(const QString &type, const QString &id)
             .arg(streamBaseUrl(addon.url, AddonParse::torrentioLanguageForApp()), type, id);
         QNetworkRequest req{QUrl(streamUrl)};
         req.setHeader(QNetworkRequest::UserAgentHeader, "BATorrent/1.9");
-        req.setTransferTimeout(15000);
         qInfo().noquote() << "[addon]" << addon.name << "GET" << streamUrl;
-        auto *reply = m_net->get(req);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, id, addonName = addon.name]() {
-            reply->deleteLater();
+        emit streamsAsked(id, addon.name);
+        getRetrying(req, [] { return true; }, [this, id, addonName = addon.name](QNetworkReply *reply) {
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             if (reply->error() != QNetworkReply::NoError) {
                 qWarning().noquote() << "[addon]" << addonName << id << "HTTP" << status << reply->errorString();
+                emit streamsDone(id, addonName, false);
                 return;
             }
             const auto streams = AddonParse::parseStreamResults(reply->readAll(), addonName);
             qInfo().noquote() << "[addon]" << addonName << id << "HTTP" << status << streams.size() << "streams";
             emit streamsFor(id, streams);
+            emit streamsDone(id, addonName, true);
         });
     }
 }
@@ -506,6 +551,7 @@ void AddonManager::summarizeTorrents(const QString &query, int category)
         prov = m_searchProviders[provIdx];
         url = prov.urlTemplate;
         url.replace("{query}", QUrl::toPercentEncoding(query));
+        url.replace("{imdb}", QUrl::toPercentEncoding(query));
         url.replace("{category}", QString::number(category));
         useProvider = true;
     } else if (m_torrentSearchEnabled && !m_torrentSearchUrl.isEmpty()) {
@@ -566,6 +612,8 @@ void AddonManager::installDefaultProviders()
     bool changed = false;
     for (const auto &d : AddonCatalog::defaultProviders()) {
         if (seeded.contains(d.id)) continue;
+        // only for who wants Portuguese; seeded when that is chosen
+        if (d.region == QLatin1String("ptbr") && ContentLanguage::current() != Translator::Portuguese) continue;
         seeded << d.id;
         changed = true;
         bool exists = false;
@@ -611,6 +659,10 @@ void AddonManager::loadSearchProviders()
         p.builtIn = s.value("builtIn", false).toBool();
         p.region = s.value("region", "global").toString();
         p.note = s.value("note").toString();
+        // Nyaa took its JSON search down (404): the default one becomes its RSS search.
+        if (p.id == QLatin1String("nyaa_api") && p.urlTemplate.contains(QLatin1String("nyaa.si/api/v2")))
+            for (const auto &d : AddonCatalog::defaultProviders())
+                if (d.id == p.id) p.urlTemplate = d.url;
         m_searchProviders.append(p);
     }
     s.endArray();
@@ -686,21 +738,40 @@ void AddonManager::searchWithProvider(int providerIndex, const QString &query, i
 
     QString url = p.urlTemplate;
     url.replace("{query}", QUrl::toPercentEncoding(query));
+    url.replace("{imdb}", QUrl::toPercentEncoding(query));
     url.replace("{category}", QString::number(category));
+    askProvider(p, url, {});
+}
 
+int AddonManager::searchByImdb(const QString &imdbId)
+{
+    if (imdbId.isEmpty()) return 0;
+    int asked = 0;
+    for (const SearchProvider &p : std::as_const(m_searchProviders)) {
+        if (!p.enabled || !p.urlTemplate.contains(QLatin1String("{imdb}"))) continue;
+        ++asked;
+        askProvider(p, QString(p.urlTemplate).replace(QLatin1String("{imdb}"), imdbId), imdbId);
+    }
+    return asked;
+}
+
+void AddonManager::askProvider(const SearchProvider &p, QString url, const QString &onlyImdb)
+{
     QNetworkRequest req{QUrl(url)};
     req.setHeader(QNetworkRequest::UserAgentHeader, "BATorrent/" APP_VERSION);
-    req.setTransferTimeout(15000);
-    auto *reply = m_net->get(req);
-
-    connect(reply, &QNetworkReply::finished, this, [this, reply, p]() {
-        reply->deleteLater();
-        if (reply->error() != QNetworkReply::NoError) {
+    getRetrying(req, [this, gen = m_searchGen] { return gen == m_searchGen; },
+                [this, p, onlyImdb](QNetworkReply *reply) {
+        const bool ok = reply->error() == QNetworkReply::NoError;
+        emit providerDone(p.name, ok);
+        if (!ok) {
             emit torrentSearchError(reply->errorString());
             emit torrentSearchFinished();
             return;
         }
         auto results = AddonParse::parseProviderResponse(p, reply->readAll());
+        // asked by id, it still pads its answer with works that look alike
+        if (!onlyImdb.isEmpty())
+            results.removeIf([&](const TorrentSearchResult &r) { return r.imdbId != onlyImdb; });
         emit torrentSearchResults(results);
         emit torrentSearchFinished();
     });

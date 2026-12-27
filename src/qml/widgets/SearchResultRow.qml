@@ -131,8 +131,9 @@ Rectangle {
                 // it's the default state, and a badge on every row is noise.
                 TChip {
                     readonly property string mode: row.modelData.audioMode || "original"
-                    visible: mode === "dub" || mode === "sub"
-                    text: (i18n.language, i18n.t(mode === "dub" ? "search_audio_dub" : "search_audio_sub"))
+                    visible: mode !== "original"
+                    text: (i18n.language, i18n.t(mode === "dub" ? "search_audio_dub"
+                                                 : mode === "maybe" ? "search_audio_maybe" : "search_audio_sub"))
                     clickable: true
                     red: row.sv.audioModeFilter === mode
                     onClicked: row.sv.audioModeFilter = (row.sv.audioModeFilter === mode ? "" : mode)

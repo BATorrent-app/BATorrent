@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024-2026 Mateus Cruz
+// See LICENSE file for details
+//
+// Where dubs come from: what an update does to an install's sources, asking
+// again when the network drops a request, and the page knowing that everyone
+// has answered. Its own binary because AddonManager reads its settings once.
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "httptestserver.h"
+#include "bridges/search/qmlsearchbridge.h"
+#include "services/discovery/addonmanager.h"
+#include "services/discovery/discoveryservice.h"
+#include "services/platform/contentlanguage.h"
+
+#include <QApplication>
+#include <QElapsedTimer>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTimer>
+
+namespace {
+
+template <typename P> bool waitFor(P done, int ms = 8000)
+{
+    QElapsedTimer t;
+    t.start();
+    while (!done() && t.elapsed() < ms) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    return done();
+}
+
+AddonManager &updated();
+
+// Answers a path with its body; the first `drops` requests to it are hung up on.
+class Server : public QTcpServer
+{
+public:
+    struct Page { QByteArray body; int drops = 0; int status = 200; int delayMs = 0; int asked = 0; };
+    QHash<QString, Page> pages;   // by a piece of the path
+    QStringList paths;            // everything asked
+
+    Server() { updated(); listen(QHostAddress::LocalHost); }   // the app first: sockets need it
+    QString url() const { return QStringLiteral("http://127.0.0.1:%1").arg(serverPort()); }
+
+protected:
+    void incomingConnection(qintptr handle) override
+    {
+        auto *sock = new QTcpSocket(this);
+        sock->setSocketDescriptor(handle);
+        connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
+        connect(sock, &QTcpSocket::readyRead, this, [this, sock] {
+            const QString path = QString::fromLatin1(sock->readAll().split(' ').value(1));
+            paths << path;
+            for (auto it = pages.begin(); it != pages.end(); ++it) {
+                if (!path.contains(it.key())) continue;
+                Page &p = it.value();
+                if (++p.asked <= p.drops) { sock->abort(); return; }
+                QTimer::singleShot(p.delayMs, sock, [sock, p] {
+                    sock->write("HTTP/1.1 " + QByteArray::number(p.status) + " X\r\nConnection: close\r\nContent-Length: "
+                                + QByteArray::number(p.body.size()) + "\r\n\r\n" + p.body);
+                    sock->disconnectFromHost();
+                });
+                return;
+            }
+            sock->abort();
+        });
+    }
+};
+
+const char kHash[] = "0123456789abcdef0123456789abcdef01234567";
+const char kHash2[] = "89abcdef0123456789abcdef0123456789abcdef";
+
+QByteArray stream(const QByteArray &name, const QByteArray &hash = kHash, const QByteArray &langs = {})
+{
+    return "{\"streams\":[{\"infoHash\":\"" + hash + "\",\"title\":\"" + name
+         + "\\n\xF0\x9F\x91\xA4 50 \xF0\x9F\x92\xBE 2 GB \xE2\x9A\x99\xEF\xB8\x8F Site" + (langs.isEmpty() ? QByteArray() : "\\n" + langs) + "\"}]}";
+}
+
+// An install as 5.0's betas left it, updated: read by the first instance().
+AddonManager &updated()
+{
+    static AddonManager *m = [] {
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+        static int argc = 1;
+        static char arg0[] = "test_dubsources";
+        static char *argv[] = { arg0, nullptr };
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("BATorrentDubSourcesTest"));
+        QCoreApplication::setApplicationName(QStringLiteral("BATorrentDubSourcesTest"));
+        new QApplication(argc, argv);
+        nointernet::install();
+        ContentLanguage::set(Translator::Portuguese);
+
+        QSettings s("BATorrent", "BATorrent");
+        s.setValue("addonCatalogSeed", 6);
+        const QList<QPair<QString, QString>> had = {
+            { "com.stremio.brazuca.addon", "https://94c8cb9f702d-brazuca-torrents.baby-beamup.club" },
+            { "", "https://torrentio.strem.fun/providers=comando,bludv,micoleaodublado,yts,eztv,rarbg,1337x|language=portuguese" },
+            { "com.torrentsdb.addon", "https://torrentsdb.com" },
+        };
+        s.beginWriteArray("addons");
+        for (int i = 0; i < had.size(); ++i) {
+            s.setArrayIndex(i);
+            s.setValue("id", had[i].first);
+            s.setValue("name", had[i].second);
+            s.setValue("url", had[i].second);
+            s.setValue("types", QStringList{ "movie", "series" });
+            s.setValue("resources", QStringList{ "stream" });
+            s.setValue("enabled", i != 2);   // TorrentsDB: switched off by hand
+        }
+        s.endArray();
+        s.setValue("seededProviderIds", QStringList{ "apibay", "nyaa_api", "torrents_csv", "bitsearch" });
+        s.beginWriteArray("searchProviders");
+        s.setArrayIndex(0);
+        s.setValue("id", "nyaa_api");
+        s.setValue("name", "Nyaa.si");
+        s.setValue("urlTemplate", "https://nyaa.si/api/v2?q={query}&limit=50");
+        s.endArray();
+        s.sync();
+        return &AddonManager::instance();
+    }();
+    return *m;
+}
+
+// Only the sources of the case, on `srv`.
+void only(Server &srv, const QStringList &addons, const QStringList &providers)
+{
+    AddonManager &m = updated();
+    while (!m.addons().isEmpty()) m.removeAddon(0);
+    while (!m.searchProviders().isEmpty()) m.removeSearchProvider(0);
+    m.setTorrentSearchEnabled(false);
+    for (const QString &a : addons) {
+        srv.pages.insert(a + "/manifest.json", { "{\"id\":\"" + a.toUtf8() + "\",\"name\":\"" + a.toUtf8()
+                                                 + "\",\"types\":[\"movie\"],\"resources\":[\"stream\"]}" });
+        const int before = m.addons().size();
+        m.addAddon(srv.url() + QLatin1Char('/') + a);
+        REQUIRE(waitFor([&] { return m.addons().size() > before; }));
+    }
+    for (const QString &p : providers) {
+        SearchProvider s;
+        s.id = s.name = p;
+        s.urlTemplate = srv.url() + QLatin1Char('/') + p + (p.startsWith("byid") ? "?q={imdb}" : "?q={query}");
+        s.arrayPath = QStringLiteral("results");
+        s.namePath = QStringLiteral("title");
+        m.addSearchProvider(s);
+    }
+}
+
+QVariantMap details(const QString &imdb)
+{
+    return { { "imdbId", imdb }, { "originalTitle", "Home Alone" }, { "englishTitle", "Home Alone" },
+             { "originalLanguage", "en" } };
+}
+
+}
+
+TEST_CASE("An update brings the new sources and leaves the person's switches", "[dubsources]")
+{
+    AddonManager &m = updated();
+    QHash<QString, bool> on;
+    for (const AddonManifest &a : m.addons()) on.insert(a.id.isEmpty() ? a.url : a.id, a.enabled);
+    CHECK(on.value("brazilian-addon"));                    // Mico-Leão Dublado, new
+    CHECK_FALSE(on.value("com.stremio.brazuca.addon", true));   // retired
+    CHECK_FALSE(on.value("https://torrentio.strem.fun/providers=comando,bludv,micoleaodublado,yts,eztv,rarbg,1337x|language=portuguese", true));
+    CHECK_FALSE(on.value("com.torrentsdb.addon", true));   // off by hand, still off
+
+    QHash<QString, QString> url;
+    for (const SearchProvider &p : m.searchProviders()) url.insert(p.id, p.urlTemplate);
+    CHECK(url.value("nyaa_api").contains("page=rss"));     // its JSON search is gone
+    CHECK(url.value("torrentindexer_ptbr").contains("{imdb}"));
+}
+
+TEST_CASE("A dropped request is asked again, a refusal is not", "[dubsources]")
+{
+    Server srv;
+    only(srv, { "shaky", "refuses" }, {});
+    srv.pages.insert("shaky/stream", { stream("Home.Alone.1990.1080p"), 2 });
+    srv.pages.insert("refuses/stream", { "no", 0, 404 });
+    AddonManager &m = updated();
+    QSignalSpy got(&m, &AddonManager::streamsFor), done(&m, &AddonManager::streamsDone);
+    m.getStreamsFor("movie", "tt0099785");
+    REQUIRE(waitFor([&] { return done.count() == 2; }));
+    CHECK(got.count() == 1);
+    CHECK(srv.pages.value("shaky/stream").asked == 3);
+    CHECK(srv.pages.value("refuses/stream").asked == 1);
+}
+
+// One source failing counted twice, and the search ended with others still on
+// the way: the page would have said "nothing dubbed" too soon.
+TEST_CASE("The page knows when every source has answered, and which did not", "[dubsources]")
+{
+    Server srv;
+    only(srv, { "good", "silent" }, { "broken", "slow" });
+    srv.pages.insert("good/stream", { stream("Home.Alone.1990.1080p") });
+    srv.pages.insert("silent/stream", { "", 99 });
+    srv.pages.insert("broken?", { "", 0, 404 });
+    srv.pages.insert("slow?", { "{\"results\":[]}", 0, 200, 600 });
+    AddonManager &m = updated();
+    QSignalSpy provider(&m, &AddonManager::providerDone);
+
+    QmlSearchBridge bridge(nullptr);
+    DiscoveryService disco;
+    bridge.setDiscovery(&disco);
+    bridge.openTitle({ { "title", "Home Alone" }, { "type", "movie" }, { "tmdbId", 771 }, { "year", "1990" } });
+    CHECK_FALSE(bridge.sourcesSettled());
+    emit disco.workDetailsReady(771, details("tt0099785"));
+
+    REQUIRE(waitFor([&] { return provider.count() == 1; }));
+    CHECK(provider.first().at(0).toString() == "broken");
+    CHECK(bridge.searching());              // "slow" is still to answer
+    CHECK_FALSE(bridge.sourcesSettled());
+    REQUIRE(waitFor([&] { return bridge.sourcesSettled(); }));
+    CHECK(provider.count() == 2);
+    CHECK(bridge.results().size() == 1);    // settled only once its rows are on the page
+    QStringList silent = bridge.silentSources();
+    silent.sort();
+    CHECK(silent == QStringList{ "broken", "silent" });
+}
+
+TEST_CASE("A source asked by IMDb id says the audio, and only of that title", "[dubsources]")
+{
+    Server srv;
+    only(srv, {}, { "byid" });
+    srv.pages.insert("byid?q=tt0099785", { QByteArray(
+        "{\"results\":["
+        "{\"title\":\"Esque\xCE\xBF.1990\",\"info_hash\":\"") + kHash + "\",\"imdb\":\"https://www.imdb.com/title/tt0099785\","
+        "\"audio\":[\"brazilian\",\"eng\"]},"
+        "{\"title\":\"Another Film\",\"info_hash\":\"" + kHash2 + "\",\"imdb\":\"https://www.imdb.com/title/tt0000001\","
+        "\"audio\":[\"brazilian\"]}]}" });
+    QmlSearchBridge bridge(nullptr);
+    DiscoveryService disco;
+    bridge.setDiscovery(&disco);
+    bridge.openTitle({ { "title", "Esqueceram de Mim" }, { "type", "movie" }, { "tmdbId", 771 }, { "year", "1990" } });
+    emit disco.workDetailsReady(771, details("tt0099785"));
+    REQUIRE(waitFor([&] { return bridge.sourcesSettled(); }));
+    REQUIRE(bridge.results().size() == 1);
+    CHECK(srv.paths == QStringList{ "/byid?q=tt0099785" });   // once, not once per name
+    const QVariantMap row = bridge.results().first().toMap();
+    CHECK(row.value("byId").toBool());                       // listed whatever its name says
+    CHECK(row.value("audioMode").toString() == "dub");
+}
+
+// An indexer and an addon often have the same torrent, and only the addon
+// knows its audio. The row the indexer listed first kept saying nothing.
+TEST_CASE("What one source knows of a torrent counts for the row another listed", "[dubsources]")
+{
+    Server srv;
+    only(srv, {}, {});
+    AddonManager &m = updated();
+    QmlSearchBridge bridge(nullptr);
+    DiscoveryService disco;
+    bridge.setDiscovery(&disco);
+    bridge.openTitle({ { "title", "Esqueceram de Mim" }, { "type", "movie" }, { "tmdbId", 771 }, { "year", "1990" } });
+    TorrentSearchResult t;
+    t.name = "Home Alone 1990 1080p DUAL";
+    t.infoHash = kHash;
+    t.magnet = QStringLiteral("magnet:?xt=urn:btih:%1").arg(QLatin1String(kHash));
+    t.imdbId = "tt0099785";   // known to the indexer before the title's own is
+    emit m.torrentSearchResults({ t });
+    REQUIRE(bridge.results().size() == 1);
+    const auto mode = [&] { return bridge.results().first().toMap().value("audioMode").toString(); };
+    CHECK(mode() == "maybe");
+
+    emit disco.workDetailsReady(771, details("tt0099785"));
+    StreamResult s;
+    s.addonName = "Torrentio";
+    s.torrentName = s.title = t.name;
+    s.magnet = t.magnet;
+    s.source = "Comando";
+    s.languages = QStringLiteral("Dual Audio / \U0001F1EC\U0001F1E7 / \U0001F1F5\U0001F1F9");
+    emit m.streamsFor("tt0099785", { s });
+    CHECK(bridge.results().size() == 1);
+    CHECK(mode() == "dub");
+    CHECK(bridge.results().first().toMap().value("byId").toBool());
+}
+
+TEST_CASE("A film made in Portuguese is in Portuguese, under any of its names", "[dubsources]")
+{
+    Server srv;
+    only(srv, {}, {});
+    AddonManager &m = updated();
+    QmlSearchBridge bridge(nullptr);
+    DiscoveryService disco;
+    bridge.setDiscovery(&disco);
+    bridge.openTitle({ { "title", "Cidade de Deus" }, { "type", "movie" }, { "tmdbId", 598 }, { "year", "2002" } });
+    emit disco.workDetailsReady(598, { { "imdbId", "tt0317248" }, { "originalTitle", "Cidade de Deus" },
+                                       { "englishTitle", "City of God" }, { "originalLanguage", "pt" } });
+    TorrentSearchResult film, other;
+    film.name = "City.of.God.2002.1080p.BluRay.x264-CiNEFiLE";
+    film.infoHash = kHash;
+    film.seeders = 10;
+    other.name = "City of Angels 1998 1080p DUAL PT-BR";
+    other.infoHash = kHash2;
+    other.seeders = 900;
+    for (auto *t : { &film, &other }) t->magnet = "magnet:?xt=urn:btih:" + t->infoHash;
+    emit m.torrentSearchResults({ film, other });
+    REQUIRE(bridge.results().size() == 2);
+    int filmAt = -1;
+    for (int i = 0; i < 2; ++i) if (bridge.results().at(i).toMap().value("name") == film.name) filmAt = i;
+    const QVariantMap row = bridge.results().at(filmAt).toMap();
+    CHECK(row.value("audioMode").toString() == "dub");
+    CHECK(row.value("ownAudio").toBool());
+    // the pick is a film the page lists, not the better seeded one it hides
+    CHECK(bridge.bestResultIndex() == filmAt);
+}
+
+TEST_CASE("A dub with no torrent name takes the film's", "[dubsources]")
+{
+    Server srv;
+    only(srv, {}, {});
+    QmlSearchBridge bridge(nullptr);
+    DiscoveryService disco;
+    bridge.setDiscovery(&disco);
+    bridge.openTitle({ { "title", "Shrek" }, { "type", "movie" }, { "tmdbId", 808 }, { "year", "2001" } });
+    emit disco.workDetailsReady(808, { { "imdbId", "tt0126029" }, { "originalTitle", "Shrek" }, { "englishTitle", "Shrek" } });
+    StreamResult s;
+    s.addonName = QStringLiteral("Mico-Leão Dublado");
+    s.torrentName = s.title = "DUBLADO MP4 720P (580 MB)";
+    s.magnet = QStringLiteral("magnet:?xt=urn:btih:%1").arg(QLatin1String(kHash));
+    emit updated().streamsFor("tt0126029", { s });
+    REQUIRE(bridge.results().size() == 1);
+    CHECK(bridge.results().first().toMap().value("name").toString() == "Shrek (2001) DUBLADO MP4 720P (580 MB)");
+    CHECK(bridge.results().first().toMap().value("audioMode").toString() == "dub");
+}

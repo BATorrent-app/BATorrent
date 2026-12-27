@@ -1978,6 +1978,11 @@ TEST_CASE("Search bridge: the next episode comes from the same uploader", "[brid
                              QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1.mkv")) == 1);
     CHECK(B::pickNextRelease(streams, QStringLiteral("Loki.S02E01.1080p.WEB-DL.DUAL.5.1"),
                              QStringLiteral("Loki.S02E01.1080p.WEB-DL.DUAL.5.1.mkv")) == 0);
+    // "Dual.YG" is Latin American Spanish: not the next of a Brazilian DUAL
+    CHECK(B::pickNextRelease({ stream(QStringLiteral("Loki.S02E02.1080p.WEBRip.x264.Dual.YG"), 40),
+                               stream(QStringLiteral("Loki.S02E02.720p.DUAL.5.1"), 3) },
+                             QStringLiteral("Loki.S02E01.1080p.WEB-DL.DUAL.5.1"),
+                             QStringLiteral("Loki.S02E01.1080p.WEB-DL.DUAL.5.1.mkv")) == 1);
     ContentLanguage::followApp();
 }
 
@@ -1999,7 +2004,7 @@ TEST_CASE("Search bridge: another release after the next episode's had nobody", 
     const QString pack = QStringLiteral("43205f71880c2805c8f221277d3780de40535b07");
     const QString single = QStringLiteral("5741794239f2dd5a8e587ea4ee5444e081c7f97e");
     const QList<StreamResult> streams = {
-        stream(pack, QStringLiteral("Loki.S2.2023.COMPLETE.1080p.WEBRip.x264.Dual.YG"), 4),
+        stream(pack, QStringLiteral("Loki.S2.2023.COMPLETE.1080p.WEB-DL.DUAL.5.1"), 4),
         stream(single, QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1"), 3),
     };
     QmlSearchBridge bridge(nullptr);
@@ -2046,7 +2051,7 @@ TEST_CASE("Search bridge: another release for a slow next episode does not mark 
     bridge.expectNextRelease(id, QStringLiteral("Loki S02E01 WEB-DL 1080p x264 DUAL 5.1"),
                              QStringLiteral("Loki S02E01.mkv"), 5000);
     emit AddonManager::instance().streamsFor(id, {
-        stream(slow, QStringLiteral("Loki.S2.2023.COMPLETE.1080p.WEBRip.x264.Dual.YG"), 4),
+        stream(slow, QStringLiteral("Loki.S2.2023.COMPLETE.1080p.WEB-DL.DUAL.5.1"), 4),
         stream(other, QStringLiteral("Loki.S02E02.1080p.WEB-DL.DUAL.5.1"), 3) });
     REQUIRE(found.count() == 1);
     const QVariantMap next = bridge.anotherReleaseFor(slow, false);

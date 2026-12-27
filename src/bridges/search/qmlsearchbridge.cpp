@@ -83,6 +83,25 @@ QmlSearchBridge::QmlSearchBridge(IEngine *session, QObject *parent)
         setSearching(false);
         setStatus(tr_("search_streams_n").arg(m_streamCache.size()));
     });
+    connect(this, &QmlSearchBridge::searchingChanged, this, &QmlSearchBridge::sourcesStateChanged);
+    connect(&mgr, &AddonManager::streamsAsked, this, [this](const QString &id, const QString &) {
+        ++m_streamsPending[id];
+        emit sourcesStateChanged();
+    });
+    connect(&mgr, &AddonManager::streamsDone, this, [this](const QString &id, const QString &addon, bool ok) {
+        if (--m_streamsPending[id] <= 0) m_streamsPending.remove(id);
+        if (!m_workImdbId.isEmpty() && id.section(QLatin1Char(':'), 0, 0) == m_workImdbId) {
+            if (ok) m_silentSources.removeAll(addon);
+            else if (!m_silentSources.contains(addon)) m_silentSources << addon;
+        }
+        emit sourcesStateChanged();
+    });
+    connect(&mgr, &AddonManager::providerDone, this, [this](const QString &provider, bool ok) {
+        // one failed name of three still leaves the others' answers
+        if (ok || !m_titleSources || m_silentSources.contains(provider)) return;
+        m_silentSources << provider;
+        emit sourcesStateChanged();
+    });
     connect(&mgr, &AddonManager::streamsFor, this, [this](const QString &id, const QList<StreamResult> &streams) {
         takeNextStreams(id, streams);
         appendAddonEpisodeRows(id, streams);
@@ -117,7 +136,9 @@ QmlSearchBridge::QmlSearchBridge(IEngine *session, QObject *parent)
         setStatus(tr_("search_results_n").arg(m_results.size()));
     });
     connect(&mgr, &AddonManager::torrentSearchError, this, [this](const QString &err) {
-        if (m_aggregate) { finishAggregateSource(); return; }   // one provider failing ≠ whole search
+        // One provider failing is not the whole search, and its "finished"
+        // comes next: counting both ended the search with others still to answer.
+        if (m_aggregate) return;
         setSearching(false);
         setStatus(err);
     });
@@ -177,6 +198,8 @@ void QmlSearchBridge::searchRaw()
 
 void QmlSearchBridge::rawAggregateSearch(const QString &q, int categoryCode)
 {
+    AddonManager::instance().dropSearches();
+    m_heard.clear();
     m_results.clear();
     m_resultMagnets.clear();
     m_resultTitles.clear();

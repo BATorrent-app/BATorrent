@@ -160,7 +160,8 @@ QtObject {
                                   && (typeof settings === "undefined" || settings.getBool("preferNativeLang", true))
                 function langRank(r) {
                     switch (r.audioMode) {
-                    case "dub": return 2
+                    case "dub": return 3
+                    case "maybe": return 2
                     case "sub": return 1
                     default:    return 0
                     }

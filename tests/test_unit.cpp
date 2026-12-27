@@ -1577,6 +1577,7 @@ TEST_CASE("AudioMode: Portuguese dub vs sub vs original", "[audiomode]") {
     REQUIRE(classify("Filme.2024.1080p.Dublado.WEB-DL.mp4", "PT") == Dubbed);
     REQUIRE(classify("Serie 2024 Nacional 720p", "PT") == Dubbed);
     REQUIRE(classify("Interstelar 2014 Dual Audio 5.1 BLUDV", "PT") == Dubbed);
+    REQUIRE(classify("The Lion King 1994 1080p BluRay x264 Dual Áudio", "PT") == Dubbed);
     // subtitled only (original audio)
     REQUIRE(classify("Movie.2024.1080p.WEB-DL.Legendado.mkv", "PT") == Subbed);
     REQUIRE(classify("Movie 2024 LEG PT 1080p", "PT") == Subbed);
@@ -1622,7 +1623,7 @@ TEST_CASE("AudioMode: a release in other named languages is no dub in yours", "[
     // the user's language among them, or only English named: the tokens still count
     CHECK(classify("Filme 2001 Dual Audio PT ITA 1080p", "PT", { "PT", "IT" }) == Dubbed);
     CHECK(classify("Movie 2001 Legendado ENG 720p", "PT", { "EN" }) == Subbed);
-    CHECK(classify("Filme 2001 Dual Audio 1080p", "PT", {}) == Dubbed);
+    CHECK(classify("Filme 2001 Dual Audio 1080p", "PT", {}) == Maybe);
 }
 
 // "MULTI" is the French scene's tag for French audio plus the original. It made
@@ -1633,28 +1634,99 @@ TEST_CASE("AudioMode: MULTI is a French dub, not anyone's", "[audiomode]") {
     CHECK(classify(fr, "PT", { "MULTI" }) == Original);
     CHECK(classify(fr, "ES", { "MULTI" }) == Original);
     CHECK(classify(fr, "FR", { "MULTI" }) == Dubbed);
-    CHECK(classify("Filme 2001 Dual Audio 1080p", "PT", {}) == Dubbed);   // the Brazilian tag still is
+    CHECK(classify("Filme 2001 Dual Audio 1080p", "PT", {}) == Maybe);
     // and "Dual-Lat" is Latin American Spanish plus the original
     const QString lat = QStringLiteral("Harry.Potter.and.the.Sorcerers.Stone.2001.1080P-Dual-Lat");
     CHECK(classify(lat, "PT", {}) == Original);
     CHECK(classify(lat, "ES", {}) == Dubbed);
 }
 
-// Brazilian episode releases say "DUAL" alone. Loki S02E01 in Portuguese
-// listed none of them as Portuguese.
-TEST_CASE("AudioMode: a bare DUAL is the Brazilian dual-audio tag", "[audiomode]") {
+// A bare "DUAL" is a second language nobody names. Of 199 foreign releases
+// saying it, 88 were known to be Portuguese and none could be told by the word:
+// the rest is Hindi, Turkish, English beside a Japanese original...
+TEST_CASE("AudioMode: DUAL alone may be a dub, and is never sold as one", "[audiomode]") {
     using namespace AudioMode;
-    CHECK(classify("Loki.S02E01.1080p.WEB-DL.DUAL.5.1", "PT", {}) == Dubbed);
-    CHECK(classify("Loki S02E01 720p DUAL", "PT", {}) == Dubbed);
-    // still not the Latin American tag, nor a release that names other languages
+    CHECK(classify("Loki.S02E01.1080p.WEB-DL.DUAL.5.1", "PT", {}) == Maybe);
+    CHECK(classify("Loki S02E01 720p DUAL", "PT", {}) == Maybe);
+    // still not the Latin American tags, nor a release that names other languages
     CHECK(classify("Loki.S02E01.1080P-Dual-Lat", "PT", {}) == Original);
+    CHECK(classify("Dune.Part.Two.2024.1080p.WEBRip.x264.Dual.YG⭐", "PT", {}) == Original);
     CHECK(classify("Loki.S02E01.1080p.DUAL.Latino", "PT", { "ES" }) == Original);
     // and not a word that only contains it
     CHECK(classify("Loki.S02E01.Dualism.1080p", "PT", {}) == Original);
+    CHECK(classify("Filme.Internacional.2020.1080p", "PT", {}) == Original);
+
+    // beside a Japanese original the second language is English...
+    Hints ja; ja.originalLang = "JA";
+    CHECK(classify("Your Name (2016) [BD 1080p] [Dual Audio]", "PT", {}, ja) == Original);
+    // ...unless it is written the Brazilian way
+    CHECK(classify("Demon Slayer 2025 WEB-DL 1080p x264 DUAL 2.0", "PT", {}, ja) == Maybe);
+}
+
+// All 45 releases marked for a bare "DUB" were dubbed in something else.
+TEST_CASE("AudioMode: DUB without a language is not Portuguese", "[audiomode]") {
+    using namespace AudioMode;
+    CHECK(classify("Duna 2 2024 1080p DUB", "PT", {}) == Original);
+    CHECK(classify("Naruto S01E01 English Dub 720p", "PT", { "EN" }) == Original);
+}
+
+// The addons write the audio after the torrent's name; the app dropped it.
+TEST_CASE("AudioMode: an addon's language line says what the name does not", "[audiomode]") {
+    using namespace AudioMode;
+    const QString pt = QStringLiteral("\U0001F1F5\U0001F1F9"), gb = QStringLiteral("\U0001F1EC\U0001F1E7"),
+                  tr = QStringLiteral("\U0001F1F9\U0001F1F7");
+    const QString name = QStringLiteral("Deadpool and Wolverine 2024 1080p WEB-DL DUAL");
+    const auto with = [&](const QString &line, const QString &site = QString()) {
+        Hints h; h.more = line; h.site = site;
+        return classify(name, "PT", {}, h);
+    };
+    CHECK(with("Dual Audio / " + gb + " / " + pt) == Dubbed);
+    CHECK(with("Dual Audio / " + gb + " / " + tr) == Original);
+    CHECK(with("Multi Audio / " + gb + " / " + pt + " / " + tr + " / " + tr) == Maybe);
+    CHECK(classify("Film 2024 1080p", "PT", {}, { "Multi Subs / " + pt }) == Original);
+    // Portugal's flag on YTS is a subtitle
+    CHECK(classify("Film (2024) [1080p] [YTS.MX]", "PT", {}, { gb + " / " + pt, "YTS" }) == Original);
+    // and the same line in another language
+    const QString fr = QStringLiteral("\U0001F1EB\U0001F1F7");
+    CHECK(classify("Film 2024 1080p", "FR", {}, { "Dual Audio / " + gb + " / " + fr }) == Dubbed);
+}
+
+TEST_CASE("AudioMode: the Brazilian sites", "[audiomode]") {
+    using namespace AudioMode;
+    Hints comando; comando.site = "Comando";
+    CHECK(classify("Loki.S02E01.1080p.WEB-DL.DUAL.5.1", "PT", {}, comando) == Dubbed);
+    CHECK(classify("Loki.S02E01.1080p.WEB-DL", "PT", {}, comando) == Maybe);   // where from is not what
+    CHECK(classify("Loki.S02E01.1080p.Legendado", "PT", {}, comando) == Subbed);
+    CHECK(classify("Matrix 1999 (4K) WWW.BLUDV.COM", "PT", {}) == Maybe);
+    CHECK(classify("Comando 1985 1080p BluRay", "PT", {}) == Original);        // a film's name
+    Hints mico; mico.site = QStringLiteral("Mico-Leão Dublado");
+    CHECK(classify("Shrek (2001) MP4 720P", "PT", {}, mico) == Dubbed);
+}
+
+TEST_CASE("AudioMode: the language spelled out, and the work's own", "[audiomode]") {
+    using namespace AudioMode;
+    CHECK(classify("Breaking Bad Full 1080p PT-BR", "PT", { "PT" }) == Dubbed);
+    CHECK(classify("Film 2024 1080p PT-BR Subs", "PT", { "PT" }) == Subbed);
+    CHECK(classify("Shrek 2001 Eng.Fre.Ger.Ita.Por.Spa", "PT", { "IT", "DE", "EN" }) == Dubbed);
+    // City of God needs no dub to be in Portuguese
+    Hints own; own.originalLang = "PT";
+    CHECK(classify("City of God 2002 1080p BluRay x264-CiNEFiLE", "PT", {}, own) == Dubbed);
+    CHECK(classify("City of God 2002 iTALiAN 1080p", "PT", { "IT" }, own) == Original);
+    CHECK(classify("City of God 2002 1080p", "ES", {}, own) == Original);
+    // another country's flag is a dub, unless it stands for the subtitles
+    own.more = QStringLiteral("\U0001F1F3\U0001F1F1");
+    CHECK(classify("Tropa de Elite 2007 BrRip", "PT", {}, own) == Original);
+    CHECK(classify("Tropa de Elite 2007 BrRip nl subs", "PT", {}, own) == Dubbed);
+    // only a Brazilian uploader calls Home Alone that
+    Hints local; local.localTitle = squash(QStringLiteral("Esqueceram de Mim"));
+    CHECK(classify("Esqueceram.de.Mim.1990.DUAL.1080p", "PT", {}, local) == Dubbed);
+    CHECK(classify("Esqueceram de Mim 1990 1080p", "PT", {}, local) == Maybe);
+    CHECK(classify("Home Alone 1990 1080p", "PT", {}, local) == Original);
 }
 
 TEST_CASE("AudioMode: key strings are stable", "[audiomode]") {
     REQUIRE(AudioMode::key(AudioMode::Dubbed) == "dub");
+    REQUIRE(AudioMode::key(AudioMode::Maybe) == "maybe");
     REQUIRE(AudioMode::key(AudioMode::Subbed) == "sub");
     REQUIRE(AudioMode::key(AudioMode::Original) == "original");
 }

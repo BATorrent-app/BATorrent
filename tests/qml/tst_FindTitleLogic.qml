@@ -51,7 +51,7 @@ TestCase {
         function names(f) { return logic.applyFilters(rows, f).map(function (r) { return r.name }) }
         compare(names({ quality: "1080p" }), ["cam", "dub"])
         compare(names({ hideCam: true }), ["4k", "dub"])
-        compare(names({ myLang: true }), ["dub"])
+        compare(names({ onlyDub: true }), ["dub"])
         compare(names({ fits: true, free: 10 }), ["cam", "dub"])
         compare(names({ fits: true, free: -1 }).length, 3)      // unknown disk hides nothing
     }
@@ -81,7 +81,7 @@ TestCase {
     function test_metaLineNamesSourceAndLanguage() {
         compare(logic.metaLine(rel({ provider: "YTS", langs: ["EN"] }), tr), "YTS  ·  EN")
         compare(logic.metaLine(rel({ provider: "BitSearch", audioMode: "dub", langs: ["PT", "EN"] }), tr),
-                "BitSearch  ·  search_audio_dub(%1)  ·  PT/EN")
+                "BitSearch  ·  PT/EN")   // the dub is a badge of its own
         compare(logic.metaLine(rel({ provider: "FitGirl", langs: ["A", "B", "C", "D"] }), tr),
                 "FitGirl  ·  find_n_languages(4)")
     }
@@ -295,6 +295,50 @@ TestCase {
                 [ "pt-sub", "pt-dub", "en", "eng", "fr", "ru" ])
         // seeds alone stays as it was
         compare(names(logic.sortRows(rows, "seeds", null, 2))[0], "fr")
+    }
+
+    // What someone looking for a dub sees: dubbed, then what may be, then
+    // subtitled, then what says nothing, then other languages.
+    function test_dubbedThenMaybeThenTheRest() {
+        var rows = logic.tagged([ rel({ name: "en", seedsN: 900 }),
+                                  rel({ name: "es", langs: ["ES"], seedsN: 800 }),
+                                  rel({ name: "leg", audioMode: "sub", seedsN: 90 }),
+                                  rel({ name: "dual", audioMode: "maybe", seedsN: 70 }),
+                                  rel({ name: "dub", audioMode: "dub", native: true, seedsN: 2 }) ])
+        var order = ["dub", "dual", "leg", "en", "es"]
+        compare(logic.sortRows(rows, "recommended", null, -1).map(function (r) { return r.name }), order)
+        rows.forEach(function (r) { r.season = 1; r.episode = 1 })
+        compare(logic.episodeReleases(logic.seasonIndex(rows, 1), 1).map(function (r) { return r.name }), order)
+        // the filter keeps what is certain, not what may be
+        compare(logic.applyFilters(rows, { onlyDub: true }).map(function (r) { return r.name }), ["dub"])
+    }
+
+    function test_everyRowAnswersWhetherItIsDubbed() {
+        function label(o) { var l = logic.dubLabel(rel(o), "PT-BR", tr); return l.tone + " " + l.text }
+        compare(label({ audioMode: "dub" }), "dub search_audio_dub(%1)")
+        compare(label({ audioMode: "dub", ownAudio: true }), "dub find_rel_audio(PT-BR)")   // a Brazilian film is no dub
+        compare(label({ audioMode: "maybe" }), "maybe search_audio_maybe(%1)")
+        compare(label({ audioMode: "sub" }), "sub search_audio_sub(%1)")
+        compare(label({}), "none find_rel_no_sign(PT-BR)")
+        compare(logic.dubLabel(rel({ audioMode: "dub" }), "", tr), null)   // in English there is no question
+        compare(logic.langBits(rel({ audioMode: "maybe" }), "PT-BR", tr, true)[0].text, "find_rel_maybe(PT-BR)")
+        compare(logic.langBits(rel({}), "PT-BR", tr, true)[0].text, "find_rel_no_sign(PT-BR)")
+    }
+
+    function test_nothingDubbedIsSaidOnceEveryoneAnswered() {
+        var none = [ rel({}), rel({ audioMode: "maybe" }) ]
+        var o = { tag: "PT-BR", settled: true, silent: [] }
+        compare(logic.dubNotice(none, o, tr), "find_dub_none(PT-BR) find_dub_some_maybe(1)")
+        compare(logic.dubNotice([], { tag: "PT-BR", settled: true, silent: ["A", "B"] }, tr),
+                "find_dub_none(PT-BR) find_dub_silent(A, B)")
+        compare(logic.dubNotice(none, { tag: "PT-BR", settled: false }, tr), "")
+        compare(logic.dubNotice(none, { tag: "", settled: true }, tr), "")
+        compare(logic.dubNotice(none.concat([ rel({ audioMode: "dub" }) ]), o, tr), "")
+    }
+
+    function test_aReleaseAskedByIdIsTheTitleWhateverItsName() {
+        compare(logic.onTitle([ rel({ name: "x", byId: true }), rel({ name: "y" }) ],
+                              function (n) { return 0 }).length, 1)
     }
 
     // A box set of every film had more seeds than the film alone and sat right

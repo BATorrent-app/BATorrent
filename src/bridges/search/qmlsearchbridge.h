@@ -6,6 +6,7 @@
 #define QMLSEARCHBRIDGE_H
 
 #include "services/discovery/cinemeta.h"
+#include "services/metadata/audiomode.h"
 #include "bridges/bridgecommon.h"
 
 class HttpDownloadManager;
@@ -54,6 +55,13 @@ class QmlSearchBridge : public QObject
     // empty for a film of none, and for anything that is not a film.
     Q_PROPERTY(QVariantList workCollection READ workCollection NOTIFY workCollectionChanged)
     Q_PROPERTY(QString workCollectionName READ workCollectionName NOTIFY workCollectionChanged)
+    // For the page to say "nothing dubbed" only when it is true: whether every
+    // source asked about the picked title has answered, and which never did.
+    Q_PROPERTY(bool sourcesSettled READ sourcesSettled NOTIFY sourcesStateChanged)
+    Q_PROPERTY(QStringList silentSources READ silentSources NOTIFY sourcesStateChanged)
+    // "PT-BR", the language dubs are looked for in; "" when that is not a
+    // question (English, or a language with no way to tell).
+    Q_PROPERTY(QString dubTag READ dubTag NOTIFY workChanged)
     // "movie"|"series"|"game" while a Get & Watch / Install flow is active (else "").
     Q_PROPERTY(QString getFlowType READ getFlowType NOTIFY getFlowChanged)
 public:
@@ -104,6 +112,9 @@ public:
     QVariantList workCollection() const { return m_workCollection; }
     QString workCollectionName() const { return m_workCollectionName; }
     QString getFlowType() const { return m_gwActive ? m_gwType : QString(); }
+    bool sourcesSettled() const;
+    QStringList silentSources() const { return m_silentSources; }
+    QString dubTag() const;
     Q_INVOKABLE void fetchWorkStills();   // lazy TMDB backdrops, logo and details for the picked title
 
     Q_INVOKABLE void refreshSources();
@@ -200,6 +211,7 @@ signals:
     void workLogoChanged();
     void workDetailsChanged();
     void workCollectionChanged();
+    void sourcesStateChanged();
     void gameSourcesChanged();
     void coverReady(const QString &infoHash, const QString &posterPath);
     void addedTorrent(const QString &infoHash);   // a magnet was added from Search
@@ -238,7 +250,22 @@ private:
     static qint64 parseSizeToBytes(const QString &s);
     static QString detectReleaseGroup(const QString &name);
     // Parse quality/source/codec/hdr/lang tokens out of a release name for filtering.
-    static void fillMediaAttrs(QVariantMap &m, const QString &name);
+    // hints: what the sources said besides the name, for the dub/sub answer.
+    static void fillMediaAttrs(QVariantMap &m, const QString &name, const AudioMode::Hints &hints = {});
+    // Two sources often have the same torrent, and only one of them says it is
+    // dubbed: what each says is kept by hash, and counts for every row of it.
+    struct Heard { QStringList more, sites; };
+    QHash<QString, Heard> m_heard;
+    // Notes it; true when it was news to a row already listed (then re-read).
+    bool hear(const QString &hash, const QString &more, const QString &site);
+    bool hearStream(const StreamResult &s, const QString &hash);
+    AudioMode::Hints hintsFor(const QVariantMap &row) const;
+    void readAudioAgain(const QSet<QString> &hashes = {});   // none = every row
+    QString m_workOriginalLang;      // "JA", once the title's details are in
+    QString m_workLocalTitle;        // see AudioMode::Hints::localTitle
+    bool m_detailsPending = false;   // the title's details (and IMDb id) are on the way
+    QHash<QString, int> m_streamsPending;   // video id → addons still to answer
+    QStringList m_silentSources;
     // Pre-download trust verdict: reads the attrs fillMediaAttrs just wrote, so
     // it has to run after it (and after seedsN/sizeBytes are set).
     static void fillTrust(QVariantMap &m, const QString &name);

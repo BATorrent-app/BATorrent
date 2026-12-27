@@ -82,23 +82,37 @@ int QmlSearchBridge::pickBestResult() const
         return GameReleasePick::best(cands);
     }
 
+    // The page only lists what names the whole title, and a pick it does not
+    // list is no pick: "The Lion King" went to another film the indexers added.
+    QList<bool> listed(m_results.size(), true);
+    if (m_titleSources && m_workType == QLatin1String("movie")) {
+        const QVariantList sets = queryWordSets();
+        for (int i = 0; i < m_results.size(); ++i) {
+            const QVariantMap m = m_results.at(i).toMap();
+            listed[i] = m.value(QStringLiteral("fromAddon")).toBool() || m.value(QStringLiteral("byId")).toBool()
+                     || relevanceMulti(m.value(QStringLiteral("name")).toString(), sets) >= 100;
+        }
+        if (!listed.contains(true)) listed.fill(true);
+    }
+
     // A box set holds the film too (an addon names the file), but one film's
     // pick is that film: sets only count when there is nothing else.
     bool anySingle = false;
-    for (const QVariant &v : m_results) {
-        const QVariantMap m = v.toMap();
-        if (!m.value(QStringLiteral("inPack")).toBool() && m.value(QStringLiteral("seedsN")).toInt() > 0) {
+    for (int i = 0; i < m_results.size(); ++i) {
+        const QVariantMap m = m_results.at(i).toMap();
+        if (listed[i] && !m.value(QStringLiteral("inPack")).toBool() && m.value(QStringLiteral("seedsN")).toInt() > 0) {
             anySingle = true;
             break;
         }
     }
     QList<ReleasePick::Candidate> cands;
     cands.reserve(m_results.size());
-    for (const QVariant &v : m_results) {
-        const QVariantMap m = v.toMap();
-        const bool skip = anySingle && m.value(QStringLiteral("inPack")).toBool();
+    for (int i = 0; i < m_results.size(); ++i) {
+        const QVariantMap m = m_results.at(i).toMap();
+        const bool skip = !listed[i] || (anySingle && m.value(QStringLiteral("inPack")).toBool());
         const QString mode = m.value(QStringLiteral("audioMode")).toString();
-        const int audioRank = mode == QLatin1String("dub") ? 2
+        const int audioRank = mode == QLatin1String("dub") ? 3
+                            : mode == QLatin1String("maybe") ? 2
                             : mode == QLatin1String("sub") ? 1 : 0;
         cands.append({ m.value(QStringLiteral("quality")).toString(),
                        m.value(QStringLiteral("native")).toBool() || audioRank > 0,

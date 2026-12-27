@@ -49,7 +49,16 @@ QList<CuratedAddon> curatedCatalog()
          QStringLiteral("addon_sug_brazuca"),
          QStringLiteral("Brazilian dubbed movies & series — BaixaFilmes, RedeTorrent, VacaTorrent…"),
          QStringLiteral("https://94c8cb9f702d-brazuca-torrents.baby-beamup.club"), {},
-         QStringLiteral("pt"), movieSeriesAnime, stream, true, true, false, false},
+         // It stopped answering (429, 500, 504 on all of 24 titles): on offer, not installed.
+         QStringLiteral("pt"), movieSeriesAnime, stream, false, false, false, false, true},
+
+        // Films only, everything in it dubbed: 25 dubs no other source had, on
+        // the 20 films of tests/dubbench. Its titles name neither film nor seeds.
+        {QStringLiteral("brazilian-addon"), QStringLiteral("Mico-Leão Dublado"),
+         QStringLiteral("addon_sug_micoleao"),
+         QStringLiteral("Movies dubbed in Brazilian Portuguese, many of them older ones"),
+         QStringLiteral("https://27a5b2bfe3c0-stremio-brazilian-addon.baby-beamup.club"), {},
+         QStringLiteral("pt"), {QStringLiteral("movie")}, stream, true, false, false, false},
 
         {QStringLiteral("community.anime.kitsu"), QStringLiteral("Anime Kitsu"),
          QStringLiteral("addon_sug_anime_kitsu"),
@@ -65,7 +74,8 @@ QList<CuratedAddon> curatedCatalog()
         {{}, QStringLiteral("Torrentio · Português"), QStringLiteral("addon_sug_torrentio_pt"),
          QStringLiteral("Torrentio locked to Portuguese / dubbed BR indexers"),
          QStringLiteral("https://torrentio.strem.fun/providers=comando,bludv,micoleaodublado,yts,eztv,rarbg,1337x|language=portuguese"),
-         {}, QStringLiteral("pt"), movieSeries, stream, true, false, false, false},
+         // every torrent it returns is in Torrentio's own answer
+         {}, QStringLiteral("pt"), movieSeries, stream, false, false, false, false, true},
         {{}, QStringLiteral("Torrentio · Español"), QStringLiteral("addon_sug_torrentio_es"),
          QStringLiteral("Spanish / LATAM — Cinecalidad, MejorTorrent, Wolfmax4k…"),
          QStringLiteral("https://torrentio.strem.fun/providers=cinecalidad,mejortorrent,wolfmax4k,bludv,comando,yts,eztv,rarbg,1337x|language=spanish"),
@@ -149,8 +159,8 @@ QList<ProviderPreset> providerCatalog()
         ProviderPreset ps;
         SearchProvider &p = ps.provider;
         p.id = QStringLiteral("torrentindexer_ptbr");
-        p.name = QStringLiteral("Comando/BluDV… (torrent-indexer)");
-        p.urlTemplate = QStringLiteral("http://127.0.0.1:7006/search?q={query}");
+        p.name = QStringLiteral("torrent-indexer (BR)");
+        p.urlTemplate = QStringLiteral("https://torrent-indexer.darklyn.org/search?limit=100&q={imdb}");
         p.arrayPath = QStringLiteral("results");
         p.namePath = QStringLiteral("title");
         p.hashPath = QStringLiteral("info_hash");
@@ -159,8 +169,7 @@ QList<ProviderPreset> providerCatalog()
         p.leechersPath = QStringLiteral("leech_count");
         p.builtIn = true;
         p.region = QStringLiteral("ptbr");
-        ps.note = QStringLiteral("Filmes/séries PT-BR. Exige rodar o torrent-indexer localmente (Docker) — edite a URL.");
-        ps.needsConfig = true;
+        ps.note = QStringLiteral("Filmes e séries dublados dos sites brasileiros. Dá para apontar para um torrent-indexer seu.");
         cat << ps;
     }
 
@@ -192,7 +201,7 @@ QList<DefaultProvider> defaultProviders()
          QStringLiteral("size"), QStringLiteral("seeders"), QStringLiteral("leechers"),
          QStringLiteral("global"), true},
         {QStringLiteral("nyaa_api"), QStringLiteral("Nyaa.si"),
-         QStringLiteral("https://nyaa.si/api/v2?q={query}&limit=50"),
+         QStringLiteral("https://nyaa.si/?page=rss&s=seeders&o=desc&q={query}"),
          QStringLiteral("torrents"), QStringLiteral("title"), QStringLiteral("info_hash"),
          QStringLiteral("total_size"), QStringLiteral("seeders"), QStringLiteral("leechers"),
          QStringLiteral("anime"), true},
@@ -206,6 +215,12 @@ QList<DefaultProvider> defaultProviders()
          QStringLiteral("results"), QStringLiteral("title"), QStringLiteral("infohash"),
          QStringLiteral("size"), QStringLiteral("seeders"), QStringLiteral("leechers"),
          QStringLiteral("global"), true},
+        // Reads the Brazilian dub sites and says each release's audio.
+        {QStringLiteral("torrentindexer_ptbr"), QStringLiteral("torrent-indexer (BR)"),
+         QStringLiteral("https://torrent-indexer.darklyn.org/search?limit=100&q={imdb}"),
+         QStringLiteral("results"), QStringLiteral("title"), QStringLiteral("info_hash"),
+         QStringLiteral("size"), QStringLiteral("seed_count"), QStringLiteral("leech_count"),
+         QStringLiteral("ptbr"), true},
         {QStringLiteral("rutor_torapi"), QStringLiteral("RuTor"),
          QStringLiteral("https://torapi.vercel.app/api/search/title/rutor?query={query}"),
          QString(), QStringLiteral("Name"), QStringLiteral("Hash"),

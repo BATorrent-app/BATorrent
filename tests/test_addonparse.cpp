@@ -318,7 +318,8 @@ TEST_CASE("providerCatalog ids unique and non-empty", "[addoncatalog]") {
         REQUIRE_FALSE(p.provider.id.isEmpty());
         REQUIRE_FALSE(ids.contains(p.provider.id));
         ids.insert(p.provider.id);
-        REQUIRE(p.provider.urlTemplate.contains(QStringLiteral("{query}")));
+        REQUIRE((p.provider.urlTemplate.contains(QStringLiteral("{query}"))
+                 || p.provider.urlTemplate.contains(QStringLiteral("{imdb}"))));
     }
     REQUIRE(ids.contains(QStringLiteral("jackett_local")));
     REQUIRE(ids.contains(QStringLiteral("rutor_torapi")));
@@ -330,9 +331,49 @@ TEST_CASE("defaultProviders seed table non-empty unique ids", "[addoncatalog]") 
     QSet<QString> ids;
     for (const auto &d : defs) {
         REQUIRE_FALSE(d.id.isEmpty());
-        REQUIRE(d.url.contains(QStringLiteral("{query}")));
+        REQUIRE((d.url.contains(QStringLiteral("{query}")) || d.url.contains(QStringLiteral("{imdb}"))));
         REQUIRE_FALSE(ids.contains(d.id));
         ids.insert(d.id);
     }
     REQUIRE(ids.contains(QStringLiteral("apibay")));
+}
+
+// The language line comes after the 👤 one; reading stopped before it, and a
+// dub whose name does not say so was listed as any other release.
+TEST_CASE("readStreamTitle keeps the addon's language line", "[addonparse]") {
+    StreamResult r;
+    r.title = QStringLiteral("Matrix 1999 (4K) WWW.BLUDV.COM\n\U0001F464 5 \U0001F4BE 20 GB \u2699\uFE0F Comando\n"
+                             "Dual Audio / \U0001F1EC\U0001F1E7 / \U0001F1F5\U0001F1F9");
+    AddonParse::readStreamTitle(r);
+    CHECK(r.torrentName == QStringLiteral("Matrix 1999 (4K) WWW.BLUDV.COM"));
+    CHECK(r.source == QStringLiteral("Comando"));
+    CHECK(r.languages == QStringLiteral("Dual Audio / \U0001F1EC\U0001F1E7 / \U0001F1F5\U0001F1F9"));
+    CHECK_FALSE(r.inPack);
+}
+
+TEST_CASE("parseProviderResponse reads Nyaa's RSS", "[addonparse]") {
+    SearchProvider p;
+    p.name = QStringLiteral("Nyaa.si");
+    const auto rows = AddonParse::parseProviderResponse(p, QByteArrayLiteral(
+        "<rss xmlns:nyaa=\"https://nyaa.si/xmlns/nyaa\" version=\"2.0\"><channel><title>Nyaa - search</title>"
+        "<item><title>[Sub] Naruto &amp; Co - 01 [1080p]</title><link>https://nyaa.si/download/1.torrent</link>"
+        "<nyaa:seeders>12</nyaa:seeders><nyaa:leechers>3</nyaa:leechers>"
+        "<nyaa:infoHash>fbd670d2e8294329dec0f04e31032d6164c89b50</nyaa:infoHash><nyaa:size>1.5 GiB</nyaa:size></item>"
+        "<item><title>no hash</title></item></channel></rss>"));
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0].name == QStringLiteral("[Sub] Naruto & Co - 01 [1080p]"));
+    CHECK(rows[0].seeders == 12);
+    CHECK(rows[0].leechers == 3);
+    CHECK(rows[0].size == qint64(1.5 * 1024 * 1024 * 1024));
+    CHECK(rows[0].provider == QStringLiteral("Nyaa.si"));
+    CHECK(rows[0].magnet.startsWith(QStringLiteral("magnet:?xt=urn:btih:fbd670d2")));
+}
+
+TEST_CASE("retryDelayMs asks again only when that can help", "[addonparse]") {
+    CHECK(AddonParse::retryDelayMs(0, {}, 1) > 0);         // dropped or timed out
+    CHECK(AddonParse::retryDelayMs(502, {}, 1) > 0);
+    CHECK(AddonParse::retryDelayMs(429, "3", 1) == 3000);
+    CHECK(AddonParse::retryDelayMs(429, "40000", 1) == -1);   // BitSearch's day is over
+    CHECK(AddonParse::retryDelayMs(429, {}, 1) == -1);
+    CHECK(AddonParse::retryDelayMs(404, {}, 1) == -1);
 }

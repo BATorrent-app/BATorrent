@@ -69,10 +69,12 @@ QtObject {
 
     // Only rows that name the whole title. Indexers pad a title search with
     // anything sharing a word; the full table under "All releases" keeps them.
-    // An addon's row came by the title's IMDb id, so it is this title whatever
-    // its name says.
+    // An addon's row, and a source asked by id, came by the title's IMDb id, so
+    // it is this title whatever its name says.
     function onTitle(results, relevanceOf) {
-        return tagged(results).filter(function (r) { return r.fromAddon || relevanceOf(r.name || "") >= 100 })
+        return tagged(results).filter(function (r) {
+            return r.fromAddon || r.byId === true || relevanceOf(r.name || "") >= 100
+        })
     }
 
     // A release that never opened here goes under every other, whatever the
@@ -89,14 +91,50 @@ QtObject {
     // Newest build first for a game: a repack of the latest patch beats a
     // better-seeded copy of an older one, because the older one is what you
     // then patch.
-    // Recommended, for a film: the pick, then releases in your language, then
-    // the original or unmarked ones, then those in languages you didn't ask
-    // for; seeds within each. By seeds alone a page in Portuguese opened on
-    // three Russian releases.
+    // Recommended, for a film: the pick, then what is dubbed, what may be, what
+    // has your language some other way (subtitles), then the original or
+    // unmarked ones, then those in languages you didn't ask for; seeds within
+    // each. By seeds alone a page in Portuguese opened on three Russian releases.
     function langTier(r) {
-        if (r.native) return 0
+        if (r.audioMode === "dub") return 0
+        if (r.audioMode === "maybe") return 1
+        if (r.audioMode === "sub" || r.native === true) return 2
         var other = (r.langs || []).some(function (l) { return l !== "EN" && l !== "MULTI" })
-        return other ? 2 : 1
+        return other ? 4 : 3
+    }
+
+    // How many releases of a list are dubbed for sure, and how many may be.
+    function dubCount(rows) {
+        var out = { dub: 0, maybe: 0 }
+        for (var i = 0; i < rows.length; i++) {
+            if (rows[i].audioMode === "dub") out.dub++
+            else if (rows[i].audioMode === "maybe") out.maybe++
+        }
+        return out
+    }
+
+    // What a list with nothing dubbed says above itself, once everyone has
+    // answered; "" when there is a dub, or no telling yet.
+    // o: { tag: "PT-BR" ("" = dubs are not a question), settled, silent: [names] }
+    function dubNotice(rows, o, tr) {
+        if (!o.tag || !o.settled) return ""
+        var n = dubCount(rows)
+        if (n.dub > 0) return ""
+        var out = [tr("find_dub_none").arg(o.tag)]
+        if (n.maybe > 0) out.push(tr("find_dub_some_maybe").arg(n.maybe))
+        if ((o.silent || []).length > 0) out.push(tr("find_dub_silent").arg(o.silent.join(", ")))
+        return out.join(" ")
+    }
+
+    // A release's label for the person looking for a dub: { text, tone }, tone
+    // "dub" | "maybe" | "sub" | "none". Null when dubs are not a question.
+    function dubLabel(r, tag, tr) {
+        if (!tag) return null
+        if (r.audioMode === "dub")
+            return { text: r.ownAudio === true ? tr("find_rel_audio").arg(tag) : tr("search_audio_dub"), tone: "dub" }
+        if (r.audioMode === "maybe") return { text: tr("search_audio_maybe"), tone: "maybe" }
+        if (r.audioMode === "sub") return { text: tr("search_audio_sub"), tone: "sub" }
+        return { text: tr("find_rel_no_sign").arg(tag), tone: "none" }
     }
 
     function sortRows(rows, key, compareVersions, bestIdx) {
@@ -121,13 +159,13 @@ QtObject {
         return out
     }
 
-    // f: { quality, hideCam, myLang, fits, free } — free < 0 when unknown.
+    // f: { quality, hideCam, onlyDub, fits, free } — free < 0 when unknown.
     function applyFilters(rows, f) {
         return rows.filter(function (r) {
             // For a game the chips are release groups, for the rest qualities.
             if (f.quality && (f.isGame ? groupKey(r) : r.quality) !== f.quality) return false
             if (f.hideCam && isCam(r)) return false
-            if (f.myLang && r.native !== true && r.audioMode !== "dub") return false
+            if (f.onlyDub && r.audioMode !== "dub") return false
             if (f.fits && f.free >= 0 && (r.sizeBytes || 0) > f.free) return false
             return true
         })
@@ -146,23 +184,17 @@ QtObject {
         return out
     }
 
-    function hasNative(rows) {
-        for (var i = 0; i < rows.length; i++)
-            if (rows[i].native === true || rows[i].audioMode === "dub") return true
-        return false
-    }
 
     function hasCam(rows) {
         for (var i = 0; i < rows.length; i++) if (isCam(rows[i])) return true
         return false
     }
 
-    // The meta line of a compact row: where it is from, what it speaks.
+    // The meta line of a compact row: where it is from, what it speaks (the
+    // dub label is a badge of its own).
     function metaLine(r, tr) {
         var parts = [r.sub || r.provider || ""]
         var ls = r.langs || []
-        if (r.audioMode === "dub") parts.push(tr("search_audio_dub"))
-        else if (r.audioMode === "sub") parts.push(tr("search_audio_sub"))
         if (ls.length > 3) parts.push(tr("find_n_languages").arg(ls.length))
         else if (ls.length > 0) parts.push(ls.join("/"))
         return parts.filter(function (p) { return p.length > 0 }).join("  ·  ")
@@ -225,14 +257,6 @@ QtObject {
         return i < 0 ? order.length + 1 : i + 1
     }
 
-    // Where a release sits by language when your language comes first: dubbed
-    // or named in it, then subtitled in it, then the original or unmarked,
-    // then those in languages you didn't ask for.
-    function episodeLangTier(r) {
-        if (r.native === true || r.audioMode === "dub") return 0
-        if (r.audioMode === "sub") return 1
-        return langTier(r) === 2 ? 3 : 2
-    }
 
     // o: { pref, myLang } — pref a quality ("1080p"), myLang whether your
     // language goes first (the preferNativeLang setting).
@@ -241,7 +265,7 @@ QtObject {
         var myLang = !o || o.myLang !== false
         return function (a, b) {
             return deadLast(a, b)
-                || (myLang ? episodeLangTier(a) - episodeLangTier(b) : 0)
+                || (myLang ? langTier(a) - langTier(b) : 0)
                 || (isCam(a) ? 1 : 0) - (isCam(b) ? 1 : 0)
                 || prefRank(a.quality, pref) - prefRank(b.quality, pref)
                 || bySeeds(a, b)
@@ -435,13 +459,17 @@ QtObject {
 
     // The line under the name: the person's language first and strong ("Dub +
     // Sub PT-BR"), the others plain, then the codec. [{text, mine}]; empty
-    // parts never show (no data, no text). myTag is "PT-BR" style.
-    function langBits(r, myTag, tr) {
+    // parts never show (no data, no text). myTag is "PT-BR" style. asked: a dub
+    // is a question here, so a release with no sign of one says that too.
+    function langBits(r, myTag, tr, asked) {
         var out = []
         var mode = r.audioMode || ""
         var mine = String(myTag || "").split("-")[0].toUpperCase()
+        // made in your language: that is its audio, not a dub
+        if (mode === "dub" && r.ownAudio === true) out.push({ text: tr("find_rel_audio").arg(myTag), mine: true })
+        else if (mode === "maybe") out.push({ text: tr("find_rel_maybe").arg(myTag), mine: true })
         // dubbed and also subtitled: the name says DUAL, legendado or subs
-        if (mode === "dub" && /\b(dual|legendad[oa]|subs?|multi[ ._-]?subs?)\b/i.test(r.name || ""))
+        else if (mode === "dub" && /\b(dual|legendad[oa]|subs?|multi[ ._-]?subs?)\b/i.test(r.name || ""))
             out.push({ text: tr("find_rel_dub_sub").arg(myTag), mine: true })
         else if (mode === "dub") out.push({ text: tr("find_rel_dub").arg(myTag), mine: true })
         else if (mode === "sub") out.push({ text: tr("find_rel_sub").arg(myTag), mine: true })
@@ -449,6 +477,9 @@ QtObject {
         // it is in your language all the same, and the line used to leave it out
         else if (mine.length > 0 && (r.langs || []).some(function (l) { return String(l).toUpperCase() === mine }))
             out.push({ text: tr("find_rel_audio").arg(myTag), mine: true })
+        // nothing says it is: a quiet word, so every row answers the question
+        else if (mode === "original" && asked === true)
+            out.push({ text: tr("find_rel_no_sign").arg(myTag), mine: false })
         var others = (r.langs || []).filter(function (l) { return String(l).toUpperCase() !== mine })
         var multi = others.some(function (l) { return String(l).toUpperCase() === "MULTI" })
         if (others.length > 3 || multi) out.push({ text: tr("find_rel_multi"), mine: false })
@@ -477,11 +508,11 @@ QtObject {
     // then the quality they prefer (1080p unless set), then the healthier
     // swarm, then the smaller file.
     function recommendScore(r, pref) {
-        var mine = r.audioMode === "dub" || r.audioMode === "sub" || r.native === true
+        var mine = 4 - Math.min(3, langTier(r))   // 4 dubbed … 1 the original
         var seeds = Math.min(1, Math.log((r.seedsN || 0) + 1) / Math.log(1000))
         var gb = (r.sizeBytes || 0) / 1073741824
         var q = 6 - prefRank(r.quality, pref || "1080p")
-        return (mine ? 1000 : 0) + q * 100 + seeds * 50 - Math.min(20, gb)
+        return mine * 1000 + q * 100 + seeds * 50 - Math.min(20, gb)
     }
 
     // How a release sits on the save disk: {fits, short} with short the bytes missing.

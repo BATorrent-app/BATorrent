@@ -239,6 +239,7 @@ QVariantMap workDetails(const QByteArray &detailsJson, int castLimit)
     }
     if (english.isEmpty() && root.value(QLatin1String("original_language")).toString() == QLatin1String("en"))
         english = original;
+    m.insert(QStringLiteral("originalLanguage"), root.value(QLatin1String("original_language")).toString());
     m.insert(QStringLiteral("originalTitle"), original);
     m.insert(QStringLiteral("englishTitle"), english);
     return m;

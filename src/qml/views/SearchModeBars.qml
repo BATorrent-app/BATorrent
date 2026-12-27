@@ -67,6 +67,7 @@ ColumnLayout {
                     model: [
                         { k: "",         t: i18n.t("search_audio_all") },
                         { k: "dub",      t: i18n.t("search_audio_dub") },
+                        { k: "maybe",    t: i18n.t("search_audio_maybe") },
                         { k: "sub",      t: i18n.t("search_audio_sub") },
                         { k: "original", t: i18n.t("search_audio_original") }
                     ]

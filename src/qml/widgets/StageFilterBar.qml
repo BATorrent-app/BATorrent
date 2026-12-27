@@ -4,7 +4,7 @@
 
 // Above a stage's release list: quality as one segmented control with counts,
 // then the yes/no filters that matter before downloading. A toggle with
-// nothing to act on (no CAM in the list, nothing in your language) is not shown.
+// nothing to act on (no CAM in the list, nothing dubbed) is not shown.
 import QtQuick
 import "../theme"
 
@@ -14,13 +14,13 @@ Flow {
     property string quality: ""
     property bool showCam: false
     property bool hideCam: true
-    property bool showLang: false
-    property bool myLang: false
+    property bool showDub: false
+    property bool onlyDub: false
     property bool showFits: true
     property bool fits: false
     signal qualityPicked(string value)
     signal camToggled()
-    signal langToggled()
+    signal dubToggled()
     signal fitsToggled()
 
     spacing: 6
@@ -130,10 +130,10 @@ Flow {
         onToggled: bar.camToggled()
     }
     Toggle {
-        visible: bar.showLang
-        label: (i18n.language, i18n.t("find_my_language"))
-        on: bar.myLang
-        onToggled: bar.langToggled()
+        visible: bar.showDub
+        label: (i18n.language, i18n.t("find_only_dubbed"))
+        on: bar.onlyDub
+        onToggled: bar.dubToggled()
     }
     Toggle {
         visible: bar.showFits

@@ -18,7 +18,7 @@ namespace ReleasePick {
 struct Candidate {
     QString quality;     // "4K" | "1080p" | "720p" | "480p" | "" (unknown)
     bool native = false; // legacy: any match for the user's language (dub or sub)
-    int audioRank = 0;   // 2 = dubbed, 1 = subtitled, 0 = original: preferNative uses this ladder
+    int audioRank = 0;   // 3 = dubbed, 2 = maybe dubbed, 1 = subtitled, 0 = original: preferNative uses this ladder
     int seeders = 0;
     qint64 sizeBytes = 0;
 };
@@ -27,7 +27,7 @@ struct Candidate {
 // preferredQuality: "4K" | "1080p" | "720p" | "Auto"/"" (Auto = 1080p sweet spot).
 // maxSizeBytes: 0 = no cap.
 // preferNative: when true, language wins over quality using the audio ladder
-// (dubbed > subtitled > original). When false, quality leads and audioRank /
+// (dubbed > maybe > subtitled > original). When false, quality leads and audioRank /
 // native is only a tiebreaker.
 int best(const QList<Candidate> &cands, const QString &preferredQuality,
          qint64 maxSizeBytes, bool preferNative = true);

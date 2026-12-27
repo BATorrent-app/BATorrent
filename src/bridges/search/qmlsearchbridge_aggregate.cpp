@@ -97,11 +97,20 @@ void QmlSearchBridge::appendTorrentRows(const QList<TorrentSearchResult> &result
     // Season/episode grouping only makes sense inside one picked series' releases.
     const bool groupEpisodes = m_titleSources && m_workType == QLatin1String("series");
     QSet<QString> seen = currentResultKeys();
+    QSet<QString> news;
     for (const auto &r : sorted) {
+        QString ih = r.infoHash.toLower();
+        if (ih.size() != 40)
+            ih = infoHashFromMagnet(r.magnet);
+        if (hear(ih, r.languages.isEmpty() ? r.name : r.name + QLatin1Char('\n') + r.languages, QString()))
+            news.insert(ih);
         const QString key = SearchBridgeUtil::resultDedupeKey(r.magnet, r.name, static_cast<qlonglong>(r.size));
         if (seen.contains(key)) continue;
         seen.insert(key);
         QVariantMap m;
+        // The Pirate Bay's rows carry it too, and may come before the title's own
+        m["imdbId"] = r.imdbId;
+        m["byId"] = !r.imdbId.isEmpty() && r.imdbId == m_workImdbId;
         m["name"] = r.name;
         if (groupEpisodes) {
             const EpisodeTag tag = EpisodeGroup::classify(r.name, m_activeTitles);
@@ -116,21 +125,19 @@ void QmlSearchBridge::appendTorrentRows(const QList<TorrentSearchResult> &result
         m["leech"] = QString::number(r.leechers);
         m["hasSeeds"] = r.seeders > 0;
         m["releaseGroup"] = detectReleaseGroup(r.name);
-        QString ih = r.infoHash.toLower();
-        if (ih.size() != 40)
-            ih = infoHashFromMagnet(r.magnet);
         m["poster"] = ""; m["coverHash"] = ih;
         m["seedsN"] = r.seeders; m["sizeBytes"] = static_cast<qlonglong>(r.size);
         m["fromCatalog"] = false;
         m["uploadDate"] = QString();
         m["hasUri"] = !r.magnet.isEmpty();
-        fillMediaAttrs(m, r.name);
+        fillMediaAttrs(m, r.name, hintsFor(m));
         fillTrust(m, r.name);
         m_results << m;
         m_resultMagnets << r.magnet;
         m_resultHttp << QString();          // torrent rows download via magnet
         m_resultTitles << QString();        // torrent rows have no game cover hint
     }
+    if (!news.isEmpty()) readAudioAgain(news);
     mergeCatalogSwarms();
     notifyResults("indexer rows");
 }

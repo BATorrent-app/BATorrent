@@ -19,6 +19,9 @@ Rectangle {
     property string meta
     property string warnBadge       // a trust warning, already translated
     property bool best: false
+    property string dubText         // "Dubbed", "Maybe dubbed", "Subtitled"; "" says nothing
+    property string dubTone         // "dub" is filled, "maybe" and "sub" are outlined
+    property bool seedsUnknown: false   // the source does not say: not the same as nobody
     property string sizeText
     property bool sizeWarn: false
     property int seedsN: 0
@@ -85,10 +88,13 @@ Rectangle {
                     property alias text: badgeTxt.text
                     property color ink: Theme.stageT2
                     property color fill: "transparent"
+                    property color edge: "transparent"
                     Layout.preferredHeight: 16
                     Layout.preferredWidth: badgeTxt.implicitWidth + 12
                     radius: Theme.rad(8)
                     color: fill
+                    border.width: 1
+                    border.color: edge
                     Text {
                         id: badgeTxt
                         anchors.centerIn: parent
@@ -101,6 +107,14 @@ Rectangle {
                     text: "★ " + (i18n.language, i18n.t("find_best_pick"))
                     ink: Theme.accentText
                     fill: Theme.accentTint
+                }
+                Badge {
+                    objectName: "dubBadge"
+                    visible: row.dubText.length > 0
+                    text: row.dubText
+                    ink: row.dubTone === "dub" ? Theme.grn : row.dubTone === "maybe" ? Theme.stageT1 : Theme.stageT2
+                    fill: row.dubTone === "dub" ? Qt.rgba(Theme.grn.r, Theme.grn.g, Theme.grn.b, 0.14) : "transparent"
+                    edge: row.dubTone === "dub" ? "transparent" : row.dubTone === "maybe" ? Theme.stageEdge : Theme.stageHair
                 }
                 Badge {
                     visible: row.warnBadge.length > 0
@@ -147,7 +161,7 @@ Rectangle {
                     }
                 }
                 Text {
-                    text: row.seedsN
+                    text: row.seedsUnknown ? "?" : row.seedsN
                     color: row.seedColor
                     font.pixelSize: 12; font.weight: Font.DemiBold
                     font.family: Theme.fontSans; font.features: Theme.tnum

@@ -26,6 +26,12 @@ QString torrentioLanguageForApp();
 QString magnetTrackerParams();
 qint64 parseSizeValue(const QJsonValue &v);
 
+// How long to wait before asking again after a failed try (1 = the first), or
+// -1 when asking again would not help.
+int retryDelayMs(int httpStatus, const QByteArray &retryAfter, int attempt);
+
+// A provider's search answer: JSON by the provider's paths, or an RSS feed
+// with the torrent in namespaced fields (Nyaa's).
 QList<TorrentSearchResult> parseProviderResponse(const SearchProvider &p,
                                                  const QByteArray &data);
 
@@ -38,7 +44,7 @@ QList<CatalogItem> parseCatalogMetas(const QByteArray &data);
 // stream response streams[] → StreamResult rows (magnet-only kept).
 QList<StreamResult> parseStreamResults(const QByteArray &data, const QString &addonName);
 
-// Fills torrentName, fileName, seeders, size, source and inPack from r.title
+// Fills torrentName, fileName, seeders, size, source, languages and inPack from r.title
 // (Torrentio's multi-line text). Keeps a size and file name already set.
 void readStreamTitle(StreamResult &r);
 

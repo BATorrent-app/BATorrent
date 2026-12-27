@@ -123,6 +123,12 @@ void QmlSearchBridge::setDiscovery(DiscoveryService *d)
         m_workLogo = url;
         emit workLogoChanged();
     });
+    connect(m_discovery, &DiscoveryService::workDetailsReady, this, [this](int tmdbId, const QVariantMap &) {
+        if (tmdbId != m_workTmdbId || !m_detailsPending) return;
+        m_detailsPending = false;   // answered, or failed: nothing more to wait for
+        // last: the slots below ask the addons first
+        QTimer::singleShot(0, this, &QmlSearchBridge::sourcesStateChanged);
+    });
     // the open title, again in the new language
     connect(m_discovery, &DiscoveryService::languageReloaded, this, [this] {
         if (m_workTmdbId <= 0) return;
@@ -148,6 +154,14 @@ void QmlSearchBridge::setDiscovery(DiscoveryService *d)
         m_workCast = d.value(QStringLiteral("cast")).toStringList();
         m_workSeasonCount = d.value(QStringLiteral("seasons")).toInt();
         m_workImdbId = d.value(QStringLiteral("imdbId")).toString();
+        // what the rows already listed could not know: the language it was
+        // made in, and a title only Portuguese uploaders would use
+        m_workOriginalLang = d.value(QStringLiteral("originalLanguage")).toString().toUpper();
+        const QString local = AudioMode::squash(m_workTitle);
+        const QString others = AudioMode::squash(d.value(QStringLiteral("englishTitle")).toString()
+                                                 + d.value(QStringLiteral("originalTitle")).toString());
+        m_workLocalTitle = !others.isEmpty() && !others.contains(local) ? local : QString();
+        if (!m_results.isEmpty()) { readAudioAgain(); flushAddonRowsSoon(); }
         // a film of a collection: ask for the rest of it
         const int col = m_workType == QLatin1String("movie") ? d.value(QStringLiteral("collectionId")).toInt() : 0;
         if (col > 0 && col != m_workCollectionId) {
@@ -166,6 +180,9 @@ void QmlSearchBridge::setDiscovery(DiscoveryService *d)
             }
             // a film's addons answer by its IMDb id (a show's do per episode)
             auto &mgr = AddonManager::instance();
+            const int byId = mgr.searchByImdb(m_workImdbId);
+            m_pendingSources += byId;
+            if (byId > 0 && !m_searching) setSearching(true);
             if (m_workType == QLatin1String("movie") && !m_workImdbId.isEmpty() && mgr.hasStreamAddon())
                 mgr.getStreamsFor(QStringLiteral("movie"), m_workImdbId);
         }
@@ -256,7 +273,10 @@ void QmlSearchBridge::huntUnder(const QStringList &titles, const QString &year, 
         m_activeTitles << t;
         const QString q = SearchBridgeUtil::trackerQuery(t, year, type);
         for (int i = 0; i < providers.size(); ++i)
-            if (providers[i].enabled) { ++m_pendingSources; mgr.searchWithProvider(i, q, cat); }
+            if (providers[i].enabled && !providers[i].urlTemplate.contains(QLatin1String("{imdb}"))) {
+                ++m_pendingSources;
+                mgr.searchWithProvider(i, q, cat);
+            }
         if (mgr.torrentSearchEnabled()) { ++m_pendingSources; mgr.searchTorrents(q, cat); }
     }
     // a late name reopens a search that had settled
@@ -269,6 +289,11 @@ void QmlSearchBridge::huntUnder(const QStringList &titles, const QString &year, 
 void QmlSearchBridge::searchSourcesForWork(const QString &title, const QString &year,
                                            const QString &type, const QString &originalTitle)
 {
+    AddonManager::instance().dropSearches();
+    m_heard.clear();
+    m_silentSources.clear();
+    m_workOriginalLang.clear();
+    m_workLocalTitle.clear();
     m_results.clear();
     m_resultMagnets.clear();
     m_resultTitles.clear();
@@ -311,8 +336,9 @@ void QmlSearchBridge::searchSourcesForWork(const QString &title, const QString &
     m_activeTitles.clear();
     huntUnder(SearchBridgeUtil::huntTitles({}, { title, originalTitle }), year, type);
     m_huntTmdbId = isGame ? 0 : m_workTmdbId;
-    if (m_huntTmdbId > 0 && m_discovery) {
-        if (m_workStills.isEmpty()) fetchWorkStills();
+    m_detailsPending = m_huntTmdbId > 0 && m_discovery;
+    if (m_detailsPending) {
+        if (m_workStills.isEmpty() && !m_workStillsRequested) fetchWorkStills();
         else m_discovery->fetchWorkDetails(m_huntTmdbId, m_workType);
     }
     if (m_pendingSources == 0) {
@@ -342,6 +368,7 @@ void QmlSearchBridge::fetchEpisodeStreams(int season, int episode, const QString
         // the title's details (and its IMDb id) are still on the way
         const QPair<int, int> se(season, episode);
         if (!m_addonEpisodesWaiting.contains(se)) m_addonEpisodesWaiting << se;
+        emit sourcesStateChanged();
         return;
     }
     const QString key = QStringLiteral("%1:%2").arg(season).arg(episode);
@@ -350,6 +377,7 @@ void QmlSearchBridge::fetchEpisodeStreams(int season, int episode, const QString
         // IMDb's numbering first; this episode is asked again once it is in
         const QPair<int, int> se(season, episode);
         if (!m_addonEpisodesWaiting.contains(se)) m_addonEpisodesWaiting << se;
+        emit sourcesStateChanged();
         fetchCinemeta(m_workImdbId);
         return;
     }
@@ -420,9 +448,11 @@ void QmlSearchBridge::appendAddonEpisodeRows(const QString &videoId, const QList
                     + r.value(QStringLiteral("episode")).toString());
     }
     int added = 0;
+    QSet<QString> news;
     for (const StreamResult &s : streams) {
         const QString hash = SearchBridgeUtil::btihFromMagnet(s.magnet).toLower();
         if (hash.isEmpty()) continue;
+        if (hearStream(s, hash)) news.insert(hash);
         const QString key = hash + QLatin1Char(':') + QString::number(season) + QLatin1Char(':')
                           + QString::number(episode);
         if (seen.contains(key)) continue;
@@ -444,9 +474,10 @@ void QmlSearchBridge::appendAddonEpisodeRows(const QString &videoId, const QList
         appendAddonRow(m, s.magnet, name);
         ++added;
     }
+    if (!news.isEmpty()) readAudioAgain(news);
     qInfo().noquote() << "[addon]" << videoId << "rows added" << added << "of" << streams.size()
                       << "in" << merge.elapsed() << "ms";
-    if (added > 0) flushAddonRowsSoon();
+    if (added > 0 || !news.isEmpty()) flushAddonRowsSoon();
 }
 
 // A film's stream addons answer by its IMDb id, with releases from sites the
@@ -460,16 +491,36 @@ void QmlSearchBridge::appendAddonMovieRows(const QString &imdbId, const QList<St
     for (const QVariant &v : std::as_const(m_results))
         seen.insert(v.toMap().value(QStringLiteral("coverHash")).toString());
     int added = 0;
+    QSet<QString> news;
     for (const StreamResult &s : streams) {
         const QString hash = SearchBridgeUtil::btihFromMagnet(s.magnet).toLower();
-        if (hash.isEmpty() || seen.contains(hash)) continue;   // two addons, or an indexer, had it
+        if (hash.isEmpty()) continue;
+        if (hearStream(s, hash)) news.insert(hash);
+        if (seen.contains(hash)) continue;   // two addons, or an indexer, had it
         seen.insert(hash);
-        const QString name = s.torrentName.isEmpty() ? s.title : s.torrentName;
+        QString name = s.torrentName.isEmpty() ? s.title : s.torrentName;
+        // Mico-Leão Dublado says "DUBLADO MP4 BLURAY 1080P" and not of what.
+        const QString asTitle = AudioMode::squash(m_workTitle);
+        if (s.source.isEmpty() && s.fileName.isEmpty() && s.seeders < 0 && !asTitle.isEmpty()
+            && !AudioMode::squash(name).contains(asTitle))
+            name = m_workTitle + (m_workYear.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(m_workYear.left(4)))
+                 + QLatin1Char(' ') + name;
         appendAddonRow(addonRow(s, name, hash), s.magnet, name);
         ++added;
     }
+    if (!news.isEmpty()) readAudioAgain(news);
     qInfo().noquote() << "[addon] movie" << imdbId << "rows added" << added << "of" << streams.size();
-    if (added > 0) flushAddonRowsSoon();
+    if (added > 0 || !news.isEmpty()) flushAddonRowsSoon();
+}
+
+// The addon's whole word on a torrent: its names, the site, the languages.
+bool QmlSearchBridge::hearStream(const StreamResult &s, const QString &hash)
+{
+    QStringList said{ s.torrentName.isEmpty() ? s.title : s.torrentName };
+    if (!s.fileName.isEmpty() && s.fileName != said.first()) said << s.fileName;
+    if (!s.languages.isEmpty()) said << s.languages;
+    return hear(hash, said.join(QLatin1Char('\n')),
+                s.source.isEmpty() ? s.addonName : s.source);
 }
 
 QVariantMap QmlSearchBridge::addonRow(const StreamResult &s, const QString &name, const QString &hash) const
@@ -498,7 +549,7 @@ QVariantMap QmlSearchBridge::addonRow(const StreamResult &s, const QString &name
 
 void QmlSearchBridge::appendAddonRow(QVariantMap m, QString magnet, const QString &name)
 {
-    fillMediaAttrs(m, name);
+    fillMediaAttrs(m, name, hintsFor(m));
     fillTrust(m, name);
     if (!magnet.contains(QStringLiteral("&dn=")))
         magnet += QStringLiteral("&dn=") + QString::fromLatin1(QUrl::toPercentEncoding(name));
@@ -514,7 +565,10 @@ void QmlSearchBridge::flushAddonRowsSoon()
         m_addonRowsFlush = new QTimer(this);
         m_addonRowsFlush->setSingleShot(true);
         m_addonRowsFlush->setInterval(400);
-        connect(m_addonRowsFlush, &QTimer::timeout, this, [this]() { notifyResults("addon rows"); });
+        connect(m_addonRowsFlush, &QTimer::timeout, this, [this]() {
+            notifyResults("addon rows");
+            emit sourcesStateChanged();
+        });
     }
     if (!m_addonRowsFlush->isActive()) m_addonRowsFlush->start();
 }

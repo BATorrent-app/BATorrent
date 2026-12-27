@@ -285,6 +285,7 @@ TEST_CASE("workDetails reads the original and the English title", "[tmdbparse]")
             { "iso_3166_1": "GB", "iso_639_1": "en", "data": { "name": "Sorcery Fight" } },
             { "iso_3166_1": "US", "iso_639_1": "en", "data": { "name": "JUJUTSU KAISEN" } } ] } })"));
     CHECK(show.value("originalTitle").toString() == QStringLiteral("呪術廻戦"));
+    CHECK(show.value("originalLanguage").toString() == QStringLiteral("ja"));
     CHECK(show.value("englishTitle").toString() == QStringLiteral("JUJUTSU KAISEN"));   // US first
 
     const QVariantMap bare = TmdbParse::workDetails(QByteArrayLiteral(R"({"title":"Amélie","original_title":"Le Fabuleux Destin d'Amélie Poulain","original_language":"fr"})"));

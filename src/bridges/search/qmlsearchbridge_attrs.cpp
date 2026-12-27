@@ -34,6 +34,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStorageInfo>
+#include <QTimer>
 #include <QUrl>
 #include <algorithm>
 
@@ -47,7 +48,67 @@ bool QmlSearchBridge::isKnownGroup(const QString &group) const
     return ReleaseGroup::isKnown(group);
 }
 
-void QmlSearchBridge::fillMediaAttrs(QVariantMap &m, const QString &name)
+bool QmlSearchBridge::hear(const QString &hash, const QString &more, const QString &site)
+{
+    if (hash.isEmpty()) return false;
+    const bool known = m_heard.contains(hash);
+    Heard &h = m_heard[hash];
+    bool news = false;
+    if (!more.isEmpty() && !h.more.contains(more)) { h.more << more; news = true; }
+    if (!site.isEmpty() && !h.sites.contains(site)) { h.sites << site; news = true; }
+    return known && news;
+}
+
+AudioMode::Hints QmlSearchBridge::hintsFor(const QVariantMap &row) const
+{
+    AudioMode::Hints hints;
+    const Heard h = m_heard.value(row.value(QStringLiteral("coverHash")).toString());
+    hints.more = h.more.join(QLatin1Char('\n'));
+    hints.site = h.sites.join(QLatin1Char('\n'));
+    hints.localTitle = m_workLocalTitle;
+    // A film made in Portuguese is in Portuguese; a row the indexers padded the
+    // search with is another film, and says nothing.
+    if (m_workOriginalLang != ContentLanguage::releaseTag()) { hints.originalLang = m_workOriginalLang; return hints; }
+    bool thisWork = row.value(QStringLiteral("fromAddon")).toBool() || row.value(QStringLiteral("byId")).toBool();
+    if (!thisWork) {
+        const QString name = AudioMode::squash(row.value(QStringLiteral("name")).toString());
+        for (const QString &t : m_activeTitles) {   // "Tropa de Elite" is also "Elite Squad"
+            const QString title = AudioMode::squash(t);
+            thisWork = thisWork || (title.size() > 3 && name.contains(title));
+        }
+    }
+    if (thisWork) hints.originalLang = m_workOriginalLang;
+    return hints;
+}
+
+void QmlSearchBridge::readAudioAgain(const QSet<QString> &hashes)
+{
+    for (QVariant &v : m_results) {
+        QVariantMap m = v.toMap();
+        if (!hashes.isEmpty() && !hashes.contains(m.value(QStringLiteral("coverHash")).toString())) continue;
+        const QString imdb = m.value(QStringLiteral("imdbId")).toString();
+        if (!imdb.isEmpty()) m[QStringLiteral("byId")] = imdb == m_workImdbId;
+        fillMediaAttrs(m, m.value(QStringLiteral("name")).toString(), hintsFor(m));
+        v = m;
+    }
+}
+
+QString QmlSearchBridge::dubTag() const
+{
+    return AudioMode::hasAxis(ContentLanguage::releaseTag()) ? ContentLanguage::tmdb().toUpper() : QString();
+}
+
+bool QmlSearchBridge::sourcesSettled() const
+{
+    if (m_searching || m_detailsPending || !m_addonEpisodesWaiting.isEmpty()) return false;
+    if (m_addonRowsFlush && m_addonRowsFlush->isActive()) return false;   // answered, not listed yet
+    if (m_workImdbId.isEmpty()) return true;
+    for (auto it = m_streamsPending.cbegin(); it != m_streamsPending.cend(); ++it)
+        if (it.value() > 0 && it.key().section(QLatin1Char(':'), 0, 0) == m_workImdbId) return false;
+    return true;
+}
+
+void QmlSearchBridge::fillMediaAttrs(QVariantMap &m, const QString &name, const AudioMode::Hints &hints)
 {
     // ~30 patterns × every result row: cache compiled regexes (keyed by the
     // literal's pointer; main-thread only).
@@ -124,9 +185,11 @@ void QmlSearchBridge::fillMediaAttrs(QVariantMap &m, const QString &name)
     const QString contentLang = ContentLanguage::releaseTag();
     // Dub/sub/original relative to the user's language: the axis the segmented
     // filter acts on (a dubbed-hater and a dub-lover want opposite results).
-    const AudioMode::Mode audio = AudioMode::classify(name, contentLang, langs);
+    const AudioMode::Mode audio = AudioMode::classify(name, contentLang, langs, hints);
     m["native"] = langs.contains(contentLang) || audio == AudioMode::Dubbed;
     m["audioMode"] = AudioMode::key(audio);
+    // in the user's language because it was made in it: not a dub, to the eye
+    m["ownAudio"] = audio == AudioMode::Dubbed && hints.originalLang == contentLang;
 }
 
 void QmlSearchBridge::fillTrust(QVariantMap &m, const QString &name)

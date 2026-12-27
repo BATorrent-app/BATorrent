@@ -13,8 +13,55 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QUrl>
+#include <QXmlStreamReader>
+
+namespace {
+
+// Nyaa closed its JSON search; its RSS one carries the same fields, as
+// <nyaa:infoHash>, <nyaa:seeders>, <nyaa:size>...
+QList<TorrentSearchResult> parseRssItems(const SearchProvider &p, const QByteArray &data)
+{
+    QList<TorrentSearchResult> results;
+    const QString trackerParams = AddonParse::magnetTrackerParams();
+    QXmlStreamReader xml(data);
+    TorrentSearchResult r;
+    bool inItem = false;
+    while (!xml.atEnd()) {
+        xml.readNext();
+        if (xml.isStartElement()) {
+            const QString tag = xml.name().toString();
+            if (tag == QLatin1String("item")) { r = {}; inItem = true; continue; }
+            if (!inItem) continue;
+            if (tag == QLatin1String("title")) r.name = xml.readElementText().trimmed();
+            else if (tag == QLatin1String("infoHash")) r.infoHash = xml.readElementText().trimmed();
+            else if (tag == QLatin1String("seeders")) r.seeders = xml.readElementText().toInt();
+            else if (tag == QLatin1String("leechers")) r.leechers = xml.readElementText().toInt();
+            else if (tag == QLatin1String("size")) r.size = AddonParse::parseSizeValue(xml.readElementText());
+        } else if (xml.isEndElement() && xml.name() == QLatin1String("item")) {
+            inItem = false;
+            if (!AddonParse::isValidInfoHash(r.infoHash)) continue;
+            r.provider = p.name;
+            r.magnet = QStringLiteral("magnet:?xt=urn:btih:%1&dn=%2%3")
+                .arg(r.infoHash, QUrl::toPercentEncoding(r.name), trackerParams);
+            results.append(r);
+        }
+    }
+    return results;
+}
+
+}
 
 namespace AddonParse {
+
+int retryDelayMs(int httpStatus, const QByteArray &retryAfter, int attempt)
+{
+    if (httpStatus == 0) return 800 * attempt;            // no answer: a dropped or timed out connection
+    if (httpStatus >= 500) return 1500 * attempt;
+    // A server that says "in 3 seconds" gets asked again; a spent daily quota does not.
+    const int wait = retryAfter.trimmed().toInt();
+    if (httpStatus == 429 && wait >= 1 && wait <= 10) return wait * 1000;
+    return -1;
+}
 
 bool isValidInfoHash(const QString &h)
 {
@@ -110,6 +157,7 @@ qint64 parseSizeValue(const QJsonValue &v)
 
 QList<TorrentSearchResult> parseProviderResponse(const SearchProvider &p, const QByteArray &data)
 {
+    if (data.trimmed().startsWith("<?xml") || data.trimmed().startsWith("<rss")) return parseRssItems(p, data);
     QJsonDocument doc = QJsonDocument::fromJson(data);
 
     QJsonArray arr;
@@ -138,6 +186,13 @@ QList<TorrentSearchResult> parseProviderResponse(const SearchProvider &p, const 
         r.leechers = obj.value(p.leechersPath).toVariant().toInt();
         r.category = obj.value(QStringLiteral("category")).toString();
         r.provider = p.name;
+        // torrent-indexer lists the audio of what it reads off the Brazilian
+        // sites, and links each one to its IMDb page.
+        QStringList audio;
+        for (const auto &a : obj.value(QStringLiteral("audio")).toArray()) audio << a.toString();
+        r.languages = audio.join(QStringLiteral(", "));
+        static const QRegularExpression imdbRe(QStringLiteral("tt\\d{5,}"));
+        r.imdbId = imdbRe.match(obj.value(QStringLiteral("imdb")).toString()).captured(0);
         r.magnet = QStringLiteral("magnet:?xt=urn:btih:%1&dn=%2%3")
             .arg(infoHash, QUrl::toPercentEncoding(name), trackerParams);
         results.append(r);
@@ -200,10 +255,12 @@ void readStreamTitle(StreamResult &r)
     static const QString seedMark = QString::fromUtf8("\xF0\x9F\x91\xA4");   // 👤
     static const QString sizeMark = QString::fromUtf8("\xF0\x9F\x92\xBE");   // 💾
     static const QString siteMark = QString::fromUtf8("\xE2\x9A\x99");       // ⚙ (the FE0F after it is optional)
-    QStringList names;
+    QStringList names, after;
+    bool pastStats = false;
     for (const QString &raw : r.title.split(QLatin1Char('\n'))) {
         const QString line = raw.trimmed();
         if (line.isEmpty()) continue;
+        if (pastStats) { after << line; continue; }
         if (line.contains(seedMark) || line.contains(sizeMark) || line.contains(siteMark)) {
             static const QRegularExpression seedRe(seedMark + QStringLiteral("\\s*(\\d+)"));
             static const QRegularExpression sizeRe(sizeMark + QStringLiteral("\\s*([\\d.,]+\\s*[KMGT]?i?B)"),
@@ -215,10 +272,12 @@ void readStreamTitle(StreamResult &r)
             if (size.hasMatch() && r.size <= 0) r.size = parseSizeValue(size.captured(1));
             const auto site = siteRe.match(line);
             if (site.hasMatch()) r.source = site.captured(1);
-            break;
+            pastStats = true;
+            continue;
         }
         names << line;
     }
+    r.languages = after.join(QLatin1Char('\n'));
     r.torrentName = names.value(0);
     const QString fileLine = names.value(1);
     if (r.fileName.isEmpty()) r.fileName = fileLine;

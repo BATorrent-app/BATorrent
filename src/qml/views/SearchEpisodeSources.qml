@@ -28,6 +28,9 @@ ColumnLayout {
     signal backRequested()
 
     property bool onlyFits: false
+    // kept from episode to episode, like the source: it is how a season is watched
+    property bool onlyDub: false
+    readonly property string dubTag: sv.api ? (sv.api.dubTag || "") : ""
     // one addon or indexer, "" for all; kept from episode to episode
     property string source: ""
     onEpisodeChanged: { onlyFits = false; list.contentY = list.originY }
@@ -35,7 +38,7 @@ ColumnLayout {
 
     readonly property var rows: index ? logic.episodeReleases(index, episode, { pref: pref, myLang: myLangFirst }) : []
     readonly property var kept: {
-        var k = logic.fromSource(rows, source)
+        var k = logic.applyFilters(logic.fromSource(rows, source), { onlyDub: onlyDub })
         return onlyFits ? k.filter(function (r) { return logic.fitOf(r, sv.saveFree).fits }) : k
     }
     readonly property var own: kept.filter(function (r) { return (r.episode || 0) > 0 })
@@ -71,6 +74,7 @@ ColumnLayout {
 
     // "PT-BR", the tag the language line uses for the person's own language
     readonly property string myTag: {
+        if (dubTag.length > 0) return dubTag
         var n = String(i18n.localeName || "")
         return n.length > 0 ? n.replace("_", "-").toUpperCase() : String(i18n.code || "").toUpperCase()
     }
@@ -157,6 +161,22 @@ ColumnLayout {
             }
         }
         Row {
+            visible: src.dubTag.length > 0 && (src.onlyDub || src.logic.dubCount(src.rows).dub > 0)
+            Layout.alignment: Qt.AlignTop
+            spacing: 10
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: (i18n.language, i18n.t("find_only_dubbed"))
+                color: Theme.stageT1; font.pixelSize: 14; font.family: Theme.fontSans
+            }
+            TToggle {
+                objectName: "onlyDubToggle"
+                anchors.verticalCenter: parent.verticalCenter
+                on: src.onlyDub
+                onToggled: function (v) { src.onlyDub = v; list.contentY = list.originY }
+            }
+        }
+        Row {
             visible: src.sv.saveFree >= 0
             Layout.alignment: Qt.AlignTop
             spacing: 10
@@ -171,6 +191,20 @@ ColumnLayout {
                 onToggled: function (v) { src.onlyFits = v }
             }
         }
+    }
+
+    Text {
+        objectName: "dubNotice"
+        Layout.fillWidth: true
+        Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 12
+        visible: text.length > 0
+        text: (i18n.language, src.logic.dubNotice(src.rows, {
+                  tag: src.dubTag, settled: !!src.sv.api && src.sv.api.sourcesSettled === true,
+                  silent: src.sv.api ? src.sv.api.silentSources : [] }, i18n.t))
+        textFormat: Text.PlainText
+        wrapMode: Text.WordWrap
+        color: Theme.stageT1
+        font.pixelSize: 13; font.family: Theme.fontSans
     }
 
     ListView {
@@ -207,7 +241,7 @@ ColumnLayout {
                     raw: r.name || ""
                     origin: src.logic.originOf(r)
                     recommended: r._idx === src.bestIdx
-                    langBits: (i18n.language, src.logic.langBits(r, src.myTag, i18n.t))
+                    langBits: (i18n.language, src.logic.langBits(r, src.myTag, i18n.t, src.dubTag.length > 0))
                     sizeText: r.sizeStr || ""
                     seedsN: r.seedsN || 0
                     seedFill: src.logic.seedFillOf(r.seedsN || 0)

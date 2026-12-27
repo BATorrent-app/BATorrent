@@ -5,12 +5,15 @@
 #ifndef ADDONMANAGER_H
 #define ADDONMANAGER_H
 
+#include <QNetworkRequest>
 #include <QObject>
 #include <QStringList>
 #include <QJsonArray>
 #include <QVariantList>
+#include <functional>
 
 class QNetworkAccessManager;
+class QNetworkReply;
 
 // Stremio-compatible addon manifest
 struct AddonManifest {
@@ -46,6 +49,7 @@ struct StreamResult {
     int fileIdx = -1;
     int seeders = -1;      // the title's 👤 count, -1 when it has none
     QString source;        // the title's ⚙️ tracker/site
+    QString languages;     // what follows it: "Dual Audio / 🇬🇧 / 🇵🇹"
     bool inPack = false;   // the file is one of several in the torrent
 };
 
@@ -59,13 +63,17 @@ struct TorrentSearchResult {
     int leechers = 0;
     QString category;
     QString provider;   // display name of the source that returned this row
+    QString languages;  // the audio languages, when the source lists them ("brazilian, eng")
+    QString imdbId;     // the work it is of, when the source says ("tt0133093")
 };
 
 // Search provider: a named torrent search engine with URL template + JSON mapping.
 struct SearchProvider {
     QString id;
     QString name;
-    QString urlTemplate; // {query} and {category} placeholders
+    // {query} and {category} placeholders. One with {imdb} is asked once for a
+    // picked title, by its IMDb id, and by the query everywhere else.
+    QString urlTemplate;
     // JSON paths for parsing response (dot-separated, array root assumed)
     QString arrayPath = ""; // empty = root array, e.g. "torrents" or "results"
     QString namePath = "name";
@@ -105,6 +113,7 @@ struct CuratedAddon {
     bool alwaysOn = false;     // stay enabled; else enabled when lang matches Content language
     bool needsConfig = false;  // must open configureUrl (API key / trial)
     bool needsDebrid = false;  // expects Real-Debrid / TorBox (or addon-own key)
+    bool retired = false;      // used to be installed on its own: switched off once, still on offer
 };
 
 class AddonManager : public QObject
@@ -119,6 +128,9 @@ public:
     // Install missing curated free addons + enable core/anime/matching-language packs.
     // Safe to call after Content language changes.
     void syncCuratedAddons();
+    // What an update brings to an install that already chose its addons: the new
+    // ones, and the retired ones switched off. Every other switch stays as it is.
+    void addNewCuratedAddons();
 
     // Addon management (Stremio-compatible)
     void addAddon(const QString &url);
@@ -164,6 +176,11 @@ public:
     void setSearchProviderEnabled(int index, bool enabled);
     void setSearchProviderUrl(int index, const QString &urlTemplate);
     void searchWithProvider(int providerIndex, const QString &query, int category = 0);
+    // The providers that know works by IMDb id ({imdb} in their URL), one
+    // request each. Returns how many were asked; each ends in torrentSearchFinished.
+    int searchByImdb(const QString &imdbId);
+    // The providers' answers still on the way are for a page nobody is on.
+    void dropSearches() { ++m_searchGen; }
 
     // Curated localized sources the user can one-tap add, grouped by region.
     // Presets already installed (matched by id) are filtered out by the bridge.
@@ -187,6 +204,11 @@ signals:
     void streamResults(const QList<StreamResult> &streams);
     void streamFinished();
     void streamsFor(const QString &id, const QList<StreamResult> &streams);
+    // Around it, for a page that has to know when everyone has answered, and
+    // who did not: one pair per addon asked by getStreamsFor.
+    void streamsAsked(const QString &id, const QString &addon);
+    void streamsDone(const QString &id, const QString &addon, bool ok);
+    void providerDone(const QString &provider, bool ok);
     void metaVideos(const QString &id, const QVariantList &videos);
     void trackerListUpdated();
     void torrentSearchResults(const QList<TorrentSearchResult> &results);
@@ -198,8 +220,14 @@ private:
     AddonManager();
     void installDefaults();
     void fetchManifest(const QString &url);
+    // GET, asked again when the network (not the server's answer) failed it.
+    // `wanted` false drops it: no more tries, and `done` is not called.
+    void getRetrying(QNetworkRequest req, std::function<bool()> wanted,
+                     std::function<void(QNetworkReply *)> done, int triesLeft = 2, qint64 since = 0);
+    void askProvider(const SearchProvider &p, QString url, const QString &onlyImdb);
 
     QNetworkAccessManager *m_net;
+    quint32 m_searchGen = 0;
     QList<AddonManifest> m_addons;
     QStringList m_trackerList;
     bool m_autoTrackers = true;

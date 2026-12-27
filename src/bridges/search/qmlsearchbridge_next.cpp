@@ -66,11 +66,15 @@ int QmlSearchBridge::pickNextRelease(const QList<StreamResult> &streams, const Q
     if (sameLanguage) *sameLanguage = false;
     const QString playing = torrentName + QLatin1Char(' ') + fileName;
     // Whether a release speaks the user's language (dubbed, or in it), read
-    // the way the search list reads it for its "your language" mark.
-    auto native = [](const QString &name) {
+    // the way the search list reads it for its "your language" mark. A "DUAL"
+    // counts: the episode after a Brazilian DUAL is the next Brazilian DUAL.
+    auto native = [](const QString &name, const QString &site = QString()) {
         QVariantMap m;
-        fillMediaAttrs(m, name);
-        return m.value(QStringLiteral("native")).toBool();
+        AudioMode::Hints hints;
+        hints.site = site;
+        fillMediaAttrs(m, name, hints);
+        const QString mode = m.value(QStringLiteral("audioMode")).toString();
+        return m.value(QStringLiteral("native")).toBool() || mode == QLatin1String("maybe");
     };
     const bool wantNative = native(playing);
     const QString quality = qualityOf(playing);
@@ -87,7 +91,7 @@ int QmlSearchBridge::pickNextRelease(const QList<StreamResult> &streams, const Q
         qint64 score = qMax(0, s.seeders);
         // A tester watched episode 1 in Portuguese and "next" played episode 2
         // in English: it had the most seeds. The language outranks the rest.
-        const bool same = native(text) == wantNative;
+        const bool same = native(text, s.source) == wantNative;
         if (same) score += 1000000000LL;
         // From the same place: what Stremio does with Torrentio's bingeGroup,
         // read from the name, since the episode playing need not have come

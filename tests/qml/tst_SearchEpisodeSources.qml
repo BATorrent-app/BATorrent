@@ -25,6 +25,15 @@ Item {
         function openDetail(r) {}
     }
 
+    QtObject {
+        id: apiStub
+        property bool sourcesSettled: false
+        property var silentSources: ["Peerflix"]
+        property string dubTag: "PT-BR"
+        property bool searching: false
+        function bestResultIndex() { return -1 }
+    }
+
     function rows(n, extra) {
         var out = []
         for (var i = 0; i < n; i++)
@@ -92,6 +101,28 @@ Item {
             t.s.source = "Meu Addon"
             compare(t.s.kept.length, 4)
             verify(t.s.kept.every(function (r) { return r.provider === "Meu Addon" }))
+        }
+
+        // Loki in Portuguese: which are dubbed, only those, and a word when none is
+        function test_onlyDubbedAndTheWordWhenThereIsNone() {
+            svStub.api = apiStub
+            var t = make(6)
+            var notice = findChild(t.s, "dubNotice")
+            var toggle = findChild(t.s, "onlyDubToggle")
+            verify(notice && toggle)
+            compare(notice.visible, false)       // someone has still to answer
+            apiStub.sourcesSettled = true
+            tryCompare(notice, "visible", true)
+            verify(!toggle.visible)              // nothing to filter down to
+            t.s.index = logicStub.seasonIndex(rows(6, [{ name: "Loki.S02E01.DUAL", season: 2, episode: 1, seedsN: 3, langs: [],
+                                                         audioMode: "dub", coverHash: "d", provider: "Torrentio" }]), 2)
+            tryCompare(notice, "visible", false)
+            verify(toggle.visible)
+            compare(t.s.rows[0].audioMode, "dub")
+            t.s.onlyDub = true
+            compare(t.s.kept.length, 1)
+            apiStub.sourcesSettled = false
+            svStub.api = null
         }
 
         function test_aNewBatchKeepsWhereYouWere() {
