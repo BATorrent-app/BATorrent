@@ -49,6 +49,9 @@
 #include <QSplashScreen>
 #include <QTimer>
 #include "nointernet.h"
+#include "webui/streamserver.h"
+#include <QNetworkProxy>
+#include <QTcpSocket>
 #include "httptestserver.h"
 #include "bridges/qmlupdaterbridge.h"
 #include "services/downloads/httpdownloadmanager.h"
@@ -875,6 +878,45 @@ TEST_CASE("playFile: no-op when port unset, hash missing, or index OOB",
     bridge.playFile(hash, -1);
     bridge.playFile(hash, nFiles);
     REQUIRE(spy.count() == 0);
+}
+
+// "Skip the VPN" is refused while a player has the torrent open, and only
+// then: closing the player is what the message asks for, and it used to
+// change nothing until the app was restarted.
+TEST_CASE("Session bridge: the VPN switch waits for the player, and no longer", "[bridge][session][route]")
+{
+    app();
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    QDir().mkpath(tmp.path() + "/dl");
+    SessionManager session;
+    MetadataResolver resolver;
+    QmlSessionBridge bridge(&session, &resolver);
+    const int row = session.torrentCount();
+    session.addTorrent(makeVideoFixtureTorrent(tmp.path(), QStringLiteral("route")), tmp.path() + "/dl");
+    REQUIRE(pumpUntil([&] { return session.torrentCount() == row + 1; }));
+    const QString hash = session.torrentHashAt(row);
+    REQUIRE(pumpUntil([&] { return findVideoFileIndex(session.filesAt(row)) >= 0; }));
+    const int video = findVideoFileIndex(session.filesAt(row));
+
+    StreamServer server(&session, nullptr);
+    REQUIRE(server.start());
+    bridge.setStreamReading([&](const QString &h) { return server.isReading(h); });
+    bridge.setSelectedRows({ row });
+
+    QTcpSocket player;
+    player.setProxy(QNetworkProxy::NoProxy);
+    player.connectToHost(QStringLiteral("127.0.0.1"), server.port());
+    REQUIRE(pumpUntil([&] { return player.state() == QAbstractSocket::ConnectedState; }));
+    player.write(QStringLiteral("GET /stream/%1/%2 HTTP/1.1\r\n\r\n").arg(hash).arg(video).toUtf8());
+    REQUIRE(pumpUntil([&] { return server.isReading(hash); }));
+    CHECK_FALSE(bridge.setSelectedDirect(true));
+
+    player.abort();                                             // the player is closed
+    REQUIRE(pumpUntil([&] { return !server.isReading(hash); }));
+    CHECK(bridge.setSelectedDirect(true));
+    REQUIRE(pumpUntil([&] { return session.torrentAt(row).direct; }));
+    session.removeTorrent(row, false);
 }
 
 TEST_CASE("playFile: emits stream URL, only that file wanted, not sequential",

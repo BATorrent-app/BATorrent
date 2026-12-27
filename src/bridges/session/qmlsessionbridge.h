@@ -11,6 +11,7 @@
 #include <QElapsedTimer>
 #include <QHash>
 #include <QSet>
+#include <functional>
 #include <memory>
 
 class HttpDownloadManager;
@@ -406,6 +407,8 @@ public:
     Q_INVOKABLE void installSelectedGame();
     Q_INVOKABLE void playSelectedGame();
     void setStreamPort(quint16 port) { m_streamPort = port; }
+    // Whether a player has this torrent open right now (StreamServer::isReading).
+    void setStreamReading(std::function<bool(const QString &)> reading) { m_streamReading = std::move(reading); }
     void setMediaGuard(MediaGuard *guard);
     Q_INVOKABLE void setSelectedCategory(const QString &category);
     Q_INVOKABLE void setSelectedTags(const QStringList &tags);
@@ -715,6 +718,7 @@ private:
     bool m_shutdownArmed = false;   // debounce so the countdown fires once per drain
     QTimer *m_streamTimer = nullptr;   // polls until a streamed file is buffered
     QString m_streamFilePath;
+    std::function<bool(const QString &)> m_streamReading;
     int m_streamIndex = -1;
     int m_streamFileIdx = -1;
     int m_streamTries = 0;          // stop polling for buffer after a while (dead torrent)

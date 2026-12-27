@@ -83,8 +83,8 @@ public:
     // a second libtorrent session that never gets the VPN's proxy (the same
     // network it would have with the VPN off), so it cannot reach the tunnel
     // and a VPN torrent cannot reach the real address. Switching saves the
-    // resume data and re-adds the torrent in the other session; false when it
-    // can't switch now (a player is reading it). Kept per hash across runs.
+    // resume data and re-adds the torrent in the other session, which cuts off
+    // a player reading it: the bridge asks first. Kept per hash across runs.
     bool setTorrentDirect(int index, bool direct) override;
     bool torrentDirect(int index) const;
     bool hasDirectSession() const { return m_direct != nullptr; }

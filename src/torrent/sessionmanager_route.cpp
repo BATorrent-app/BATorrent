@@ -248,8 +248,6 @@ bool SessionManager::setTorrentDirect(int index, bool direct)
         return true;
     }
     if ((m_directHandles.count(h) > 0) == direct) { saveDirect(hash, direct); return true; }
-    // a player reads it through this handle; the switch would cut it off
-    if (m_streamed.count(h)) return false;
     qInfo().noquote() << "[session] route" << hash.left(8) << (direct ? "direct" : "through the VPN");
     // saved now: a restart before the switch lands loads it on the new side
     saveDirect(hash, direct);

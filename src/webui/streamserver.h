@@ -5,7 +5,11 @@
 #ifndef STREAMSERVER_H
 #define STREAMSERVER_H
 
+#include <QHash>
 #include <QObject>
+#include <QString>
+
+#include <memory>
 
 class IEngine;
 class MediaGuard;
@@ -26,6 +30,8 @@ public:
     void stop();
     bool isRunning() const;
     quint16 port() const { return m_port; }
+    // A player (ours, or one the user opened) has a file of this torrent open now.
+    bool isReading(const QString &infoHash) const { return m_readers->value(infoHash.toLower()) > 0; }
 
 private:
     void onNewConnection();
@@ -34,6 +40,8 @@ private:
     MediaGuard *m_guard;
     QTcpServer *m_server = nullptr;
     quint16 m_port = 0;
+    // open readers by info-hash; shared with the connections, which can go after this
+    std::shared_ptr<QHash<QString, int>> m_readers = std::make_shared<QHash<QString, int>>();
 };
 
 #endif

@@ -96,6 +96,7 @@ set(COMMON_SOURCES
     ${CMAKE_SOURCE_DIR}/src/services/integrations/gameexedetect.cpp
     ${CMAKE_SOURCE_DIR}/src/services/security/defender.cpp
     ${CMAKE_SOURCE_DIR}/src/webui/webserver.cpp
+    ${CMAKE_SOURCE_DIR}/src/webui/streamserver.cpp
     ${CMAKE_SOURCE_DIR}/src/services/integrations/rssmanager.cpp
     ${CMAKE_SOURCE_DIR}/src/services/discovery/addonmanager.cpp
     ${CMAKE_SOURCE_DIR}/src/services/discovery/deadreleases.cpp

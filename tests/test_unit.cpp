@@ -2315,6 +2315,10 @@ TEST_CASE("SessionManager: a torrent switched around the VPN downloads while the
     QTest::qWait(3000);
     CHECK(session.torrentAt(i).totalDone == 0);         // nothing gets past the VPN's hold
 
+    // It was played once and the player is closed: that mark stayed for good,
+    // and the switch was refused as "playing" until the app was restarted.
+    REQUIRE_FALSE(session.streamGeometry(i, 0).isEmpty());
+    session.streamSetDeadlineWindow(i, 0, 0);
     REQUIRE(session.setTorrentDirect(i, true));
     QElapsedTimer t;
     t.start();

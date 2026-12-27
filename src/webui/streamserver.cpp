@@ -9,6 +9,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QHostAddress>
+#include <QNetworkProxy>
 #include <QFile>
 #include <QFileInfo>
 #include <QTimer>
@@ -46,8 +47,9 @@ QByteArray contentType(const QString &path)
 class StreamConnection : public QObject
 {
 public:
-    StreamConnection(QTcpSocket *sock, IEngine *session, MediaGuard *guard)
-        : QObject(sock), m_sock(sock), m_session(session), m_guard(guard)
+    StreamConnection(QTcpSocket *sock, IEngine *session, MediaGuard *guard,
+                     std::shared_ptr<QHash<QString, int>> readers)
+        : QObject(sock), m_sock(sock), m_session(session), m_guard(guard), m_readers(std::move(readers))
     {
         connect(m_sock, &QTcpSocket::readyRead, this, &StreamConnection::onReadyRead);
         connect(m_sock, &QTcpSocket::disconnected, m_sock, &QObject::deleteLater);
@@ -57,6 +59,10 @@ public:
             if (m_waiting && hash.compare(m_hash, Qt::CaseInsensitive) == 0) pump();
         });
         m_noProgress.start();
+    }
+    ~StreamConnection() override
+    {
+        if (m_reading && --(*m_readers)[m_hash.toLower()] <= 0) m_readers->remove(m_hash.toLower());
     }
 
 private:
@@ -133,6 +139,9 @@ private:
         m_sock->write(hdr);
 
         if (head) { m_sock->flush(); m_sock->disconnectFromHost(); return; }
+
+        m_reading = true;
+        ++(*m_readers)[m_hash.toLower()];
 
         // kick libtorrent to fetch this window first, then start serving
         m_session->streamSetDeadlineWindow(m_torIdx, m_fileIdx, m_pos);
@@ -249,6 +258,8 @@ private:
     QTcpSocket *m_sock;
     IEngine *m_session;
     MediaGuard *m_guard;
+    std::shared_ptr<QHash<QString, int>> m_readers;
+    bool m_reading = false;
     bool m_admitted = false;
     QByteArray m_req;
     bool m_started = false;
@@ -274,6 +285,7 @@ bool StreamServer::start()
 {
     if (m_server) return true;
     m_server = new QTcpServer(this);
+    m_server->setProxy(QNetworkProxy::NoProxy);   // this machine only: a proxy would refuse to listen
     connect(m_server, &QTcpServer::newConnection, this, &StreamServer::onNewConnection);
     if (!m_server->listen(QHostAddress::LocalHost, 0)) {   // 127.0.0.1, ephemeral
         delete m_server; m_server = nullptr;
@@ -295,6 +307,6 @@ void StreamServer::onNewConnection()
 {
     while (m_server && m_server->hasPendingConnections()) {
         QTcpSocket *sock = m_server->nextPendingConnection();
-        new StreamConnection(sock, m_session, m_guard);   // self-owned (parented to sock), self-deletes
+        new StreamConnection(sock, m_session, m_guard, m_readers);   // self-owned (parented to sock), self-deletes
     }
 }

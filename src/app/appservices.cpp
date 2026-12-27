@@ -74,6 +74,7 @@ AppServices AppServices::create(QApplication &app)
     auto *streamServer = new StreamServer(svc.eng, mediaGuard, &app);
     if (streamServer->start()) {
         svc.sessionBridge->setStreamPort(streamServer->port());
+        svc.sessionBridge->setStreamReading([streamServer](const QString &hash) { return streamServer->isReading(hash); });
         qInfo() << "[stream] listening on 127.0.0.1:" << streamServer->port();
     } else {
         qWarning() << "[stream] failed to start local stream server";

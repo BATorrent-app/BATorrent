@@ -339,8 +339,12 @@ void QmlSessionBridge::setSelectedSequential(bool on)
 bool QmlSessionBridge::setSelectedDirect(bool on)
 {
     bool ok = true;
-    for (int r : resolveRows(m_selectedRows, m_selectedIndex))
+    for (int r : resolveRows(m_selectedRows, m_selectedIndex)) {
+        // The switch would cut off a player reading it, or waiting to.
+        const QString hash = m_session->torrentHashAt(r);
+        if (m_pendingWatch.contains(hash) || (m_streamReading && m_streamReading(hash))) { ok = false; continue; }
         ok = m_session->setTorrentDirect(r, on) && ok;
+    }
     emit selectionChanged(); emit selectionListsChanged();
     return ok;
 }
