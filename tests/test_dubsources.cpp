@@ -9,12 +9,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "httptestserver.h"
+#include "bridges/qmladdonbridge.h"
 #include "bridges/search/qmlsearchbridge.h"
 #include "services/discovery/addonmanager.h"
 #include "services/discovery/discoveryservice.h"
 #include "services/platform/contentlanguage.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QElapsedTimer>
 #include <QSettings>
 #include <QSignalSpy>
@@ -324,4 +326,103 @@ TEST_CASE("A dub with no torrent name takes the film's", "[dubsources]")
     REQUIRE(bridge.results().size() == 1);
     CHECK(bridge.results().first().toMap().value("name").toString() == "Shrek (2001) DUBLADO MP4 720P (580 MB)");
     CHECK(bridge.results().first().toMap().value("audioMode").toString() == "dub");
+}
+
+// Three ways of writing a row, none of them read: a film's page keeps each
+// addon's words, order and place, and tells a torrent from what is not one.
+TEST_CASE("A film's page keeps each addon's answer as it came", "[dubsources]")
+{
+    Server srv;
+    only(srv, { "one", "two", "keyed", "down" }, {});
+    srv.pages.insert("one/stream", { QByteArray("{\"streams\":[{\"name\":\"one\\n4k\",\"title\":\"B\\n3 seeds\",\"infoHash\":\"") + kHash2
+        + "\"},{\"name\":\"one\\n1080p\",\"title\":\"A\\n105 seeds\",\"infoHash\":\"" + kHash
+        + "\"},{\"name\":\"one\\n1080p\",\"title\":\"A, another file\",\"infoHash\":\"" + kHash + "\"}]}" });
+    srv.pages.insert("two/stream", { QByteArray("{\"streams\":[{\"name\":\"[P2P] x\",\"description\":\"A.mkv\\n1 GiB\",\"infoHash\":\"") + kHash
+        + "\"},{\"name\":\"rd\",\"url\":\"https://debrid.example/f.mkv\"}]}" });
+    srv.pages.insert("keyed/stream", { "{\"streams\":[{\"name\":\"k\",\"description\":\"Set me up first\",\"externalUrl\":\"https://k\"}]}" });
+    srv.pages.insert("down/stream", { "", 0, 404 });
+    updated();
+
+    QmlSearchBridge bridge(nullptr);
+    DiscoveryService disco;
+    bridge.setDiscovery(&disco);
+    bridge.openTitle({ { "title", "Home Alone" }, { "type", "movie" }, { "tmdbId", 771 }, { "year", "1990" } });
+    emit disco.workDetailsReady(771, details("tt0099785"));
+    REQUIRE(bridge.filmAddons().size() == 4);
+    CHECK(bridge.filmAddons().first().toMap().value("state") == "asking");
+    REQUIRE(waitFor([&] { return bridge.sourcesSettled(); }));
+
+    const QVariantList a = bridge.filmAddons();
+    const auto of = [&](int i, const char *k) { return a.at(i).toMap().value(k); };
+    REQUIRE(a.size() == 4);
+    const QVariantList one = bridge.filmAddonRows(of(0, "url").toString());
+    REQUIRE(one.size() == 2);                                       // a torrent once, not per file
+    CHECK(one.at(0).toMap().value("text").toString() == "B\n3 seeds");   // its order, not by seeds
+    CHECK(one.at(0).toMap().value("label").toString() == "4k");
+    const QVariantMap two = bridge.filmAddonRows(of(1, "url").toString()).value(0).toMap();
+    CHECK(two.value("text").toString() == "A.mkv\n1 GiB");
+    CHECK(two.value("label").toString() == "[P2P] x");
+    CHECK(of(1, "others").toInt() == 1);
+    CHECK(of(2, "count").toInt() == 0);
+    CHECK(of(2, "says").toString() == "Set me up first");
+    CHECK(of(3, "state").toString() == "failed");
+    // both addons' copies are the one torrent the page can add
+    CHECK(bridge.indexOfHash(kHash) >= 0);
+    CHECK(bridge.indexOfHash(kHash2) >= 0);
+    CHECK(bridge.indexOfHash("nope") == -1);
+}
+
+TEST_CASE("Any addon is set up on its own page and keeps its place", "[dubsources]")
+{
+    Server srv;
+    only(srv, { "first", "plain", "conf" }, {});
+    AddonManager &m = updated();
+    const QString conf = srv.url() + "/conf", set = srv.url() + "/conf/lang=pt";
+    srv.pages.remove("conf/manifest.json");
+    const QByteArray manifest = "{\"id\":\"conf\",\"name\":\"conf\",\"types\":[\"movie\"],\"resources\":[\"stream\"],"
+                                "\"behaviorHints\":{\"configurable\":true}}";
+    srv.pages.insert("/conf/manifest.json", { manifest });
+    srv.pages.insert("lang=pt/manifest.json", { manifest });
+    m.setAddonEnabled(2, false);
+
+    QmlAddonBridge bridge;
+    QSignalSpy page(&bridge, &QmlAddonBridge::openPage);
+    bridge.configure(srv.url() + "/plain");
+    REQUIRE(waitFor([&] { return !bridge.configError().isEmpty(); }));   // it has no page
+    CHECK(page.isEmpty());
+
+    bridge.configure(conf);
+    REQUIRE(waitFor([&] { return !page.isEmpty(); }));
+    CHECK(page.first().first().toUrl().toString() == conf + "/configure");
+
+    QClipboard *clip = QGuiApplication::clipboard();
+    clip->setText("https://elsewhere.example/x/manifest.json");
+    bridge.readClipboard();
+    CHECK_FALSE(bridge.configReady());          // a link of another site is not offered
+    clip->setText(conf + "/manifest.json");
+    bridge.readClipboard();
+    CHECK_FALSE(bridge.configReady());          // nor the one in use
+    clip->setText(set + "/manifest.json");
+    bridge.readClipboard();
+    REQUIRE(bridge.configReady());
+    bridge.useCopiedLink();
+    REQUIRE(waitFor([&] { return m.addonIndex(set) >= 0; }));
+    CHECK(m.addonIndex(set) == 2);              // same place, same switch
+    CHECK(m.addonIndex(conf) == -1);
+    CHECK_FALSE(m.addons().at(2).enabled);
+    CHECK(bridge.configuring().isEmpty());
+
+    // a link that does not answer leaves the addon as it was
+    clip->setText(srv.url() + "/conf/dead/manifest.json");
+    srv.pages.insert("/conf/dead/", { "", 0, 404 });
+    bridge.pasteLink(set);
+    REQUIRE(waitFor([&] { return !bridge.configError().isEmpty(); }));
+    CHECK(m.addonIndex(set) == 2);
+    clip->setText("hello");
+    bridge.pasteLink(set);
+    CHECK(m.addonIndex(set) == 2);
+
+    bridge.showFirst(set);
+    CHECK(m.addonIndex(set) == 0);
+    CHECK(m.addons().size() == 3);
 }

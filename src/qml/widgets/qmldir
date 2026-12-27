@@ -54,6 +54,9 @@ SeriesLogic 1.0 SeriesLogic.qml
 TitleStage 1.0 TitleStage.qml
 StageSelect 1.0 StageSelect.qml
 StageReleaseRow 1.0 StageReleaseRow.qml
+AddonStreamRow 1.0 AddonStreamRow.qml
+AddonMenu 1.0 AddonMenu.qml
+AddonConfigBar 1.0 AddonConfigBar.qml
 StageRoundButton 1.0 StageRoundButton.qml
 StageEpisodeRow 1.0 StageEpisodeRow.qml
 StageHeading 1.0 StageHeading.qml

@@ -282,6 +282,75 @@ void AddonManager::removeAddon(int index)
     if (index < 0 || index >= m_addons.size()) return;
     m_addons.removeAt(index);
     saveAddons();
+    emit addonsChanged();
+}
+
+void AddonManager::moveAddonFirst(int index)
+{
+    if (index <= 0 || index >= m_addons.size()) return;
+    m_addons.move(index, 0);
+    saveAddons();
+    emit addonsChanged();
+}
+
+int AddonManager::addonIndex(const QString &url) const
+{
+    for (int i = 0; i < m_addons.size(); ++i)
+        if (m_addons[i].url == url) return i;
+    return -1;
+}
+
+void AddonManager::replaceAddon(const QString &url, const QString &newUrl)
+{
+    const QString base = AddonParse::normalizeAddonBaseUrl(newUrl);
+    if (!QUrl(base).scheme().startsWith(QLatin1String("http")) || QUrl(base).host().isEmpty()) {
+        emit addonError(tr_("addon_err_link"));
+        return;
+    }
+    if (addonIndex(base) >= 0) {
+        emit addonError(tr_("addon_err_same"));
+        return;
+    }
+    QNetworkRequest req(QUrl(base + "/manifest.json"));
+    req.setHeader(QNetworkRequest::UserAgentHeader, "BATorrent/1.9");
+    req.setTransferTimeout(12000);
+    auto *reply = m_net->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, url, base]() {
+        reply->deleteLater();
+        const int at = addonIndex(url);
+        if (at < 0) return;   // removed meanwhile
+        AddonManifest m;
+        if (reply->error() != QNetworkReply::NoError || !AddonParse::parseManifestJson(reply->readAll(), base, &m)) {
+            emit addonError(tr_("addon_err_silent").arg(m_addons[at].name));
+            return;
+        }
+        m.enabled = m_addons[at].enabled;
+        m_addons[at] = m;
+        saveAddons();
+        emit addonReplaced(url, base);
+        emit addonsChanged();
+    });
+}
+
+void AddonManager::askConfigurePage(const QString &url)
+{
+    const int at = addonIndex(url);
+    if (at < 0) return;
+    QNetworkRequest req(QUrl(url + "/manifest.json"));
+    req.setHeader(QNetworkRequest::UserAgentHeader, "BATorrent/1.9");
+    req.setTransferTimeout(12000);
+    auto *reply = m_net->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, url, name = m_addons[at].name]() {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            emit addonError(tr_("addon_err_silent").arg(name));
+            return;
+        }
+        // The page opens on what is in use now: the link's own choices, or the
+        // language the app asks Torrentio for.
+        emit configurePage(url, AddonParse::isConfigurable(reply->readAll())
+            ? streamBaseUrl(url, AddonParse::torrentioLanguageForApp()) + QStringLiteral("/configure") : QString());
+    });
 }
 
 void AddonManager::setAddonEnabled(int index, bool enabled)
@@ -289,6 +358,7 @@ void AddonManager::setAddonEnabled(int index, bool enabled)
     if (index < 0 || index >= m_addons.size()) return;
     m_addons[index].enabled = enabled;
     saveAddons();
+    emit addonsChanged();
 }
 
 QList<AddonManifest> AddonManager::addons() const
@@ -392,7 +462,7 @@ void AddonManager::getRetrying(QNetworkRequest req, std::function<bool()> wanted
         const int wait = reply->error() == QNetworkReply::NoError || enough ? -1
                        : AddonParse::retryDelayMs(status, reply->rawHeader("Retry-After"), kTries - triesLeft);
         if (wait < 0) { done(reply); return; }
-        qInfo().noquote() << "[net]" << req.url().host() << "HTTP" << status << reply->errorString()
+        qInfo().noquote() << "[net]" << req.url().host() << "HTTP" << status << reply->error()
                           << "asking again in" << wait << "ms";
         // One HTTP/2 connection carries every request to a host, and when it
         // breaks they all fail together: the next tries go on their own.
@@ -403,28 +473,34 @@ void AddonManager::getRetrying(QNetworkRequest req, std::function<bool()> wanted
     });
 }
 
-void AddonManager::getStreamsFor(const QString &type, const QString &id)
+void AddonManager::getStreamsFor(const QString &type, const QString &id, const QString &onlyUrl)
 {
     for (const auto &addon : m_addons) {
+        if (!onlyUrl.isEmpty() && addon.url != onlyUrl) continue;
         if (!addon.enabled || !addon.resources.contains("stream") || !addon.types.contains(type))
             continue;
         const QString streamUrl = QString("%1/stream/%2/%3.json")
             .arg(streamBaseUrl(addon.url, AddonParse::torrentioLanguageForApp()), type, id);
         QNetworkRequest req{QUrl(streamUrl)};
         req.setHeader(QNetworkRequest::UserAgentHeader, "BATorrent/1.9");
-        qInfo().noquote() << "[addon]" << addon.name << "GET" << streamUrl;
+        // never the link itself: a configured one can hold a debrid key
+        qInfo().noquote() << "[addon]" << addon.name << "GET" << QUrl(streamUrl).host() << type << id;
         emit streamsAsked(id, addon.name);
-        getRetrying(req, [] { return true; }, [this, id, addonName = addon.name](QNetworkReply *reply) {
+        emit addonAsked(id, addon.url);
+        getRetrying(req, [] { return true; }, [this, id, addonName = addon.name, url = addon.url](QNetworkReply *reply) {
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             if (reply->error() != QNetworkReply::NoError) {
-                qWarning().noquote() << "[addon]" << addonName << id << "HTTP" << status << reply->errorString();
+                qWarning().noquote() << "[addon]" << addonName << id << "HTTP" << status << reply->error();
                 emit streamsDone(id, addonName, false);
+                emit addonAnswered(id, url, {}, {}, false);
                 return;
             }
-            const auto streams = AddonParse::parseStreamResults(reply->readAll(), addonName);
+            const QByteArray body = reply->readAll();
+            const auto streams = AddonParse::parseStreamResults(body, addonName);
             qInfo().noquote() << "[addon]" << addonName << id << "HTTP" << status << streams.size() << "streams";
             emit streamsFor(id, streams);
             emit streamsDone(id, addonName, true);
+            emit addonAnswered(id, url, streams, AddonParse::nonTorrentTexts(body), true);
         });
     }
 }

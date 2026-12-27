@@ -31,6 +31,7 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QFileInfo>
 #include <QSettings>
 
@@ -100,6 +101,7 @@ AppServices AppServices::create(QApplication &app)
     }
 
     svc.addonBridge = new QmlAddonBridge(&app);
+    QObject::connect(svc.addonBridge, &QmlAddonBridge::openPage, &app, [](const QUrl &page) { QDesktopServices::openUrl(page); });
     svc.searchBridge = new QmlSearchBridge(svc.eng, &app);
     svc.searchBridge->setResolver(svc.resolver);
     svc.searchBridge->setHttpDownloads(svc.httpDownloads);

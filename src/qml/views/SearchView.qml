@@ -97,6 +97,7 @@ Rectangle {
 
     property var selected: null
     property int selectedIdx: -1
+    signal addonsRequested()   // the window where addons are added and removed
     property bool detailOpen: false
     property string detailPoster: ""
 

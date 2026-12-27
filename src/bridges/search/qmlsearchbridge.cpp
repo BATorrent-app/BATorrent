@@ -84,6 +84,8 @@ QmlSearchBridge::QmlSearchBridge(IEngine *session, QObject *parent)
         setStatus(tr_("search_streams_n").arg(m_streamCache.size()));
     });
     connect(this, &QmlSearchBridge::searchingChanged, this, &QmlSearchBridge::sourcesStateChanged);
+    connect(this, &QmlSearchBridge::sourcesStateChanged, this, &QmlSearchBridge::filmAddonsChanged);
+    wireFilmAddons();
     connect(&mgr, &AddonManager::streamsAsked, this, [this](const QString &id, const QString &) {
         ++m_streamsPending[id];
         emit sourcesStateChanged();

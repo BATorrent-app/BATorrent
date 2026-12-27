@@ -126,6 +126,41 @@ QtObject {
         return out.join(" ")
     }
 
+    // The addon a film's page shows. chosen: { url, name }, null to leave it to
+    // the user's order, { url: "all" } for every source in one list (null here).
+    // A new configuration changes an addon's link and not its name.
+    function pickAddon(addons, chosen) {
+        if (chosen && chosen.url === "all") return null
+        var i
+        if (chosen) {
+            for (i = 0; i < addons.length; i++) if (addons[i].url === chosen.url) return addons[i]
+            for (i = 0; i < addons.length; i++) if (addons[i].name === chosen.name) return addons[i]
+        }
+        for (i = 0; i < addons.length; i++)
+            if (addons[i].count > 0 || addons[i].state === "asking") return addons[i]
+        return null
+    }
+
+    // Rows of an addon holding every word typed, wherever it wrote them.
+    function withWords(rows, typed) {
+        var words = (typed || "").toLowerCase().split(/\s+/).filter(function (w) { return w.length > 0 })
+        if (words.length === 0) return rows
+        return rows.filter(function (r) {
+            var said = (r.label + "\n" + r.text).toLowerCase()
+            return words.every(function (w) { return said.indexOf(w) >= 0 })
+        })
+    }
+
+    // What an addon's empty list says. `total` is what it has before the words typed.
+    function addonNotice(addon, total, tr) {
+        if (!addon) return ""
+        if (total > 0) return tr("find_no_words")
+        if (addon.state === "asking") return tr("search_searching2")
+        if (addon.state === "failed") return tr("addon_err_silent").arg(addon.name)
+        if ((addon.says || "").length > 0) return tr("find_addon_says").arg(addon.name).arg(addon.says)
+        return tr("find_no_releases")
+    }
+
     function langName(tag) { return Rules.langName(tag) }
 
     // Seeds in words. Few is normal for a dub, so only none at all stands out.

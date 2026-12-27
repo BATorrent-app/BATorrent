@@ -16,6 +16,13 @@ namespace AddonParse {
 
 bool isValidInfoHash(const QString &h);
 QString normalizeAddonBaseUrl(QString url);
+// Whether a copied text is an install link of this addon, set up differently.
+bool isConfiguredLink(const QString &text, const QString &addonUrl);
+// Whether the manifest says the addon has a page at <base>/configure.
+bool isConfigurable(const QByteArray &manifest);
+// The text of what is no torrent in a stream response: links of a debrid
+// account, or an addon's word that it has to be set up first.
+QStringList nonTorrentTexts(const QByteArray &data);
 QString streamBaseUrl(const QString &addonUrl, const QString &torrentioLang);
 
 // Torrentio language= tag for a content language. Empty for English / unknown.

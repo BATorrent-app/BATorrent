@@ -75,14 +75,53 @@ bool isValidInfoHash(const QString &h)
 QString normalizeAddonBaseUrl(QString url)
 {
     url = url.trimmed();
+    // an "Install" button's link: the same address under Stremio's own scheme
+    static const QString stremio = QStringLiteral("stremio://");
+    if (url.startsWith(stremio, Qt::CaseInsensitive))
+        url = QStringLiteral("https://") + url.mid(stremio.size());
     while (url.endsWith(QLatin1Char('/')))
         url.chop(1);
-    static const QString manifest = QStringLiteral("/manifest.json");
-    if (url.endsWith(manifest, Qt::CaseInsensitive))
-        url.chop(manifest.size());
+    for (const QString &page : { QStringLiteral("/manifest.json"), QStringLiteral("/configure") })
+        if (url.endsWith(page, Qt::CaseInsensitive))
+            url.chop(page.size());
     while (url.endsWith(QLatin1Char('/')))
         url.chop(1);
     return url;
+}
+
+bool isConfiguredLink(const QString &text, const QString &addonUrl)
+{
+    const QString link = text.trimmed();
+    if (link.contains(QLatin1Char('\n')) || !link.endsWith(QLatin1String("/manifest.json"), Qt::CaseInsensitive))
+        return false;
+    const QString base = normalizeAddonBaseUrl(link);
+    const QUrl url(base);
+    return url.isValid() && url.host() == QUrl(addonUrl).host() && url.port() == QUrl(addonUrl).port()
+        && base != normalizeAddonBaseUrl(addonUrl);
+}
+
+bool isConfigurable(const QByteArray &manifest)
+{
+    const QJsonObject hints = QJsonDocument::fromJson(manifest).object()
+                                  .value(QStringLiteral("behaviorHints")).toObject();
+    return hints.value(QStringLiteral("configurable")).toBool()
+        || hints.value(QStringLiteral("configurationRequired")).toBool();
+}
+
+QStringList nonTorrentTexts(const QByteArray &data)
+{
+    QStringList out;
+    for (const auto &val : QJsonDocument::fromJson(data).object().value(QStringLiteral("streams")).toArray()) {
+        const QJsonObject s = val.toObject();
+        if (isValidInfoHash(s.value(QStringLiteral("infoHash")).toString())
+            || s.value(QStringLiteral("url")).toString().startsWith(QLatin1String("magnet:")))
+            continue;
+        QString text = s.value(QStringLiteral("title")).toString();
+        if (text.isEmpty()) text = s.value(QStringLiteral("description")).toString();
+        if (text.isEmpty()) text = s.value(QStringLiteral("name")).toString();
+        out << decodeHtmlEntities(text);
+    }
+    return out;
 }
 
 QString streamBaseUrl(const QString &addonUrl, const QString &torrentioLang)
@@ -322,6 +361,7 @@ QList<StreamResult> parseStreamResults(const QByteArray &data, const QString &ad
         if (r.title.isEmpty())
             r.title = decodeHtmlEntities(s.value(QStringLiteral("name")).toString());
 
+        r.label = decodeHtmlEntities(s.value(QStringLiteral("name")).toString());
         const QJsonObject hints = s.value(QStringLiteral("behaviorHints")).toObject();
         r.size = hints.value(QStringLiteral("videoSize")).toVariant().toLongLong();
         r.fileIdx = s.contains(QStringLiteral("fileIdx")) ? s.value(QStringLiteral("fileIdx")).toInt(-1) : -1;

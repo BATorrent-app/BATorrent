@@ -227,6 +227,7 @@ add_executable(BATorrent WIN32 MACOSX_BUNDLE
     src/bridges/search/qmlsearchbridge_util.cpp
     src/bridges/search/qmlsearchbridge_attrs.cpp
     src/bridges/search/qmlsearchbridge_work.cpp
+    src/bridges/search/qmlsearchbridge_addons.cpp
     src/bridges/search/qmlsearchbridge_next.cpp
     src/bridges/search/qmlsearchbridge_covers.cpp
     src/bridges/search/qmlsearchbridge_activate.cpp

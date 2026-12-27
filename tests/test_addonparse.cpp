@@ -32,6 +32,11 @@ TEST_CASE("normalizeAddonBaseUrl strips slash and manifest.json", "[addonparse]"
                 QStringLiteral("https://v3-cinemeta.strem.io/"))
             == QLatin1String("https://v3-cinemeta.strem.io"));
     REQUIRE(AddonParse::normalizeAddonBaseUrl(QStringLiteral("   ")).isEmpty());
+    // an Install button's link, and the address of the page it is on
+    REQUIRE(AddonParse::normalizeAddonBaseUrl(QStringLiteral("stremio://a.example/lang=pt/manifest.json"))
+            == QLatin1String("https://a.example/lang=pt"));
+    REQUIRE(AddonParse::normalizeAddonBaseUrl(QStringLiteral("https://a.example/lang=pt/configure"))
+            == QLatin1String("https://a.example/lang=pt"));
 }
 
 TEST_CASE("streamBaseUrl injects language only for bare torrentio", "[addonparse]") {

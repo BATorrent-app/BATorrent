@@ -263,6 +263,7 @@
 <file>../src/qml/views/SearchRecents.qml</file>
 <file>../src/qml/views/FindTitleLogic.qml</file>
 <file>../src/qml/views/SearchReleaseList.qml</file>
+<file>../src/qml/views/SearchAddonReleases.qml</file>
 <file>../src/qml/views/SearchReleasesPanel.qml</file>
 <file>../src/qml/views/SearchEpisodesPanel.qml</file>
 <file>../src/qml/views/SearchEpisodeSources.qml</file>
@@ -315,6 +316,9 @@
 <file>../src/qml/widgets/TitleStage.qml</file>
 <file>../src/qml/widgets/StageSelect.qml</file>
 <file>../src/qml/widgets/StageReleaseRow.qml</file>
+<file>../src/qml/widgets/AddonStreamRow.qml</file>
+<file>../src/qml/widgets/AddonMenu.qml</file>
+<file>../src/qml/widgets/AddonConfigBar.qml</file>
 <file>../src/qml/widgets/StageRoundButton.qml</file>
 <file>../src/qml/widgets/StageEpisodeRow.qml</file>
 <file>../src/qml/widgets/StageHeading.qml</file>

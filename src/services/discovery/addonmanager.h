@@ -38,7 +38,8 @@ struct CatalogItem {
 // Stream result from a Stremio stream endpoint
 struct StreamResult {
     QString addonName;
-    QString title;
+    QString title;    // the addon's own text, every line of it
+    QString label;    // the short name it gives the row: "Torrentio\n1080p"
     QString magnet;
     QString quality;  // "1080p", "4K", etc.
     qint64 size = 0;
@@ -136,6 +137,13 @@ public:
     void addAddon(const QString &url);
     void removeAddon(int index);
     void setAddonEnabled(int index, bool enabled);
+    void moveAddonFirst(int index);
+    int addonIndex(const QString &url) const;
+    // The same addon under another link (a new configuration): it keeps its
+    // place and its switch. The old link stays if the new one does not answer.
+    void replaceAddon(const QString &url, const QString &newUrl);
+    // Asks the addon whether it has a page to be set up in; see configurePage.
+    void askConfigurePage(const QString &url);
     QList<AddonManifest> addons() const;
     void loadAddons();
     void saveAddons();
@@ -152,7 +160,8 @@ public:
     void getStreams(const QString &type, const QString &id);
     // The same request on its own track, for a page that is not the streams
     // list (a series episode's sources). Emits streamsFor once per addon.
-    void getStreamsFor(const QString &type, const QString &id);
+    // `onlyUrl` asks a single addon.
+    void getStreamsFor(const QString &type, const QString &id, const QString &onlyUrl = {});
 
     // Stremio protocol: item meta; the episode list (meta.videos) of a series.
     // Emits metaVideos(id, [{videoId,season,episode,name,released}]).
@@ -199,6 +208,10 @@ public:
 signals:
     void addonAdded(const AddonManifest &manifest);
     void addonError(const QString &error);
+    void addonsChanged();
+    void addonReplaced(const QString &oldUrl, const QString &newUrl);
+    // `page` is empty for an addon that has none
+    void configurePage(const QString &url, const QString &page);
     void catalogResults(const QList<CatalogItem> &items);
     void catalogFinished();
     void streamResults(const QList<StreamResult> &streams);
@@ -208,6 +221,11 @@ signals:
     // who did not: one pair per addon asked by getStreamsFor.
     void streamsAsked(const QString &id, const QString &addon);
     void streamsDone(const QString &id, const QString &addon, bool ok);
+    // The same two, by the addon's link: two of them can carry one name.
+    // `others` is the text of what it sent that is no torrent.
+    void addonAsked(const QString &id, const QString &url);
+    void addonAnswered(const QString &id, const QString &url, const QList<StreamResult> &streams,
+                       const QStringList &others, bool ok);
     void providerDone(const QString &provider, bool ok);
     void metaVideos(const QString &id, const QVariantList &videos);
     void trackerListUpdated();

@@ -163,6 +163,7 @@ set(COMMON_SOURCES
     ${CMAKE_SOURCE_DIR}/src/bridges/search/qmlsearchbridge_util.cpp
     ${CMAKE_SOURCE_DIR}/src/bridges/search/qmlsearchbridge_attrs.cpp
     ${CMAKE_SOURCE_DIR}/src/bridges/search/qmlsearchbridge_work.cpp
+    ${CMAKE_SOURCE_DIR}/src/bridges/search/qmlsearchbridge_addons.cpp
     ${CMAKE_SOURCE_DIR}/src/bridges/search/qmlsearchbridge_next.cpp
     ${CMAKE_SOURCE_DIR}/src/bridges/search/qmlsearchbridge_covers.cpp
     ${CMAKE_SOURCE_DIR}/src/bridges/search/qmlsearchbridge_activate.cpp

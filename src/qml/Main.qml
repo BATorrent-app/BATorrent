@@ -966,6 +966,7 @@ Window {
                     onBackTo: function (page) { win.currentPage = page }
                     onPageWanted: { win.currentPage = 1; win.show(); win.raise(); win.requestActivate() }
                     onAddMagnetRequested: win.openAdd()
+                    onAddonsRequested: addAddonDlg.open()
                 }
                 // ----- page 2: HUB -----
                 HubView {

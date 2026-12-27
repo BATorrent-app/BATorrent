@@ -59,6 +59,9 @@ class QmlSearchBridge : public QObject
     // source asked about the picked title has answered, and which never did.
     Q_PROPERTY(bool sourcesSettled READ sourcesSettled NOTIFY sourcesStateChanged)
     Q_PROPERTY(QStringList silentSources READ silentSources NOTIFY sourcesStateChanged)
+    // The addons asked about the film on the page, in the user's order:
+    // [{url, name, state: asking|done|failed, count, others, says}]
+    Q_PROPERTY(QVariantList filmAddons READ filmAddons NOTIFY filmAddonsChanged)
     // "PT-BR", the language dubs are looked for in; "" when that is not a
     // question (English, or a language with no way to tell).
     Q_PROPERTY(QString dubTag READ dubTag NOTIFY workChanged)
@@ -114,6 +117,9 @@ public:
     QString getFlowType() const { return m_gwActive ? m_gwType : QString(); }
     bool sourcesSettled() const;
     QStringList silentSources() const { return m_silentSources; }
+    QVariantList filmAddons() const;
+    Q_INVOKABLE QVariantList filmAddonRows(const QString &url) const;   // [{hash, label, text}], in the addon's order
+    Q_INVOKABLE int indexOfHash(const QString &hash) const;             // of a row of results, -1 when none has it
     QString dubTag() const;
     Q_INVOKABLE void fetchWorkStills();   // lazy TMDB backdrops, logo and details for the picked title
 
@@ -212,6 +218,7 @@ signals:
     void workDetailsChanged();
     void workCollectionChanged();
     void sourcesStateChanged();
+    void filmAddonsChanged();
     void gameSourcesChanged();
     void coverReady(const QString &infoHash, const QString &posterPath);
     void addedTorrent(const QString &infoHash);   // a magnet was added from Search
@@ -266,6 +273,11 @@ private:
     bool m_detailsPending = false;   // the title's details (and IMDb id) are on the way
     QHash<QString, int> m_streamsPending;   // video id → addons still to answer
     QStringList m_silentSources;
+    struct FilmAddon { QString state = QStringLiteral("asking"); QVariantList rows; QStringList others; };
+    QHash<QString, FilmAddon> m_filmAddons;   // by the addon's link
+    bool onFilmPage() const;
+    static bool answersFilms(const AddonManifest &a);
+    void wireFilmAddons();
     // Pre-download trust verdict: reads the attrs fillMediaAttrs just wrote, so
     // it has to run after it (and after seedsN/sizeBytes are set).
     static void fillTrust(QVariantMap &m, const QString &name);

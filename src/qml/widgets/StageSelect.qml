@@ -39,6 +39,8 @@ Item {
         anchors.left: parent.left
         anchors.leftMargin: sel.bare ? 0 : 10
         anchors.verticalCenter: parent.verticalCenter
+        width: sel.bare ? implicitWidth : Math.min(implicitWidth, sel.width - 34)
+        elide: Text.ElideRight
         text: sel.label
         color: sel.bare ? (ma.containsMouse ? Theme.stageT1 : Theme.stageT2) : Theme.stageT1
         font.pixelSize: sel.fontSize

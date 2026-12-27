@@ -292,6 +292,7 @@ void QmlSearchBridge::searchSourcesForWork(const QString &title, const QString &
     AddonManager::instance().dropSearches();
     m_heard.clear();
     m_silentSources.clear();
+    m_filmAddons.clear();
     m_workOriginalLang.clear();
     m_workLocalTitle.clear();
     m_results.clear();

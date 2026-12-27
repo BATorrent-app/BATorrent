@@ -5,7 +5,10 @@
 #include "bridges/qmladdonbridge.h"
 
 #include "services/discovery/addonmanager.h"
+#include "services/discovery/addonparse.h"
 
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QSet>
 
 QmlAddonBridge::QmlAddonBridge(QObject *parent) : QObject(parent)
@@ -14,6 +17,79 @@ QmlAddonBridge::QmlAddonBridge(QObject *parent) : QObject(parent)
     connect(&mgr, &AddonManager::addonAdded, this, [this](const AddonManifest &){ emit changed(); });
     connect(&mgr, &AddonManager::addonError, this, [this](const QString &e){ emit error(e); });
     connect(&mgr, &AddonManager::trackerListUpdated, this, &QmlAddonBridge::changed);
+    connect(&mgr, &AddonManager::addonsChanged, this, &QmlAddonBridge::changed);
+    connect(&mgr, &AddonManager::addonError, this, [this](const QString &e) {
+        if (!m_configuring.isEmpty()) setConfig(m_configuring, m_configReady, e);
+    });
+    connect(&mgr, &AddonManager::configurePage, this, [this](const QString &url, const QString &page) {
+        if (url != m_configuring) return;
+        if (page.isEmpty()) { setConfig(url, false, tr_("addon_cfg_none").arg(nameOf(url))); return; }
+        emit openPage(QUrl(page));
+    });
+    connect(&mgr, &AddonManager::addonReplaced, this, [this](const QString &old, const QString &) {
+        if (old == m_configuring) dropConfig();
+    });
+    // Back from the browser: the link is on the clipboard, or it is not.
+    if (qGuiApp)
+        connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState s) {
+            if (s == Qt::ApplicationActive) readClipboard();
+        });
+}
+
+void QmlAddonBridge::setConfig(const QString &url, bool ready, const QString &error)
+{
+    m_configuring = url;
+    m_configuringName = url.isEmpty() ? QString() : nameOf(url);
+    m_configReady = ready;
+    m_configError = error;
+    emit configChanged();
+}
+
+QString QmlAddonBridge::nameOf(const QString &url)
+{
+    for (const auto &a : AddonManager::instance().addons())
+        if (a.url == url) return a.name;
+    return {};
+}
+
+void QmlAddonBridge::configure(const QString &url)
+{
+    setConfig(url, false);
+    AddonManager::instance().askConfigurePage(url);
+}
+
+// Only while an addon is being set up, and only a link of that addon's site.
+void QmlAddonBridge::readClipboard()
+{
+    if (m_configuring.isEmpty()) return;
+    const bool ready = AddonParse::isConfiguredLink(QGuiApplication::clipboard()->text(), m_configuring);
+    if (ready != m_configReady) setConfig(m_configuring, ready);
+}
+
+void QmlAddonBridge::useCopiedLink() { pasteLink(m_configuring); }
+
+void QmlAddonBridge::pasteLink(const QString &url)
+{
+    if (url.isEmpty()) return;
+    setConfig(url, m_configReady && url == m_configuring);
+    AddonManager::instance().replaceAddon(url, QGuiApplication::clipboard()->text());
+}
+
+void QmlAddonBridge::copyLink(const QString &url)
+{
+    QGuiApplication::clipboard()->setText(url + QStringLiteral("/manifest.json"));
+}
+
+void QmlAddonBridge::dropConfig() { setConfig({}, false); }
+
+void QmlAddonBridge::showFirst(const QString &url)
+{
+    AddonManager::instance().moveAddonFirst(AddonManager::instance().addonIndex(url));
+}
+
+void QmlAddonBridge::switchOff(const QString &url)
+{
+    AddonManager::instance().setAddonEnabled(AddonManager::instance().addonIndex(url), false);
 }
 
 QVariantList QmlAddonBridge::installed() const
@@ -68,8 +144,8 @@ QString QmlAddonBridge::torrentSearchUrl() const { return AddonManager::instance
 void QmlAddonBridge::setTorrentSearchUrl(const QString &url) { AddonManager::instance().setTorrentSearchUrl(url); emit changed(); }
 
 void QmlAddonBridge::addAddon(const QString &url) { if (!url.isEmpty()) AddonManager::instance().addAddon(url); }
-void QmlAddonBridge::removeAddon(int index) { AddonManager::instance().removeAddon(index); emit changed(); }
-void QmlAddonBridge::setEnabled(int index, bool on) { AddonManager::instance().setAddonEnabled(index, on); emit changed(); }
+void QmlAddonBridge::removeAddon(int index) { AddonManager::instance().removeAddon(index); }
+void QmlAddonBridge::setEnabled(int index, bool on) { AddonManager::instance().setAddonEnabled(index, on); }
 void QmlAddonBridge::refreshTrackers() { AddonManager::instance().fetchTrackerList(); }
 
 bool QmlAddonBridge::isInstalled(const QString &url) const

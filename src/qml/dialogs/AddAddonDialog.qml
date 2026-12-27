@@ -95,6 +95,11 @@ BatDialog {
         urlFld.text = ""
     }
 
+    AddonConfigBar {
+        Layout.fillWidth: true
+        api: dlg.addonsApi
+    }
+
     // 3. installed addons
     ColumnLayout {
         Layout.fillWidth: true
@@ -175,6 +180,7 @@ BatDialog {
                                 on: modelData.enabled
                                 onToggled: function(v) { if (dlg.addonsApi) dlg.addonsApi.setEnabled(index, v) }
                             }
+                            BtnFlat { sm: true; text: (i18n.language, i18n.t("addon_configure_btn")); onClicked: if (dlg.addonsApi) dlg.addonsApi.configure(modelData.url) }
                             BtnFlat { sm: true; text: (i18n.language, i18n.t("addon_remove")); onClicked: if (dlg.addonsApi) dlg.addonsApi.removeAddon(index) }
                         }
                         Rectangle { visible: index < (dlg.addonsApi ? dlg.addonsApi.installed.length - 1 : 0); Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.hairSoft }
