@@ -1,11 +1,11 @@
 # Changelog
 
-## v5.0.0 (2026-10-20)
+## v5.0.0 (2026-12-27)
 
 The biggest release BATorrent has had. Almost every screen was redrawn, the
 VPN was rebuilt from scratch, and a show or a film now has a page of its own.
-Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo), whose reports
-shaped a good part of what follows.
+Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo) and
+[HighPriest](https://github.com/HighPriest), whose reports shaped a good part of what follows.
 
 <p align="center"><img src="https://raw.githubusercontent.com/BATorrent-app/BATorrent/v5.0.0/docs/images/grid.jpg" alt="The Downloads tab in grid view" width="900"></p>
 
@@ -24,20 +24,29 @@ shaped a good part of what follows.
   system. It reconnects by itself if it drops; with the kill switch on, the
   torrents stop until it is back. On servers that offer it (Proton's P2P
   servers), it opens a port so peers can reach you.
+- **A torrent can go around the VPN.** "Skip the VPN (direct connection)" in
+  its menu sends that one over your normal connection. The choice is kept, and
+  the global speed limits still cover both.
 - **A page for every title in Find.** A show's lists its episodes by season,
   with what you have and what you have watched. A film's lists its releases,
   ordered by who is sharing them, with a recommended pick and the rest of its
   collection underneath.
+- **An episode's releases, in your language first,** then in the quality you
+  prefer (1080p unless you change it). Each row says which addon and site it
+  came from, and a release that never opened goes to the bottom and says so.
 - **Collections.** Films of one TMDB collection sit together in the library,
   in release order. When a film ends, the player offers the next one: played
   at once if you have it, or its page in Find if you don't.
 - **Series and streaming.** Episodes of one show fold into one row, season
   packs are understood, the wait before a stream happens inside the player and
-  says what it is waiting for, and the next episode plays in the same window.
+  says what it is waiting for, and the next episode plays in the same window,
+  in the language you were watching. If nothing arrives, the wait says that and
+  offers another release.
 - **Player.** Picture in picture, audio and subtitle languages, intro
   skipping, the keyboard keys a player should have, and video decoded in a
   separate, sandboxed process. The card for what comes next shows up where
-  the end credits begin, when the file marks them.
+  the end credits begin, when the file marks them. Black bars baked into a
+  film no longer shrink it on an ultrawide.
 - **Games.** A game has a page: its saves (with a dated backup), the
   languages and extras of the repack, a newer build when the catalogs have
   one, launch options, verify and uninstall. Achievements with their own
@@ -46,6 +55,12 @@ shaped a good part of what follows.
 - **A setup wizard** on first run, and after an update from 4.x: language,
   look, library layout and where things are saved, with a picture of the app
   changing as you pick.
+- **Polish,** the tenth language.
+- **Posters in three sizes:** Settings › General › Poster size, or Ctrl and the
+  mouse wheel over them. The panel beside the grid can be dragged wider.
+- **Folders in the Files tab.** They fold, tick and take a priority for
+  everything inside.
+- **A right-click menu in every text box:** Cut, Copy, Paste and Select all.
 - **A menu bar on Alt.** File, Torrent, Settings and Help appear in the title
   strip; Settings › Appearance can keep them there.
 - **Updates say where they stand.** Settings › Updates shows the installed
@@ -76,27 +91,34 @@ shaped a good part of what follows.
 - The VPN's kill switch is on until you turn it off.
 - Progress reads "500 MB / 6.29 GB"; a file with no art shows its kind (ISO,
   RAR, EXE) in the middle of its card from the start.
-- Refresh is back on the toolbar, and right-clicking Pause offers Pause all and
-  Resume all.
+- Right-clicking Pause on the toolbar offers Pause all and Resume all.
+- A double-click in Downloads opens the page of a game or a title, and the file
+  of anything else.
+- Lists stop when the mouse wheel stops, with no glide after it.
+- A direct download's menu offers only what applies to a link.
 
 ### Fixed
-- Magnets that stalled while direct downloads went on, after the engine had
-  restarted with the VPN on.
-- Films that played sound over a black window: the player now tries again
-  decoding in software, and if there is still no picture, says so and offers
-  another player.
-- A click on a title under the best match in Find did nothing.
-- Ctrl+A and Ctrl+V did nothing on Downloads after a visit to Find.
+- **Nothing downloaded on some Windows machines.** The app picks its own port,
+  and Windows keeps blocks of ports for Hyper-V, WSL and Docker: with one of
+  those, it could not connect at all. It now picks a port it can use, and
+  replaces a saved one that Windows has taken. One you set from now on is kept.
+- **Hidden in the tray, the app gives its video memory back** (67 MB on the
+  machine it was measured on) and uses less RAM.
+- Whole folders can be ticked in the Add window on Windows too: there, every
+  file was listed with no folders.
+- The screen no longer turns off in the middle of a video (Windows).
+- A download just starting could be paused as "files missing".
+- A direct download that failed looked paused. It says it failed, and why.
+- Renaming a film to just its title lost the extension, and with it Watch.
+- Fix cover was missing from the menu of a film with no cover, and release tags
+  after a film's year no longer get in the way of finding one.
+- A card in the grid could show another torrent's name and cover.
+- Ctrl+V takes a download link, not only magnets and .torrent links.
 - A finished direct download whose file was deleted said Completed for ever.
-- The filter counts stayed up after the last item was removed.
-- With several items selected and all paused, the button said Pause.
-- Torrent states stayed in the old language after a language change.
-- A narrow card cut "Downloading" to "Down…"; a long state was cut mid-letter
-  in the list.
-- On light themes, an off switch and the section borders in Settings vanished.
-- Deleted data no longer downloads again on its own.
-- Honest ratio and availability on the cards.
-- Many smaller things from two design reviews, a code review and the betas.
+- Files deleted while the app was closed no longer download again on their own.
+- Ratio counts the whole life of a torrent, and a complete one never shows less
+  than one copy available.
+- Many smaller things.
 
 ---
 
