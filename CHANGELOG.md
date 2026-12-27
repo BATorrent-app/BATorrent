@@ -34,6 +34,12 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
 - **An episode's releases, in your language first,** then in the quality you
   prefer (1080p unless you change it). Each row says which addon and site it
   came from, and a release that never opened goes to the bottom and says so.
+- **Find tells you what is dubbed.** With the app in another language than
+  English, each release says whether it is dubbed in yours, maybe dubbed,
+  subtitled, or gives no sign of it. Dubbed ones come first, "Dubbed only"
+  hides the rest, and when there is none the page says so and names the
+  sources that did not answer. For Brazilian Portuguese it also reads two new
+  sources, torrent-indexer and Mico-Leão Dublado.
 - **Collections.** Films of one TMDB collection sit together in the library,
   in release order. When a film ends, the player offers the next one: played
   at once if you have it, or its page in Find if you don't.
