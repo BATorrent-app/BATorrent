@@ -59,6 +59,8 @@ ColumnLayout {
     readonly property var addonList: !isGame && sv.api && sv.api.filmAddons ? sv.api.filmAddons : []
     property var chosenAddon: null
     readonly property var addon: logic.pickAddon(addonList, chosenAddon)
+    // what its list shows; null when the page has every source together
+    readonly property var addonRows: addon ? sv.api.filmAddonRows(addon.url) : null
     readonly property string work: sv.api ? (sv.api.workTitle || "") + (sv.api.workYear || "") : ""
     onWorkChanged: chosenAddon = null
     readonly property var addonsApi: typeof addons !== "undefined" ? addons : null

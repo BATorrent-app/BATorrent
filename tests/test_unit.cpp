@@ -1552,10 +1552,10 @@ TEST_CASE("InstallerProfile: scene crack folder detection", "[installer]") {
 TEST_CASE("AddonManager: Torrentio language injection", "[addons]") {
     // unconfigured Torrentio + a language → config segment injected
     REQUIRE(AddonManager::streamBaseUrl("https://torrentio.strem.fun", "portuguese")
-            == QString("https://torrentio.strem.fun/language=portuguese"));
-    // no language priority → untouched
+            == QString("https://torrentio.strem.fun/sort=seeders|language=portuguese"));
+    // no language priority → still the most seeded first
     REQUIRE(AddonManager::streamBaseUrl("https://torrentio.strem.fun", QString())
-            == QString("https://torrentio.strem.fun"));
+            == QString("https://torrentio.strem.fun/sort=seeders"));
     // user already configured the addon by hand → never double-configure
     REQUIRE(AddonManager::streamBaseUrl(
                 "https://torrentio.strem.fun/providers=yts%7Clanguage=spanish", "portuguese")

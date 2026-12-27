@@ -33,6 +33,7 @@ Rectangle {
             }
         }
         Text {
+            objectName: "count"
             textFormat: Text.PlainText
             text: {
                 i18n.language
@@ -43,6 +44,9 @@ Rectangle {
                     return root.sv.results.length === 1
                         ? i18n.t("find_results_from_1").arg("“" + api.activeQuery + "”")
                         : i18n.t("find_results_from").arg(root.sv.results.length).arg("“" + api.activeQuery + "”")
+                // the addon the page lists, not every source behind it
+                if (root.sv.pageRows && root.sv.pageRows.length > 0)
+                    return i18n.t("search_results_n").arg(root.sv.pageRows.length)
                 return api.statusText
             }
             color: Theme.t3; font.pixelSize: 12; font.family: Theme.fontSans; font.features: Theme.tnum

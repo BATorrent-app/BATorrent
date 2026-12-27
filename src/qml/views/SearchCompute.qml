@@ -107,7 +107,7 @@ QtObject {
     readonly property string saveDiskName: saveVolume ? (saveVolume.name || "") : ""
     readonly property int wontFit: {
         if (saveFree < 0 || !sv || !sv.api) return 0
-        var n = 0, res = sv.results
+        var n = 0, res = sv.pageRows || sv.results
         for (var i = 0; i < res.length; ++i)
             if ((res[i].sizeBytes || 0) > saveFree) ++n
         return n

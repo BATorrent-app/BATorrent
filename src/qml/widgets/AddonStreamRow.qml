@@ -36,16 +36,16 @@ Rectangle {
         id: act
         property alias icon: img.src
         property alias tip: tipTxt.text
-        property color ink: Theme.stageT2
+        property color ink: Theme.stageT1
         signal clicked()
         Layout.preferredWidth: 30
         Layout.preferredHeight: 30
         Layout.alignment: Qt.AlignTop
         radius: Theme.rad(7)
-        color: actMa.containsMouse ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
+        color: actMa.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.09)
         border.width: 1
-        border.color: actMa.containsMouse ? Theme.stageT2 : Theme.stageHair
-        IconImg { id: img; anchors.centerIn: parent; tint: act.ink; s: 13 }
+        border.color: actMa.containsMouse ? Theme.stageT2 : Theme.stageEdge
+        IconImg { id: img; anchors.centerIn: parent; tint: act.ink; s: 14 }
         MouseArea {
             id: actMa
             anchors.fill: parent
@@ -93,7 +93,7 @@ Rectangle {
         }
         Act {
             icon: row.added ? "qrc:/icons/check.svg" : "qrc:/icons/download.svg"
-            ink: row.added ? Theme.grn : Theme.stageT2
+            ink: row.added ? Theme.grn : Theme.stageT1
             tip: (i18n.language, i18n.t(row.added ? "find_added" : "find_only_add"))
             onClicked: if (!row.added) row.addRequested()
         }

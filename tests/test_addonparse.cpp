@@ -39,12 +39,12 @@ TEST_CASE("normalizeAddonBaseUrl strips slash and manifest.json", "[addonparse]"
             == QLatin1String("https://a.example/lang=pt"));
 }
 
-TEST_CASE("streamBaseUrl injects language only for bare torrentio", "[addonparse]") {
+TEST_CASE("streamBaseUrl orders only a bare torrentio", "[addonparse]") {
     REQUIRE(AddonParse::streamBaseUrl(QStringLiteral("https://torrentio.strem.fun"),
                                       QStringLiteral("portuguese"))
-            == QLatin1String("https://torrentio.strem.fun/language=portuguese"));
+            == QLatin1String("https://torrentio.strem.fun/sort=seeders|language=portuguese"));
     REQUIRE(AddonParse::streamBaseUrl(QStringLiteral("https://torrentio.strem.fun"), QString())
-            == QLatin1String("https://torrentio.strem.fun"));
+            == QLatin1String("https://torrentio.strem.fun/sort=seeders"));
     REQUIRE(AddonParse::streamBaseUrl(
                 QStringLiteral("https://torrentio.strem.fun/providers=nyaasi|language=japanese"),
                 QStringLiteral("portuguese"))

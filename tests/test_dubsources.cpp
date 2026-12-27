@@ -362,6 +362,7 @@ TEST_CASE("A film's page keeps each addon's answer as it came", "[dubsources]")
     const QVariantMap two = bridge.filmAddonRows(of(1, "url").toString()).value(0).toMap();
     CHECK(two.value("text").toString() == "A.mkv\n1 GiB");
     CHECK(two.value("label").toString() == "[P2P] x");
+    CHECK(two.contains("sizeBytes"));                               // the footer counts what does not fit
     CHECK(of(1, "others").toInt() == 1);
     CHECK(of(2, "count").toInt() == 0);
     CHECK(of(2, "says").toString() == "Set me up first");

@@ -118,7 +118,7 @@ public:
     bool sourcesSettled() const;
     QStringList silentSources() const { return m_silentSources; }
     QVariantList filmAddons() const;
-    Q_INVOKABLE QVariantList filmAddonRows(const QString &url) const;   // [{hash, label, text}], in the addon's order
+    Q_INVOKABLE QVariantList filmAddonRows(const QString &url) const;   // [{hash, label, text, sizeBytes}], in the addon's order
     Q_INVOKABLE int indexOfHash(const QString &hash) const;             // of a row of results, -1 when none has it
     QString dubTag() const;
     Q_INVOKABLE void fetchWorkStills();   // lazy TMDB backdrops, logo and details for the picked title

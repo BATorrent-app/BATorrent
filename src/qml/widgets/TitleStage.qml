@@ -27,7 +27,8 @@ Item {
     default property alias panel: panelHost.data
     property alias below: belowHost.data      // under the credits
     property bool hasBelow: false
-    property real panelVeil: 0.84
+    property real artVeil: 0.6
+    property real panelVeil: 0.86
 
     readonly property real panelX: width - panelWidth
     // The fade is drawn for a 1440px window; scaled so it always finishes
@@ -55,15 +56,15 @@ Item {
                 ? stage.artUrl.replace("/w1280/", "/original/") : ""
         sourceSize.width: 2560
     }
-    // Behind the panel the art only shows through: its text has to stay readable
-    // over the brightest of them.
+    // One dark layer over all of the art, so text reads wherever it falls, and
+    // a deeper one behind the panel, whose text is small.
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0;                    color: Theme.stageWash(0.88) }
-            GradientStop { position: stage.fadeEnd * 0.413;  color: Theme.stageWash(0.45) }
-            GradientStop { position: stage.fadeEnd * 0.667;  color: Theme.stageWash(0.15) }
+            GradientStop { position: 0.0;                    color: Theme.stageWash(stage.artVeil + 0.12) }
+            GradientStop { position: stage.fadeEnd * 0.55;   color: Theme.stageWash(stage.artVeil) }
+            GradientStop { position: stage.fadeEnd * 0.88;   color: Theme.stageWash(stage.artVeil) }
             GradientStop { position: stage.fadeEnd * 0.98;   color: Theme.stageWash(stage.panelVeil) }
             GradientStop { position: 1.0;                    color: Theme.stageWash(stage.panelVeil) }
         }
@@ -77,11 +78,13 @@ Item {
     }
 
     ColumnLayout {
+        id: column
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.leftMargin: 56
         anchors.bottomMargin: 56
-        width: Math.min(520, stage.panelX - 96)
+        width: stage.panelX - 96
+        readonly property int measure: 520   // the words' own width
         spacing: 18
 
         LogoImage {
@@ -96,6 +99,7 @@ Item {
         }
         Text {
             Layout.fillWidth: true
+            Layout.maximumWidth: column.measure
             visible: !logo.visible
             text: stage.title
             color: Theme.stageT1
@@ -148,7 +152,9 @@ Item {
         }
 
         Text {
+            objectName: "summary"
             Layout.fillWidth: true
+            Layout.maximumWidth: column.measure
             visible: text.length > 0
             text: stage.summary
             color: Theme.stageInk
@@ -161,6 +167,7 @@ Item {
         }
 
         ColumnLayout {
+            Layout.maximumWidth: column.measure
             spacing: 5
             visible: stage.cast.length > 0 || stage.genres.length > 0
             component Credit: Text {
@@ -186,6 +193,7 @@ Item {
                 names: stage.genres
             }
         }
+        // wider than the words: it may run up to the panel
         ColumnLayout { id: belowHost; Layout.fillWidth: true; visible: stage.hasBelow }
     }
 

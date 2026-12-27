@@ -34,7 +34,8 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
 - **An episode's releases, in your language first,** then in the quality you
   prefer (1080p unless you change it). Each row says which addon and site it
   came from, and a release that never opened goes to the bottom and says so.
-- **A film's page lists each addon on its own**, in the addon's order and words.
+- **A film's page lists each addon on its own**, in the addon's order and words;
+  Torrentio leads with the most seeded until you set it up yourself.
   **Configure** works for every addon that has
   a settings page: set language, quality or order there, copy the link it
   gives you, and BATorrent offers to use it.

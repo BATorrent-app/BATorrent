@@ -42,7 +42,15 @@ ColumnLayout {
     ListView {
         id: view
         objectName: "collectionTiles"
+        // All of them when they fit; else the last one shown is cut in half,
+        // which says there is more. Never a sliver.
+        readonly property int step: 156 + spacing
+        readonly property int whole: Math.max(1, Math.floor((strip.width + spacing) / step))
+        // a maximum, not a fixed width: that would hold the strip open when the window shrinks
         Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.maximumWidth: count <= whole ? count * step - spacing
+            : (strip.width >= whole * step + 78 ? whole : Math.max(1, whole - 1)) * step + 78
         Layout.preferredHeight: 114
         visible: strip.pictures
         orientation: ListView.Horizontal

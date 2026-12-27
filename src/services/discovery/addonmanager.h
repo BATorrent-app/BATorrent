@@ -168,8 +168,9 @@ public:
     void fetchMeta(const QString &type, const QString &id);
 
     // Pure: base URL for a stream request. For an unconfigured Torrentio addon,
-    // injects "/language=<lang>" so releases in the user's language (dubbed
-    // included) rank first: the same knob Torrentio users set by hand.
+    // asks for the most seeded first, and those in the user's language (dubbed
+    // included) before the rest: the same knobs Torrentio users set by hand.
+    // Its own order leads with 40 GB copies nobody seeds.
     static QString streamBaseUrl(const QString &addonUrl, const QString &torrentioLang);
 
     // Auto tracker list (ngosang/trackerslist)

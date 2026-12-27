@@ -126,10 +126,10 @@ QStringList nonTorrentTexts(const QByteArray &data)
 
 QString streamBaseUrl(const QString &addonUrl, const QString &torrentioLang)
 {
-    if (torrentioLang.isEmpty()) return addonUrl;
     if (!QUrl(addonUrl).host().contains(QLatin1String("torrentio"))) return addonUrl;
     if (addonUrl.contains(QLatin1Char('='))) return addonUrl;
-    return addonUrl + QLatin1String("/language=") + torrentioLang;
+    const QString sorted = addonUrl + QLatin1String("/sort=seeders");
+    return torrentioLang.isEmpty() ? sorted : sorted + QLatin1String("|language=") + torrentioLang;
 }
 
 QString torrentioLanguageTag(Translator::Language lang)

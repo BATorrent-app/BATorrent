@@ -41,7 +41,8 @@ void QmlSearchBridge::wireFilmAddons()
             // the picker above the list already says whose rows these are
             QString label = s.label.simplified();
             if (label.startsWith(s.addonName, Qt::CaseInsensitive)) label = label.mid(s.addonName.size()).trimmed();
-            it->rows << QVariantMap{ { "hash", hash }, { "label", label }, { "text", s.title.trimmed() } };
+            it->rows << QVariantMap{ { "hash", hash }, { "label", label }, { "text", s.title.trimmed() },
+                                     { "sizeBytes", s.size } };
         }
         emit filmAddonsChanged();
     });

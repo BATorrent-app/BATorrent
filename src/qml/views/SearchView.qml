@@ -114,6 +114,8 @@ Rectangle {
     readonly property bool hasVersions: compute.hasVersions
     readonly property var langOptions: compute.langOptions
     readonly property var viewModel: compute.viewModel
+    // the releases on the page: one addon's when it shows one, else all of them
+    readonly property var pageRows: titleStage && titleStagePane.addonRows ? titleStagePane.addonRows : null
     readonly property double saveFree: compute.saveFree
     readonly property string saveDiskName: compute.saveDiskName
     readonly property int wontFit: compute.wontFit
