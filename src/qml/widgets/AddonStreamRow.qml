@@ -83,7 +83,7 @@ Rectangle {
             spacing: 3
             Words { objectName: "head"; text: row.head; color: Theme.stageT1; font.pixelSize: 13; font.weight: Font.Medium }
             Words { objectName: "facts"; text: row.facts; color: Theme.stageT2; font.pixelSize: 12; font.features: Theme.tnum }
-            Words { objectName: "langs"; text: row.langs; color: Theme.stageT4; font.pixelSize: 12 }
+            Words { objectName: "langs"; text: row.langs; color: Theme.stageMuted; font.pixelSize: 12 }
         }
         Act {
             visible: row.canWatch

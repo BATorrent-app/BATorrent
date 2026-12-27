@@ -27,6 +27,7 @@ Item {
     default property alias panel: panelHost.data
     property alias below: belowHost.data      // under the credits
     property bool hasBelow: false
+    property real panelVeil: 0.84
 
     readonly property real panelX: width - panelWidth
     // The fade is drawn for a 1440px window; scaled so it always finishes
@@ -35,23 +36,27 @@ Item {
 
     Rectangle { anchors.fill: parent; color: Theme.stageBg }
 
-    Image {
-        id: art
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        width: stage.panelX + 30
-        source: stage.artUrl
+    // The whole page, not just its left. The catalogs hand out a 1280px copy;
+    // that one is up at once and the original fades in over it.
+    component Art: Image {
+        anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
-        // Backdrops are composed with the subject right and room for a title
-        // left; centred, the subject landed under the episodes panel.
-        horizontalAlignment: Image.AlignRight
         verticalAlignment: Image.AlignTop
         asynchronous: true
         cache: true
+        mipmap: true
         opacity: status === Image.Ready ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durSlower } }
     }
+    Art { objectName: "art"; source: stage.artUrl }
+    Art {
+        objectName: "sharpArt"
+        source: stage.artUrl.indexOf("image.tmdb.org/t/p/w1280/") >= 0
+                ? stage.artUrl.replace("/w1280/", "/original/") : ""
+        sourceSize.width: 2560
+    }
+    // Behind the panel the art only shows through: its text has to stay readable
+    // over the brightest of them.
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
@@ -59,8 +64,8 @@ Item {
             GradientStop { position: 0.0;                    color: Theme.stageWash(0.88) }
             GradientStop { position: stage.fadeEnd * 0.413;  color: Theme.stageWash(0.45) }
             GradientStop { position: stage.fadeEnd * 0.667;  color: Theme.stageWash(0.15) }
-            GradientStop { position: stage.fadeEnd * 0.952;  color: Theme.stageWash(0.95) }
-            GradientStop { position: stage.fadeEnd;          color: Theme.stageWash(1) }
+            GradientStop { position: stage.fadeEnd * 0.98;   color: Theme.stageWash(stage.panelVeil) }
+            GradientStop { position: 1.0;                    color: Theme.stageWash(stage.panelVeil) }
         }
     }
     Rectangle {

@@ -55,7 +55,7 @@ Item {
         property real saveFree: -1
         property bool showAdvanced: false
         signal addonsRequested()
-        function heroArt(a, b) { return "" }
+        function heroArt(a, b) { return a }
         function typeLabel(t) { return t }
         function canWatch(r) { return true }
         function wasAdded(r) { return false }
@@ -82,6 +82,18 @@ Item {
             verify(!tiles.visible)
             apiStub.workCollection = [{ title: "Two", type: "movie" }]
             verify(tiles.visible)
+        }
+        function test_theArtFillsThePageBehindThePanel() {
+            var p = createTemporaryObject(comp, root)
+            var art = findChild(p, "art"), sharp = findChild(p, "sharpArt")
+            compare(art.width, p.width)
+            compare(sharp.width, p.width)
+            verify(p.panelVeil > 0.8 && p.panelVeil < 1)
+            // the small copy first, the original over it; nobody else has one
+            p.artUrl = "http://127.0.0.1:1/image.tmdb.org/t/p/w1280/a.jpg"
+            compare(String(sharp.source), "http://127.0.0.1:1/image.tmdb.org/t/p/original/a.jpg")
+            p.artUrl = "file:///nowhere/w1280/a.jpg"
+            compare(String(sharp.source), "")
         }
         function test_aShortWindowKeepsTheNames() {
             var p = createTemporaryObject(comp, root)
