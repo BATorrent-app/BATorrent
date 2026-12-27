@@ -7,9 +7,9 @@
 // the right: the main change with a picture of it and a way to try it, the
 // others in a line each, and the fixes apart from the news.
 //
-// The note is a SINGLE-LANGUAGE literal in releaseContent: auto-translating a
-// personal message reads as fake. What changed (lead, items, fixes) is the
-// app talking, so from 5.0 on it goes through i18n like the rest. Key by
+// From 5.0 on everything here goes through i18n, the note included: in one
+// language it read as a window half translated. Older notes stay as they were
+// written. Key by
 // "major.minor" so hotfix bumps keep the release's message; an exact-version
 // key still wins. A release can carry date, lead {title, body, action, image},
 // items [{title, body, showMe, image}] and fixes []; older ones only have
@@ -38,9 +38,10 @@ ModalShell {
     readonly property string feedbackUrl: "https://docs.google.com/forms/d/e/1FAIpQLScdwLxWC-LB4wLuMI6_D3-QNPLNJPpzbob5LU0Y2yMnhaBFrg/viewform"
 
     function t(key) { return i18n.t(key) }
+    function ghLink(user) { return "<a href=\"https://github.com/" + user + "\">" + user + "</a>" }
     readonly property var releaseContent: (i18n.language, {
         "5.0": {
-            date: "2026-10-20",
+            date: "2026-12-27",
             lead: { title: t("wn50_lead_t"), body: t("wn50_lead_b"),
                     action: "downloads",
                     image: "qrc:/images/whatsnew/themes.jpg" },
@@ -52,10 +53,11 @@ ModalShell {
                 { title: t("wn50_game_t"), body: t("wn50_game_b"), image: "qrc:/images/whatsnew/game.jpg" },
                 { title: t("wn50_upd_t"), body: t("wn50_upd_b") }
             ],
-            fixes: [ t("wn50_fix_click"), t("wn50_fix_vpn"), t("wn50_fix_black"),
-                     t("wn50_fix_deleted"), t("wn50_fix_keys"), t("wn50_fix_ratio") ],
-            note: "The biggest one yet: almost every screen was redrawn.<br><br>The VPN is new from the ground up. Only BATorrent goes through it, it installs nothing, and if it drops it comes back on its own.<br><br>Shows have their own page now, and a film knows the rest of its collection.<br><br>Thank you to everyone who ran the betas, and to <a href=\"https://github.com/TeoVeo\">TeoVeo</a>, whose reports shaped a lot of this one.<br><br><b>Found a bug or have an idea? <a href=\"https://docs.google.com/forms/d/e/1FAIpQLScdwLxWC-LB4wLuMI6_D3-QNPLNJPpzbob5LU0Y2yMnhaBFrg/viewform\">Tell me here</a></b>, I read everything.<br>Mateus"
-            , highlights: [
+            fixes: [ t("wn50_fix_port"), t("wn50_fix_tray"), t("wn50_fix_folders"),
+                     t("wn50_fix_screen"), t("wn50_fix_deleted"), t("wn50_fix_ratio") ],
+            note: [ t("wn50_note_1"), t("wn50_note_2"), t("wn50_note_3"),
+                    t("wn50_note_4").replace("%1", ghLink("TeoVeo")).replace("%2", ghLink("HighPriest")) ].join("<br><br>"),
+            highlights: [
                 "Every screen redone, with seven themes",
                 "A VPN inside the app: only BATorrent goes through it",
                 "Series have their own page, and episodes fold into one row",
@@ -277,7 +279,7 @@ ModalShell {
                 Layout.margins: 30
                 Layout.topMargin: 22
                 spacing: 12
-                Text { text: (i18n.language, i18n.t("wn_feedback")); color: Theme.t2; font.pixelSize: 13; font.family: Theme.fontSans }
+                Text { objectName: "feedbackLine"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: (i18n.language, i18n.t("wn_feedback")); color: Theme.t2; font.pixelSize: 13; font.family: Theme.fontSans }
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 38
