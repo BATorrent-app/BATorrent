@@ -568,6 +568,10 @@ private:
     std::map<lt::torrent_handle, std::pair<qint64, qint64>> m_routeCarry;
     qint64 m_totalDownLimit = 0;   // bytes/s the user set for both sessions together
     qint64 m_totalUpLimit = 0;
+    int m_dialCeiling = 30;        // peers dialed per second at most: the user's setting
+    int m_dialRate = 30;           // what paceDialing has it at now
+    int m_dialWaiting = 0;         // attempts nobody has answered yet, main session
+    int m_dialWaitingDirect = 0;   // and the direct one
     lt::session &sessionOf(const lt::torrent_handle &h);
     lt::session &directSession();
     lt::session &sessionForNew(const QString &hash);   // where a torrent with this hash is added
@@ -575,6 +579,7 @@ private:
     void applySettings(const lt::settings_pack &pack);
     void applyDirectRoute();
     void balanceRateLimits();
+    void paceDialing();
     void finishRouteMove(const lt::torrent_handle &from, lt::add_torrent_params atp, bool direct);
     void rekeyHandle(const lt::torrent_handle &from, const lt::torrent_handle &to);
     void dispatchAlert(lt::alert *a, bool fromDirect, std::set<lt::torrent_handle> &renamed);

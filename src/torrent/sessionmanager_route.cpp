@@ -144,6 +144,8 @@ void SessionManager::applySettings(const lt::settings_pack &pack)
     const bool up = p.has_val(lt::settings_pack::upload_rate_limit);
     if (down) m_totalDownLimit = p.get_int(lt::settings_pack::download_rate_limit);
     if (up) m_totalUpLimit = p.get_int(lt::settings_pack::upload_rate_limit);
+    if (p.has_val(lt::settings_pack::connection_speed))
+        m_dialRate = m_dialCeiling = p.get_int(lt::settings_pack::connection_speed);
     if (m_direct) {
         // one limit for both: shared out below instead of given whole to each
         if (down) p.clear(lt::settings_pack::download_rate_limit);
@@ -219,6 +221,19 @@ void SessionManager::balanceRateLimits()
     };
     split(m_totalDownLimit, true, lt::settings_pack::download_rate_limit);
     split(m_totalUpLimit, false, lt::settings_pack::upload_rate_limit);
+}
+
+void SessionManager::paceDialing()
+{
+    const int rate = SessionConfig::dialRate(m_dialWaiting + m_dialWaitingDirect, m_dialRate, m_dialCeiling);
+    if (rate == m_dialRate) return;
+    m_dialRate = rate;
+    // one router behind both sessions: a trickle is shared between them
+    const int each = m_direct && rate < m_dialCeiling ? std::max(1, rate / 2) : rate;
+    lt::settings_pack p;
+    p.set_int(lt::settings_pack::connection_speed, each);
+    m_session.apply_settings(p);
+    if (m_direct) m_direct->apply_settings(p);
 }
 
 std::pair<int, int> SessionManager::downloadLimitShares() const

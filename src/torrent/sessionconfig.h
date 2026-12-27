@@ -59,6 +59,14 @@ std::map<int, std::string> planContentLayout(int mode,
                                              const std::vector<std::string> &filePaths);
 
 AdvancedSettings loadAdvanced(const QSettings &s);
+// How many peers a second to dial, from how many attempts are still waiting.
+// Every attempt takes a slot in the router, and one that nobody answers holds
+// it for minutes: a library of old torrents kept hundreds waiting, and no
+// program on the computer could open a new connection. Full speed (`ceiling`,
+// the user's setting) while peers answer, a trickle once they pile up, and
+// back when the pile is gone. `current` is the rate in use now.
+int dialRate(int waiting, int current, int ceiling);
+
 void persistAdvanced(QSettings &s, const AdvancedSettings &a);
 void fillAdvancedPack(libtorrent::settings_pack &pack, const AdvancedSettings &a);
 

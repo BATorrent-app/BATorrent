@@ -6,6 +6,8 @@
 #include <QTcpServer>
 #include <QTemporaryDir>
 #include <QUdpSocket>
+#include <algorithm>
+#include <vector>
 
 TEST_CASE("listenInterfaces: dual-stack by default", "[sessionconfig]") {
     REQUIRE(SessionConfig::listenInterfaces(QStringLiteral("0.0.0.0"), 6881, false)
@@ -114,6 +116,31 @@ TEST_CASE("loadAdvanced: a zeroed block falls back to the defaults", "[sessionco
     REQUIRE(a.maxUploadsPerTorrent == -1);
     REQUIRE(a.diskIOWriteMode == 0);   // 0 is a real mode here
     s.clear();
+}
+
+// Hundreds of unanswered attempts filled the router's table, and nothing else on
+// the computer could open a connection while the app ran.
+TEST_CASE("dialRate: slows down when peers stop answering", "[sessionconfig]") {
+    REQUIRE(SessionConfig::dialRate(0, 30, 30) == 30);
+    REQUIRE(SessionConfig::dialRate(39, 30, 30) == 30);
+    REQUIRE(SessionConfig::dialRate(40, 30, 30) == 4);
+    REQUIRE(SessionConfig::dialRate(250, 30, 30) == 4);
+    REQUIRE(SessionConfig::dialRate(25, 4, 30) == 4);    // still draining
+    REQUIRE(SessionConfig::dialRate(10, 4, 30) == 30);
+    REQUIRE(SessionConfig::dialRate(250, 2, 2) == 2);    // never above the user's own
+
+    // A swarm where nobody answers, each attempt waiting 15 s.
+    int rate = 30, waiting = 0, dialed = 0, worst = 0;
+    std::vector<int> sent;
+    for (int s = 0; s < 240; ++s) {
+        rate = SessionConfig::dialRate(waiting, rate, 30);
+        sent.push_back(rate);
+        dialed += rate;
+        waiting += rate - (s >= 15 ? sent[size_t(s - 15)] : 0);
+        worst = std::max(worst, waiting);
+    }
+    REQUIRE(worst <= 120);
+    REQUIRE(dialed <= 240 * 6);   // 7200 at full speed
 }
 
 // A port the system refuses left the app with no socket: nothing downloaded,

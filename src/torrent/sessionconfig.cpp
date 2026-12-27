@@ -5,6 +5,7 @@
 #include "torrent/sessionconfig.h"
 #include "torrent/types.h"
 
+#include <algorithm>
 #include <libtorrent/settings_pack.hpp>
 #include <QRegularExpression>
 #include <QSettings>
@@ -206,6 +207,16 @@ AdvancedSettings loadAdvanced(const QSettings &s)
     if (a.maxConnectionsPerTorrent == 0) a.maxConnectionsPerTorrent = def.maxConnectionsPerTorrent;
     if (a.unchokeSlotsLimit == 0) a.unchokeSlotsLimit = def.unchokeSlotsLimit;
     return a;
+}
+
+int dialRate(int waiting, int current, int ceiling)
+{
+    // Measured on a home router: 4 a second never hurt it, 10 did in two minutes.
+    constexpr int kTrickle = 4, kPiledUp = 40, kCleared = 10;
+    const int trickle = std::min(kTrickle, ceiling);
+    if (waiting >= kPiledUp) return trickle;
+    if (waiting <= kCleared) return ceiling;
+    return current <= trickle ? trickle : ceiling;
 }
 
 void persistAdvanced(QSettings &s, const AdvancedSettings &a)

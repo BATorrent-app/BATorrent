@@ -14,6 +14,7 @@
 #include "services/platform/logger.h"
 #include "services/platform/translator.h"
 
+#include <libtorrent/session_stats.hpp>
 #include <libtorrent/torrent_info.hpp>
 #include <QString>
 #include <QSettings>
@@ -81,6 +82,11 @@ void SessionManager::dispatchAlert(lt::alert *a, bool fromDirect, std::set<lt::t
 {
       try {
         if (auto *su = lt::alert_cast<lt::state_update_alert>(a)) { onStateUpdate(su); return; }
+        if (auto *ss = lt::alert_cast<lt::session_stats_alert>(a)) {
+            static const int waiting = lt::find_metric_idx("peer.num_peers_half_open");
+            if (waiting >= 0) (fromDirect ? m_dialWaitingDirect : m_dialWaiting) = int(ss->counters()[waiting]);
+            return;
+        }
         // a magnet waiting in the Add window is only here for its metadata
         if (!m_staged.empty()) {
             if (auto *ta = dynamic_cast<lt::torrent_alert *>(a); ta && isStaged(ta->handle)) {

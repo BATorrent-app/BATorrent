@@ -165,9 +165,12 @@ void SessionManager::updateStats()
     // for getting rid of dozens of synchronous status() calls per second.
     m_session.post_torrent_updates();
     if (m_direct) m_direct->post_torrent_updates();
+    m_session.post_session_stats();   // answered in dispatchAlert, for paceDialing
+    if (m_direct) m_direct->post_session_stats();
     balanceRateLimits();
 
     processAlerts();
+    paceDialing();
     // daily usage history sample (cheap: cachedStatus sums), every 5s
     {
         static int statsTick = 0;
