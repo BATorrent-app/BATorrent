@@ -36,8 +36,6 @@
   "addon_err_same": "Bu bağlantı zaten kullanılıyor.",
   "addon_err_silent": "%1 yanıt vermedi. Birazdan tekrar dene.",
   "find_all_sources": "Tüm kaynaklar bir arada",
-  "find_in_list": "Bu listede ara: 1080p, dual, bir site…",
-  "find_no_words": "Bu listede o metin yok.",
   "find_addon_says": "%1 diyor ki: %2",
   "find_not_torrent": "%1 sonuç dışarıda bırakıldı: torrent değiller.",
   "find_not_torrent_1": "1 sonuç dışarıda bırakıldı: torrent değil.",

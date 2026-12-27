@@ -17,6 +17,7 @@ Item {
     property bool saved: false
     // { text } from OwnedIndex.stateOf(item), or null when it is not in the library
     property var owned: null
+    property color metaInk: Theme.t3
 
     // A game has no TMDB id: its lettering is Steam's, found the way the
     // HUB's library tiles find it.
@@ -123,7 +124,7 @@ Item {
             elide: Text.ElideRight
             textFormat: Text.StyledText
             font.pixelSize: 12; font.family: Theme.fontSans; font.features: Theme.tnum
-            color: Theme.t3
+            color: tile.metaInk
             text: {
                 i18n.language
                 var facts = []

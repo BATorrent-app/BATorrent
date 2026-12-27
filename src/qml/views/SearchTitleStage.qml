@@ -6,6 +6,7 @@
 // be got — a series' episodes, a film's or a game's releases. The flat table
 // it replaced is still one click away, under "All releases".
 import QtQuick
+import QtQuick.Layouts
 import "../theme"
 import "../widgets"
 
@@ -17,6 +18,17 @@ TitleStage {
     readonly property string kind: api ? (api.workType || "") : ""
 
     FindTitleLogic { id: logic }
+
+    // Beside the art and not under the releases: there it took half their room.
+    hasBelow: kind === "movie" && !!api && api.workCollection.length > 0
+    below: StageCollection {
+        Layout.fillWidth: true
+        pictures: root.height >= 700
+        label: (i18n.language, root.api && (root.api.workCollectionName || "").length > 0
+                ? root.api.workCollectionName : i18n.t("find_same_collection"))
+        items: root.api ? root.api.workCollection : []
+        onActivated: function (it) { if (root.api) root.api.openTitle(it) }
+    }
 
     onKindChanged: if (api) api.fetchWorkStills()
     Connections {

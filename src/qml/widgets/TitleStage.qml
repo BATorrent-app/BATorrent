@@ -25,6 +25,8 @@ Item {
     property var genres: []
     property int panelWidth: 520
     default property alias panel: panelHost.data
+    property alias below: belowHost.data      // under the credits
+    property bool hasBelow: false
 
     readonly property real panelX: width - panelWidth
     // The fade is drawn for a 1440px window; scaled so it always finishes
@@ -179,6 +181,7 @@ Item {
                 names: stage.genres
             }
         }
+        ColumnLayout { id: belowHost; Layout.fillWidth: true; visible: stage.hasBelow }
     }
 
     Item {

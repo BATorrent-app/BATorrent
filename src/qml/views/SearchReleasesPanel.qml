@@ -70,11 +70,12 @@ ColumnLayout {
 
     StageHeading {
         Layout.fillWidth: true
+        // an addon is its own heading; "All releases" is then in its menu
+        visible: panel.addon === null
         title: (i18n.language, i18n.t("find_releases"))
         linkText: (i18n.language, i18n.t("find_all_releases"))
         onLinkClicked: panel.sv.showAdvanced = true
         noteLead: StageSelect {
-            visible: panel.addon === null
             bare: true
             options: panel.sortOptions
             value: panel.sortKey
@@ -94,7 +95,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             implicitHeight: 34
-            fontSize: 13
+            fontSize: 14
             options: panel.addonList.map(function (a) {
                 return { value: a.url, label: a.count > 0 ? a.name + "  ·  " + a.count : a.name }
             }).concat([{ value: "all", label: (i18n.language, i18n.t("find_all_sources")) }])
@@ -124,6 +125,7 @@ ColumnLayout {
         url: panel.addon ? panel.addon.url : ""
         first: panel.addonList.length > 0 && panel.addonList[0].url === url
         onManageRequested: panel.sv.addonsRequested()
+        onAllRequested: panel.sv.showAdvanced = true
     }
     AddonConfigBar {
         Layout.fillWidth: true
@@ -193,23 +195,5 @@ ColumnLayout {
         isGame: panel.isGame
         rows: panel.rows
         sortKey: panel.sortKey
-    }
-
-    // The rest of the film's TMDB collection, in release order: the next one
-    // is a click away. Not there for a film of none.
-    PosterShelf {
-        Layout.fillWidth: true
-        Layout.topMargin: 18
-        // the shelf keeps the HUB's inset; here it lines up with "Releases"
-        Layout.leftMargin: 8 - Theme.sp5
-        Layout.rightMargin: 8 - Theme.sp5
-        visible: !panel.isGame && items.length > 0
-        landscape: true
-        showSeeAll: false
-        label: (i18n.language, panel.sv.api && panel.sv.api.workCollectionName.length > 0
-                ? panel.sv.api.workCollectionName : i18n.t("find_same_collection"))
-        items: panel.sv.api ? panel.sv.api.workCollection : []
-        flickH: 100000   // always in view: it sits at the foot of a page that does not scroll
-        onActivated: function (it) { if (panel.sv.api) panel.sv.api.openTitle(it) }
     }
 }

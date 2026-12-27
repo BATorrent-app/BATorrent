@@ -49,6 +49,7 @@ Item {
     }
 
     Component { id: comp; SearchAddonReleases { anchors.fill: parent; sv: svStub; logic: logicStub } }
+    Component { id: stripComp; StageCollection { width: 500; label: "All of it"; items: [{ title: "One", type: "movie" }, { title: "Two & a half", type: "movie" }] } }
     Component { id: barComp; AddonConfigBar { width: 500; api: addonsStub; onStage: true } }
 
     TestCase {
@@ -71,17 +72,16 @@ Item {
             return out
         }
 
-        function test_everyLineAsTheAddonWroteIt() {
+        function test_everyWordOfTheAddon() {
             var r = rowsOf(make(a("a")))
             compare(r.length, 2)
             compare(findChild(r[0], "head").text, "Os Vingadores 1080p Dublado")
-            compare(findChild(r[0], "label").text, "1080p")
-            compare(findChild(r[0], "rest").text, "seeds 105 / 2.46 GB / BluDV")
+            compare(findChild(r[0], "facts").text, "1080p\u2003seeds 105 / 2.46 GB / BluDV")
             r = rowsOf(make(a("b")))
-            compare(findChild(r[0], "rest").text, "51 GiB 12 seeders\nEN PT")
+            compare(findChild(r[0], "facts").text, "[P2P] B 2160p\u200351 GiB 12 seeders\u2003EN PT")
             r = rowsOf(make(a("c")))
             compare(findChild(r[0], "head").text, "DUBLADO MKV")
-            verify(!findChild(r[0], "rest").visible)
+            verify(!findChild(r[0], "facts").visible)
         }
         function test_aLongRowIsNotCut() {
             var words = "A.Release.Name." + "x".repeat(200) + "\n" + "GB / PT / ".repeat(40)
@@ -89,8 +89,8 @@ Item {
             apiStub.lists = { a: [{ hash: "h1", label: "", text: words }] }
             var r = rowsOf(make(a("a")))[0]
             verify(!findChild(r, "head").truncated)
-            verify(!findChild(r, "rest").truncated)
-            verify(r.height >= findChild(r, "head").height + findChild(r, "rest").height)
+            verify(!findChild(r, "facts").truncated)
+            verify(r.height >= findChild(r, "head").height + findChild(r, "facts").height)
             apiStub.lists = lists
         }
         function test_theActionsReachTheTorrent() {
@@ -103,19 +103,45 @@ Item {
             l.act("activateResult", "gone")   // not on the page: nothing, not the first row
             compare(apiStub.calls.length, 3)
         }
-        function test_wordsTyped() {
-            var l = make(a("a"))
-            l.find = "bludv  1080P"
-            compare(l.shown.map(function (r) { return r.hash }), ["h1"])
-            l.find = "nothing"
-            compare(findChild(l, "nothing").text, "find_no_words")
+        // The same facts as Torrentio, Meteor and Comet write them.
+        function test_picturesBecomeWords() {
+            var t = function (k) { return k === "find_rel_seeds_1" ? "1 seed" : "%1 seeds" }, g = "\u2003"
+            var r = logicStub.addonRow({ label: "4k DV | HDR", text:
+                "A.Film.2160p\n\uD83D\uDC64 35 \uD83D\uDCBE 65.4 GB \u2699\uFE0F TorrentGalaxy\nMulti Audio / \uD83C\uDDEC\uD83C\uDDE7 / \uD83C\uDDF5\uD83C\uDDF9" }, t)
+            compare(r.name, "A.Film.2160p")
+            compare(r.facts, "4k DV | HDR" + g + "35 seeds" + g + "65.4 GB" + g + "TorrentGalaxy")
+            compare(r.langs, "Multi Audio, GB, PT")
+            r = logicStub.addonRow({ label: "[P2P] Meteor 2160p", text:
+                "\uD83D\uDCC4 A Film.mkv\n\uD83D\uDCFA 2160p | remux\n\uD83D\uDCBE 51.00 GiB   \uD83D\uDC65 1 seeders   \u2699\uFE0F FraMeSToR" }, t)
+            compare(r.name, "A Film.mkv")
+            compare(r.facts, "[P2P] Meteor 2160p" + g + "2160p | remux" + g + "51.00 GiB" + g + "1 seeders" + g + "FraMeSToR")
+            compare(r.langs, "")
+            r = logicStub.addonRow({ label: "[TORRENT\uD83E\uDDF2] Comet 2160p", text:
+                "\uD83D\uDCC4 A.mkv\n\uD83D\uDCF9 DV \u2022 HDR | \uD83D\uDD0A TrueHD\n\uD83D\uDC64 1 \uD83D\uDCBE 48.1 GB" }, t)
+            compare(r.facts, "[TORRENT] Comet 2160p" + g + "DV \u2022 HDR" + g + "TrueHD" + g + "1 seed" + g + "48.1 GB")
+            // nothing to replace, nothing changed
+            compare(logicStub.plainWords("\u041C\u0441\u0442 / A [2012] caf\u00E9 5.1", t), "\u041C\u0441\u0442 / A [2012] caf\u00E9 5.1")
+        }
+        function test_theCollectionIsReachableInAShortWindow() {
+            var c = createTemporaryObject(stripComp, root)
+            var got = []
+            c.activated.connect(function (it) { got.push(it.title) })
+            verify(findChild(c, "collectionTiles").visible)
+            compare(findChild(c, "collectionTiles").count, 2)
+            c.pictures = false
+            verify(!findChild(c, "collectionTiles").visible)
+            verify(findChild(c, "collectionNames").text.indexOf("Two &amp; a half") > 0)
+            findChild(c, "collectionNames").linkActivated("1")
+            compare(got, ["Two & a half"])
+            c.items = []
+            verify(!c.visible)
         }
         function test_whatAnEmptyListSays() {
             var t = function (k) { return k + (k === "addon_err_silent" ? " %1" : k === "find_addon_says" ? " %1 %2" : "") }
-            compare(logicStub.addonNotice(a("z", { state: "asking" }), 0, t), "search_searching2")
-            compare(logicStub.addonNotice(a("z", { state: "failed" }), 0, t), "addon_err_silent Z")
-            compare(logicStub.addonNotice(a("z", { says: "set me up" }), 0, t), "find_addon_says Z set me up")
-            compare(logicStub.addonNotice(a("z"), 0, t), "find_no_releases")
+            compare(logicStub.addonNotice(a("z", { state: "asking" }), t), "search_searching2")
+            compare(logicStub.addonNotice(a("z", { state: "failed" }), t), "addon_err_silent Z")
+            compare(logicStub.addonNotice(a("z", { says: "set me up" }), t), "find_addon_says Z set me up")
+            compare(logicStub.addonNotice(a("z"), t), "find_no_releases")
         }
         function test_whichAddonThePageOpensOn() {
             var none = a("none", { count: 0 }), down = a("down", { count: 0, state: "failed" })

@@ -36,8 +36,6 @@
   "addon_err_same": "そのリンクはすでに使用中です。",
   "addon_err_silent": "%1 が応答しませんでした。少し待ってからもう一度お試しください。",
   "find_all_sources": "すべてのソースをまとめて表示",
-  "find_in_list": "このリストを検索: 1080p、dual、サイト名…",
-  "find_no_words": "このリストにその文字列はありません。",
   "find_addon_says": "%1 からのメッセージ: %2",
   "find_not_torrent": "%1 件の結果を除外しました（torrent ではありません）。",
   "find_not_torrent_1": "1 件の結果を除外しました（torrent ではありません）。",

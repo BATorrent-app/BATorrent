@@ -36,8 +36,6 @@
   "addon_err_same": "Ten link jest już używany.",
   "addon_err_silent": "%1 nie odpowiada. Spróbuj ponownie za chwilę.",
   "find_all_sources": "Wszystkie źródła razem",
-  "find_in_list": "Szukaj na tej liście: 1080p, dual, strona…",
-  "find_no_words": "Nic na tej liście nie zawiera tego tekstu.",
   "find_addon_says": "%1 informuje: %2",
   "find_not_torrent": "Pominięte wyniki: %1. To nie są torrenty.",
   "find_not_torrent_1": "Pominięto 1 wynik: to nie jest torrent.",

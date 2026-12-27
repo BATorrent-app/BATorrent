@@ -2,8 +2,8 @@
 // Copyright (c) 2024-2026 Mateus Cruz
 // See LICENSE file for details
 
-// One torrent as its addon wrote it: every line, whole. The first is only set
-// in a stronger ink; what each line says is for the reader.
+// One torrent as its addon wrote it, whole: its name, what it says of it, and
+// the languages it lists.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
@@ -11,18 +11,15 @@ import "../theme"
 
 Rectangle {
     id: row
-    property string label
-    property string words
+    property string head
+    property string facts
+    property string langs
     property bool added: false
     property bool canWatch: true
     signal addRequested()
     signal watchRequested()
     signal openRequested()
     signal menuRequested()
-
-    readonly property int cut: words.indexOf("\n")
-    readonly property string head: cut < 0 ? words : words.slice(0, cut)
-    readonly property string rest: cut < 0 ? "" : words.slice(cut + 1)
 
     implicitHeight: Math.max(48, lines.implicitHeight + 20)
     radius: Theme.rad(6)
@@ -85,8 +82,8 @@ Rectangle {
             Layout.alignment: Qt.AlignTop
             spacing: 3
             Words { objectName: "head"; text: row.head; color: Theme.stageT1; font.pixelSize: 13; font.weight: Font.Medium }
-            Words { objectName: "label"; text: row.label; color: Theme.stageT2; font.pixelSize: 12 }
-            Words { objectName: "rest"; text: row.rest; color: Theme.stageT2; font.pixelSize: 12; lineHeight: 1.15 }
+            Words { objectName: "facts"; text: row.facts; color: Theme.stageT2; font.pixelSize: 12; font.features: Theme.tnum }
+            Words { objectName: "langs"; text: row.langs; color: Theme.stageT4; font.pixelSize: 12 }
         }
         Act {
             visible: row.canWatch

@@ -141,23 +141,50 @@ QtObject {
         return null
     }
 
-    // Rows of an addon holding every word typed, wherever it wrote them.
-    function withWords(rows, typed) {
-        var words = (typed || "").toLowerCase().split(/\s+/).filter(function (w) { return w.length > 0 })
-        if (words.length === 0) return rows
-        return rows.filter(function (r) {
-            var said = (r.label + "\n" + r.text).toLowerCase()
-            return words.every(function (w) { return said.indexOf(w) >= 0 })
-        })
+    // An addon's text without its pictograms. Which line means what is still
+    // for the reader: a person before a number becomes the word, a flag its two
+    // letters, and any other picture the space it stood for.
+    function plainWords(text, tr) {
+        var gap = "\u2003"
+        var pic = "(?:[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF])[\uFE0F\u200D]*"
+        return (text || "").split("\n").map(function (line) {
+            var flags = 0
+            line = line.replace(/\uD83C([\uDDE6-\uDDFF])\uD83C([\uDDE6-\uDDFF])/g, function (m, a, b) {
+                flags++
+                return String.fromCharCode(a.charCodeAt(0) - 0xDDE6 + 65, b.charCodeAt(0) - 0xDDE6 + 65)
+            })
+            if (flags > 0) line = line.replace(/\s*\/\s*/g, ", ")
+            line = line.replace(/(?:\uD83D[\uDC64\uDC65]|\uD83C\uDF31)\uFE0F?\s*(\d+)\b(?!\s*(?:seed|peer))/gi, function (m, n) {
+                return gap + (n === "1" ? tr("find_rel_seeds_1") : tr("find_rel_seeds").replace("%1", n)) + gap
+            })
+            line = line.replace(new RegExp("\\s*\\|?\\s*(?:" + pic + ")+\\s*", "g"), gap)
+            return line.replace(/\s*\u2003\s*/g, gap).replace(/\u2003(?=[\])])/g, "")
+                       .replace(/([\[(])\u2003/g, "$1").trim()
+        }).filter(function (l) { return l.length > 0 }).join("\n")
     }
 
-    // What an addon's empty list says. `total` is what it has before the words typed.
-    function addonNotice(addon, total, tr) {
+    // The same in the three inks of a row: the name, the facts run together,
+    // and the languages (a line of flags) on their own.
+    function addonRow(r, tr) {
+        var name = "", facts = [], langs = []
+        var lines = (r.text || "").split("\n")
+        for (var i = 0; i < lines.length; i++) {
+            var plain = plainWords(lines[i], tr)
+            if (plain.length === 0) continue
+            if (name.length === 0) name = plain
+            else if (/\uD83C[\uDDE6-\uDDFF]/.test(lines[i])) langs.push(plain)
+            else facts.push(plain)
+        }
+        var label = plainWords(r.label, tr)
+        return { name: name, facts: (label.length > 0 ? [label] : []).concat(facts).join("\u2003"), langs: langs.join("\n") }
+    }
+
+    // What an addon's empty list says.
+    function addonNotice(addon, tr) {
         if (!addon) return ""
-        if (total > 0) return tr("find_no_words")
         if (addon.state === "asking") return tr("search_searching2")
         if (addon.state === "failed") return tr("addon_err_silent").arg(addon.name)
-        if ((addon.says || "").length > 0) return tr("find_addon_says").arg(addon.name).arg(addon.says)
+        if ((addon.says || "").length > 0) return tr("find_addon_says").arg(addon.name).arg(plainWords(addon.says, tr))
         return tr("find_no_releases")
     }
 

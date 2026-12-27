@@ -3,7 +3,7 @@
 // See LICENSE file for details
 
 // A film's torrents from one addon, in the addon's order and words. What the
-// list should lead with is set up in the addon, not here: this only finds text.
+// list should lead with is set up in the addon, not here.
 import QtQuick
 import QtQuick.Layouts
 import "../theme"
@@ -14,10 +14,8 @@ ColumnLayout {
     required property var sv
     required property var logic
     property var addon: null        // one of api.filmAddons
-    property string find: ""
 
     readonly property var rows: addon && sv.api ? sv.api.filmAddonRows(addon.url) : []
-    readonly property var shown: logic.withWords(rows, find)
 
     spacing: 0
 
@@ -30,18 +28,6 @@ ColumnLayout {
         else sv.api[name](i)
     }
 
-    TFld {
-        id: field
-        Layout.fillWidth: true
-        Layout.leftMargin: 8
-        Layout.rightMargin: 8
-        Layout.bottomMargin: 10
-        visible: list.rows.length > 0
-        icon: "qrc:/icons/search.svg"
-        clearable: true
-        placeholder: (i18n.language, i18n.t("find_in_list"))
-        onTextChanged: list.find = text
-    }
     Text {
         objectName: "leftOut"
         Layout.fillWidth: true
@@ -74,7 +60,7 @@ ColumnLayout {
         topMargin: 6
         bottomMargin: 20
         boundsBehavior: Flickable.StopAtBounds
-        model: list.shown
+        model: list.rows
         WheelScroller { flick: view }
 
         Text {
@@ -86,7 +72,7 @@ ColumnLayout {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             textFormat: Text.PlainText
-            text: (i18n.language, list.logic.addonNotice(list.addon, list.rows.length, i18n.t))
+            text: (i18n.language, list.logic.addonNotice(list.addon, i18n.t))
             color: Theme.stageT4
             font.pixelSize: 13
             font.family: Theme.fontSans
@@ -94,9 +80,11 @@ ColumnLayout {
 
         delegate: AddonStreamRow {
             required property var modelData
+            readonly property var said: (i18n.language, list.logic.addonRow(modelData, function (k) { return i18n.t(k) }))
             width: view.width
-            label: modelData.label
-            words: modelData.text
+            head: said.name
+            facts: said.facts
+            langs: said.langs
             added: list.sv.wasAdded({ coverHash: modelData.hash })
             onAddRequested: list.act("activateResult", modelData.hash)
             onWatchRequested: list.act("addAndWatch", modelData.hash)
