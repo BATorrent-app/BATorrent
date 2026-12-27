@@ -571,9 +571,11 @@ jobs:
           sentry-cli debug-files upload build/Release build/third_party/libtorrent
 
   build-macos:
-    # macos-15 (Sequoia) dropped the legacy AGL framework that Qt 6.7 still links
-    # against → "ld: framework 'AGL' not found". Pin to macos-14 (Sonoma) which has it.
-    runs-on: macos-14
+    # GitHub retired macos-14, the last image whose SDK had the AGL framework
+    # Qt 6.7 asks the linker for. Nothing uses it: the configure step below
+    # names OpenGL in its place (WrapOpenGL_AGL).
+    # It also keeps the app opening on macOS 14, not only on the runner's own.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -644,6 +646,8 @@ jobs:
             -DBAT_LIBTORRENT_SOURCE=ON \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_PREFIX_PATH="$(brew --prefix boost);$(brew --prefix openssl)" \
+            -DWrapOpenGL_AGL:STRING="-framework OpenGL" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
             ${SENTRY_CMAKE_ARGS:-}
           cmake --build build
 
