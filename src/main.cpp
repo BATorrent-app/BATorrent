@@ -73,6 +73,10 @@ int main(int argc, char *argv[])
         SingleInstance::forwardToRunning(SingleInstance::quitMessage());
         return 0;
     }
+    // The same goes for a second launch: with the log open first, it found the
+    // running app's session unclosed and wrote it down as a crash (#39).
+    if (SingleInstance::forwardToRunning(SingleInstance::collectTorrentArgs(app.arguments())))
+        return 0;
 
     const bool debugFlag = app.arguments().contains("--debug")
                         || app.arguments().contains("-d");
@@ -92,9 +96,6 @@ int main(int argc, char *argv[])
     }
     AppRuntime::installQtMessageHandler();
     AppRuntime::runStartupMigrations();
-
-    if (SingleInstance::forwardToRunning(SingleInstance::collectTorrentArgs(app.arguments())))
-        return 0;
 
     SingleInstance instance;
     instance.claim(&app);

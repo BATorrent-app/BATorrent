@@ -88,3 +88,22 @@ TEST_CASE("an append file survives being renamed under it", "[logger]")
     REQUIRE(cur.open(QIODevice::ReadOnly));
     REQUIRE(cur.readAll() == "after\n");
 }
+
+// A second launch only hands its files to the running app. When it opened the
+// log first, it read the running session as a crash and wrote that down (#39).
+// main() cannot be called from here, so this holds the order of its lines.
+TEST_CASE("a second launch leaves before it touches the log", "[logger]")
+{
+    QFile f(QStringLiteral(BAT_SOURCE_DIR "/src/main.cpp"));
+    REQUIRE(f.open(QIODevice::ReadOnly));
+    const QByteArray src = f.readAll();
+    const auto forward = src.indexOf("SingleInstance::forwardToRunning(SingleInstance::collectTorrentArgs");
+    REQUIRE(forward >= 0);
+    for (const char *after : { "Logger::instance().init()", "CrashHandler::install(",
+                               "AppRuntime::initSentry(", "AppRuntime::runStartupMigrations()" }) {
+        INFO(after);
+        const auto at = src.indexOf(after);
+        REQUIRE(at >= 0);
+        REQUIRE(forward < at);
+    }
+}
