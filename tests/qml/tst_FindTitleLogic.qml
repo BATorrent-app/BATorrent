@@ -315,14 +315,25 @@ TestCase {
 
     function test_everyRowAnswersWhetherItIsDubbed() {
         function label(o) { var l = logic.dubLabel(rel(o), "PT-BR", tr); return l.tone + " " + l.text }
-        compare(label({ audioMode: "dub" }), "dub search_audio_dub(%1)")
-        compare(label({ audioMode: "dub", ownAudio: true }), "dub find_rel_audio(PT-BR)")   // a Brazilian film is no dub
-        compare(label({ audioMode: "maybe" }), "maybe search_audio_maybe(%1)")
-        compare(label({ audioMode: "sub" }), "sub search_audio_sub(%1)")
-        compare(label({}), "none find_rel_no_sign(PT-BR)")
+        compare(label({ audioMode: "dub" }), "dub find_rel_dub(português)")
+        compare(label({ audioMode: "dub", ownAudio: true }), "dub find_rel_dub(português)")   // a Brazilian film's own audio
+        compare(label({ audioMode: "maybe" }), "maybe find_rel_maybe(português)")
+        compare(label({ audioMode: "sub" }), "sub find_rel_sub(português)")
+        compare(label({}), "none find_rel_no_sign(português)")
         compare(logic.dubLabel(rel({ audioMode: "dub" }), "", tr), null)   // in English there is no question
-        compare(logic.langBits(rel({ audioMode: "maybe" }), "PT-BR", tr, true)[0].text, "find_rel_maybe(PT-BR)")
-        compare(logic.langBits(rel({}), "PT-BR", tr, true)[0].text, "find_rel_no_sign(PT-BR)")
+        compare(logic.langBits(rel({ audioMode: "maybe" }), "PT-BR", tr, true)[0].text, "find_rel_maybe(português)")
+        compare(logic.langBits(rel({}), "PT-BR", tr, true)[0].text, "find_rel_no_sign(português)")
+        // the badge says the language, so the small line doesn't again
+        compare(logic.metaLine(rel({ provider: "P", langs: ["PT", "EN"] }), tr, "PT-BR"), "P  ·  EN")
+        compare(logic.langName("ES"), "español")
+        compare(logic.langName(""), "")
+    }
+
+    function test_seedsAreSaidInWords() {
+        compare(logic.seedsText(rel({ seedsN: 5, seeds: "5" }), tr), "find_rel_seeds(5)")
+        compare(logic.seedsText(rel({ seedsN: 1, seeds: "1" }), tr), "find_rel_seeds_1(%1)")
+        compare(logic.seedsText(rel({ seeds: "0" }), tr), "state_s_no_seeds(%1)")
+        compare(logic.seedsText(rel({ fromAddon: true }), tr), "find_rel_seeds(?)")   // not said is not none
     }
 
     function test_nothingDubbedIsSaidOnceEveryoneAnswered() {
@@ -399,7 +410,7 @@ TestCase {
         var bits = logic.langBits(rel({ name: "Show S01E01 DUAL 1080p", audioMode: "dub", langs: ["PT", "EN"], codec: "x264" }),
                                   "PT-BR", tr)
         compare(bits[0].mine, true)
-        compare(bits[0].text, "find_rel_dub_sub(PT-BR)")
+        compare(bits[0].text, "find_rel_dub_sub(português)")
         compare(bits[1].text, "find_rel_audio(EN)")
         compare(bits[2].text, "H.264")
         // no data, no text
@@ -407,7 +418,7 @@ TestCase {
         // named PT-BR without dub or sub: still yours, and said so
         bits = logic.langBits(rel({ name: "Loki.S02E01.1080p.WEB-DL.PT-BR", langs: ["PT"], native: true }), "PT-BR", tr)
         compare(bits.length, 1)
-        compare(bits[0].text, "find_rel_audio(PT-BR)")
+        compare(bits[0].text, "find_rel_dub(português)")
         compare(bits[0].mine, true)
     }
 

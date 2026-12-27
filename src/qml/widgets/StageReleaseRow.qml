@@ -3,7 +3,7 @@
 // See LICENSE file for details
 
 // One release beside a title's art, in two short lines: what it is and where
-// it is from on the left, how healthy and how big on the right. Dense on
+// it is from on the left, how big and how seeded on the right. Dense on
 // purpose: the choice is between a dozen of these, not two.
 import QtQuick
 import QtQuick.Layouts
@@ -19,19 +19,50 @@ Rectangle {
     property string meta
     property string warnBadge       // a trust warning, already translated
     property bool best: false
-    property string dubText         // "Dubbed", "Maybe dubbed", "Subtitled"; "" says nothing
+    property string dubText         // "Audio in português", "Maybe in...", "Subtitles in..."; "" says nothing
     property string dubTone         // "dub" is filled, "maybe" and "sub" are outlined
-    property bool seedsUnknown: false   // the source does not say: not the same as nobody
     property string sizeText
     property bool sizeWarn: false
-    property int seedsN: 0
-    property color seedColor: Theme.stageT4
-    property real seedFill: 0
+    // In words and in grey. A bar with traffic-light colors made every dub look
+    // broken: five seeds are few, and they are enough.
+    property string seedsText
+    property bool seeded: true
     property bool added: false
     property bool canWatch: false
     signal addRequested()
     signal watchRequested()
     signal openRequested()
+
+    component Badge: Rectangle {
+        id: badge
+        property alias text: badgeTxt.text
+        property string icon
+        property int size: 10
+        property color ink: Theme.stageT2
+        property color fill: "transparent"
+        property color edge: "transparent"
+        Layout.preferredHeight: size + 6
+        Layout.preferredWidth: badgeIn.implicitWidth + 12
+        radius: Theme.rad(8)
+        color: fill
+        border.width: 1
+        border.color: edge
+        Row {
+            id: badgeIn
+            anchors.centerIn: parent
+            spacing: 4
+            IconImg {
+                visible: badge.icon.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                src: badge.icon; tint: badge.ink; s: badge.size
+            }
+            Text {
+                id: badgeTxt
+                color: badge.ink
+                font.pixelSize: badge.size; font.weight: Font.DemiBold; font.family: Theme.fontSans
+            }
+        }
+    }
 
     implicitHeight: 58
     radius: Theme.rad(6)
@@ -84,37 +115,11 @@ Rectangle {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                component Badge: Rectangle {
-                    property alias text: badgeTxt.text
-                    property color ink: Theme.stageT2
-                    property color fill: "transparent"
-                    property color edge: "transparent"
-                    Layout.preferredHeight: 16
-                    Layout.preferredWidth: badgeTxt.implicitWidth + 12
-                    radius: Theme.rad(8)
-                    color: fill
-                    border.width: 1
-                    border.color: edge
-                    Text {
-                        id: badgeTxt
-                        anchors.centerIn: parent
-                        color: parent.ink
-                        font.pixelSize: 10; font.weight: Font.DemiBold; font.family: Theme.fontSans
-                    }
-                }
                 Badge {
                     visible: row.best
                     text: "★ " + (i18n.language, i18n.t("find_best_pick"))
                     ink: Theme.accentText
                     fill: Theme.accentTint
-                }
-                Badge {
-                    objectName: "dubBadge"
-                    visible: row.dubText.length > 0
-                    text: row.dubText
-                    ink: row.dubTone === "dub" ? Theme.grn : row.dubTone === "maybe" ? Theme.stageT1 : Theme.stageT2
-                    fill: row.dubTone === "dub" ? Qt.rgba(Theme.grn.r, Theme.grn.g, Theme.grn.b, 0.14) : "transparent"
-                    edge: row.dubTone === "dub" ? "transparent" : row.dubTone === "maybe" ? Theme.stageEdge : Theme.stageHair
                 }
                 Badge {
                     visible: row.warnBadge.length > 0
@@ -131,13 +136,28 @@ Rectangle {
                     elide: Text.ElideRight
                 }
             }
-            Text {
+            RowLayout {
                 Layout.fillWidth: true
-                text: row.meta
-                color: Theme.stageT4
-                font.pixelSize: 11
-                font.family: Theme.fontSans
-                elide: Text.ElideRight
+                spacing: 7
+                // The language leads the line: it is what the row is chosen by.
+                Badge {
+                    objectName: "dubBadge"
+                    visible: row.dubText.length > 0
+                    icon: row.dubTone === "sub" ? "qrc:/icons/subtitles.svg" : "qrc:/icons/volume.svg"
+                    text: row.dubText
+                    size: 11
+                    ink: row.dubTone === "dub" ? Theme.grn : row.dubTone === "maybe" ? Theme.stageT1 : Theme.stageT2
+                    fill: row.dubTone === "dub" ? Qt.rgba(Theme.grn.r, Theme.grn.g, Theme.grn.b, 0.14) : "transparent"
+                    edge: row.dubTone === "dub" ? "transparent" : row.dubTone === "maybe" ? Theme.stageEdge : Theme.stageHair
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: row.meta
+                    color: Theme.stageT4
+                    font.pixelSize: 11
+                    font.family: Theme.fontSans
+                    elide: Text.ElideRight
+                }
             }
         }
 
@@ -145,32 +165,17 @@ Rectangle {
             Layout.preferredWidth: 76
             Layout.minimumWidth: 76
             spacing: 4
-            RowLayout {
-                Layout.alignment: Qt.AlignRight
-                spacing: 7
-                Rectangle {
-                    Layout.preferredWidth: 36
-                    Layout.preferredHeight: 3
-                    radius: Theme.rad(2)
-                    color: Qt.rgba(1, 1, 1, 0.06)
-                    Rectangle {
-                        height: parent.height
-                        width: parent.width * row.seedFill
-                        radius: Theme.rad(2)
-                        color: row.seedColor
-                    }
-                }
-                Text {
-                    text: row.seedsUnknown ? "?" : row.seedsN
-                    color: row.seedColor
-                    font.pixelSize: 12; font.weight: Font.DemiBold
-                    font.family: Theme.fontSans; font.features: Theme.tnum
-                }
-            }
             Text {
                 Layout.alignment: Qt.AlignRight
                 text: row.sizeText
-                color: row.sizeWarn ? Theme.warn : Theme.stageT2
+                color: row.sizeWarn ? Theme.warn : Theme.stageT1
+                font.pixelSize: 12; font.weight: Font.DemiBold; font.family: Theme.fontSans; font.features: Theme.tnum
+            }
+            Text {
+                objectName: "seedsText"
+                Layout.alignment: Qt.AlignRight
+                text: row.seedsText
+                color: row.seeded ? Theme.stageT2 : Theme.stageT4
                 font.pixelSize: 11; font.family: Theme.fontSans; font.features: Theme.tnum
             }
         }

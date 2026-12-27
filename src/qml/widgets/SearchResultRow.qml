@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../theme"
+import "ReleaseRules.js" as Rules
 
 Rectangle {
     id: row
@@ -132,8 +133,9 @@ Rectangle {
                 TChip {
                     readonly property string mode: row.modelData.audioMode || "original"
                     visible: mode !== "original"
-                    text: (i18n.language, i18n.t(mode === "dub" ? "search_audio_dub"
-                                                 : mode === "maybe" ? "search_audio_maybe" : "search_audio_sub"))
+                    text: (i18n.language, i18n.t(mode === "dub" ? "find_rel_dub"
+                                                 : mode === "maybe" ? "find_rel_maybe" : "find_rel_sub"))
+                          .arg(Rules.langName(row.sv.api ? row.sv.api.dubTag : ""))
                     clickable: true
                     red: row.sv.audioModeFilter === mode
                     onClicked: row.sv.audioModeFilter = (row.sv.audioModeFilter === mode ? "" : mode)

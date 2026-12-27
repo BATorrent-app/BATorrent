@@ -6,8 +6,8 @@
 // a name made from what it is ("BluRay · 5.1"), the language line with the
 // person's own language strong, then where it comes from and the torrent's
 // own name, small, so a source you trust can be told apart. Then size and
-// seeds on the right. Seeds are a neutral bar; under 30 they turn orange and
-// say "few seeds". A release that doesn't fit says how much is missing.
+// seeds on the right, the seeds in plain grey words: few is normal for a dub,
+// and orange on every one said "broken". A release that doesn't fit says how much is missing.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -23,9 +23,7 @@ Rectangle {
     property string extra              // "8 episodes", after the language line
     property string origin             // "Torrentio · Comando": who found it, on the last line
     property string sizeText
-    property int seedsN: 0
-    property real seedFill: 0
-    property bool fewSeeds: false
+    property string seedsText
     property bool deadBefore: false    // it never opened here: said instead of its seeds
     property string shortBy: ""        // "4,1 GB" when it doesn't fit
     property bool canWatch: false
@@ -123,30 +121,16 @@ Rectangle {
                 color: Theme.stageT1
                 font.pixelSize: 14; font.weight: Font.DemiBold; font.family: Theme.fontSans; font.features: Theme.tnum
             }
-            Row {
+            Text {
                 Layout.alignment: Qt.AlignRight
-                spacing: 7
-                Rectangle {
-                    visible: row.shortBy.length === 0
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 34; height: 2; radius: 1
-                    color: Theme.stageHair
-                    Rectangle {
-                        width: Math.max(2, parent.width * row.seedFill); height: parent.height; radius: 1
-                        color: row.fewSeeds || row.deadBefore ? Theme.warn : Theme.stageT1
-                    }
+                text: {
+                    i18n.language
+                    if (row.shortBy.length > 0) return i18n.t("find_rel_short").arg(row.shortBy)
+                    if (row.deadBefore) return i18n.t("find_rel_dead_before")
+                    return row.seedsText
                 }
-                Text {
-                    text: {
-                        i18n.language
-                        if (row.shortBy.length > 0) return i18n.t("find_rel_short").arg(row.shortBy)
-                        if (row.deadBefore) return i18n.t("find_rel_dead_before")
-                        return row.fewSeeds ? i18n.t("find_rel_few_seeds").arg(row.seedsN)
-                                            : i18n.t("find_rel_seeds").arg(row.seedsN)
-                    }
-                    color: row.shortBy.length > 0 || row.fewSeeds || row.deadBefore ? Theme.warn : Theme.stageMuted
-                    font.pixelSize: 12; font.family: Theme.fontSans; font.features: Theme.tnum
-                }
+                color: row.shortBy.length > 0 || row.deadBefore ? Theme.warn : Theme.stageMuted
+                font.pixelSize: 12; font.family: Theme.fontSans; font.features: Theme.tnum
             }
         }
 

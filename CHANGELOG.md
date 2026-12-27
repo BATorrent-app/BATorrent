@@ -35,9 +35,9 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
   prefer (1080p unless you change it). Each row says which addon and site it
   came from, and a release that never opened goes to the bottom and says so.
 - **Find tells you what is dubbed.** With the app in another language than
-  English, each release says whether it is dubbed in yours, maybe dubbed,
-  subtitled, or gives no sign of it. Dubbed ones come first, "Dubbed only"
-  hides the rest, and when there is none the page says so and names the
+  English, each release names its audio: in yours, maybe in yours, subtitled,
+  or no sign of it. Those in yours come first, one switch hides the rest,
+  and when there is none the page says so and names the
   sources that did not answer. For Brazilian Portuguese it also reads two new
   sources, torrent-indexer and Mico-Leão Dublado.
 - **Collections.** Films of one TMDB collection sit together in the library,

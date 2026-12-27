@@ -166,7 +166,7 @@ ColumnLayout {
             spacing: 10
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: (i18n.language, i18n.t("find_only_dubbed"))
+                text: (i18n.language, i18n.t("find_only_dubbed")).arg(src.logic.langName(src.dubTag))
                 color: Theme.stageT1; font.pixelSize: 14; font.family: Theme.fontSans
             }
             TToggle {
@@ -243,9 +243,7 @@ ColumnLayout {
                     recommended: r._idx === src.bestIdx
                     langBits: (i18n.language, src.logic.langBits(r, src.myTag, i18n.t, src.dubTag.length > 0))
                     sizeText: r.sizeStr || ""
-                    seedsN: r.seedsN || 0
-                    seedFill: src.logic.seedFillOf(r.seedsN || 0)
-                    fewSeeds: src.logic.hasFewSeeds(r)
+                    seedsText: (i18n.language, src.logic.seedsText(r, i18n.t))
                     deadBefore: r.deadBefore === true
                     shortBy: fit.fits ? "" : src.sv.fmtSize(fit.short)
                     // a season pack says how many episodes it holds (a span of seasons doesn't know)

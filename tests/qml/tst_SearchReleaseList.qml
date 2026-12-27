@@ -5,6 +5,7 @@
 import QtQuick
 import QtTest
 import "qrc:/src/qml/views"
+import "qrc:/src/qml/theme"
 
 Item {
     id: root
@@ -31,8 +32,6 @@ Item {
         function canWatch(r) { return false }
         function wasAdded(r) { return false }
         function openDetail(r) {}
-        function seedColor(n) { return "white" }
-        function seedFill(n) { return 0 }
     }
 
     function row(name, mode, more) {
@@ -79,6 +78,15 @@ Item {
             compare(findChild(l, "dubNotice").visible, false)
             l.onlyDub = true
             compare(l.shown.length, 1)
+        }
+
+        // A dub with few seeds was an orange bar, so a list of dubs looked broken.
+        function test_fewSeedsAreNotAnAlarm() {
+            var l = make([ row("five", "dub"), row("none", "dub", { seedsN: 0, seeds: "0" }) ])
+            var t = findChild(l, "seedsText")
+            verify(t.visible)
+            compare(t.color, Theme.stageT2)
+            verify(t.text.indexOf("find_rel_seeds") >= 0)
         }
 
         function test_noDubIsSaid() {

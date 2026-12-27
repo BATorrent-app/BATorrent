@@ -56,6 +56,7 @@ ColumnLayout {
         // on, it stays: a title with no dub would hide the switch that emptied its list
         showDub: list.dubTag.length > 0 && (list.onlyDub || list.logic.dubCount(list.rows).dub > 0)
         onlyDub: list.onlyDub
+        dubLanguage: list.logic.langName(list.dubTag)
         showFits: list.sv.saveFree >= 0
         fits: list.fits
         onQualityPicked: function (v) { list.quality = v }
@@ -135,7 +136,7 @@ ColumnLayout {
             meta: (i18n.language, (list.isGame && (modelData.version || "").length > 0
                                    ? "v" + modelData.version + "  ·  " : "")
                                   + (dub && dub.tone === "none" ? dub.text + "  ·  " : "")
-                                  + list.logic.metaLine(modelData, list.tr))
+                                  + list.logic.metaLine(modelData, list.tr, list.dubTag))
                   + (list.forEpisode && !((modelData.episode || 0) > 0)
                      ? "  ·  " + i18n.t("find_season_pack") : "")
                   + (list.forEpisode && modelData.inPack === true
@@ -145,10 +146,8 @@ ColumnLayout {
             best: modelData._idx === list.bestIdx
             sizeText: modelData.sizeStr || ""
             sizeWarn: list.sv.saveFree >= 0 && (modelData.sizeBytes || 0) > list.sv.saveFree
-            seedsN: modelData.seedsN || 0
-            seedsUnknown: modelData.fromAddon === true && (modelData.seeds || "").length === 0
-            seedColor: list.sv.seedColor(modelData.seedsN || 0)
-            seedFill: list.sv.seedFill(modelData.seedsN || 0)
+            seedsText: (i18n.language, list.logic.seedsText(modelData, list.tr))
+            seeded: (modelData.seedsN || 0) > 0
             added: list.sv.wasAdded(modelData)
             canWatch: list.sv.canWatch(modelData)
             onAddRequested: if (list.sv.api) list.sv.api.activateResult(modelData._idx)

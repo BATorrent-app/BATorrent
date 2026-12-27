@@ -126,15 +126,25 @@ QtObject {
         return out.join(" ")
     }
 
+    function langName(tag) { return Rules.langName(tag) }
+
+    // Seeds in words. Few is normal for a dub, so only none at all stands out.
+    function seedsText(r, tr) {
+        if (r.fromAddon === true && (r.seeds || "").length === 0) return tr("find_rel_seeds").arg("?")
+        var n = r.seedsN || 0
+        return n <= 0 ? tr("state_s_no_seeds") : n === 1 ? tr("find_rel_seeds_1") : tr("find_rel_seeds").arg(n)
+    }
+
     // A release's label for the person looking for a dub: { text, tone }, tone
-    // "dub" | "maybe" | "sub" | "none". Null when dubs are not a question.
+    // "dub" | "maybe" | "sub" | "none". Null when dubs are not a question. It
+    // names the language: "Dubbed" alone doesn't say in what.
     function dubLabel(r, tag, tr) {
         if (!tag) return null
-        if (r.audioMode === "dub")
-            return { text: r.ownAudio === true ? tr("find_rel_audio").arg(tag) : tr("search_audio_dub"), tone: "dub" }
-        if (r.audioMode === "maybe") return { text: tr("search_audio_maybe"), tone: "maybe" }
-        if (r.audioMode === "sub") return { text: tr("search_audio_sub"), tone: "sub" }
-        return { text: tr("find_rel_no_sign").arg(tag), tone: "none" }
+        var lang = langName(tag)
+        if (r.audioMode === "dub") return { text: tr("find_rel_dub").arg(lang), tone: "dub" }
+        if (r.audioMode === "maybe") return { text: tr("find_rel_maybe").arg(lang), tone: "maybe" }
+        if (r.audioMode === "sub") return { text: tr("find_rel_sub").arg(lang), tone: "sub" }
+        return { text: tr("find_rel_no_sign").arg(lang), tone: "none" }
     }
 
     function sortRows(rows, key, compareVersions, bestIdx) {
@@ -191,10 +201,11 @@ QtObject {
     }
 
     // The meta line of a compact row: where it is from, what it speaks (the
-    // dub label is a badge of its own).
-    function metaLine(r, tr) {
+    // dub label is a badge of its own, so `tag`'s language is not said again).
+    function metaLine(r, tr, tag) {
         var parts = [r.sub || r.provider || ""]
-        var ls = r.langs || []
+        var mine = String(tag || "").split("-")[0].toUpperCase()
+        var ls = (r.langs || []).filter(function (l) { return mine.length === 0 || String(l).toUpperCase() !== mine })
         if (ls.length > 3) parts.push(tr("find_n_languages").arg(ls.length))
         else if (ls.length > 0) parts.push(ls.join("/"))
         return parts.filter(function (p) { return p.length > 0 }).join("  ·  ")
@@ -457,29 +468,30 @@ QtObject {
         return c || ""
     }
 
-    // The line under the name: the person's language first and strong ("Dub +
-    // Sub PT-BR"), the others plain, then the codec. [{text, mine}]; empty
+    // The line under the name: the person's language first and strong ("Audio
+    // and subtitles in português"), the others plain, then the codec. [{text, mine}]; empty
     // parts never show (no data, no text). myTag is "PT-BR" style. asked: a dub
     // is a question here, so a release with no sign of one says that too.
     function langBits(r, myTag, tr, asked) {
         var out = []
         var mode = r.audioMode || ""
         var mine = String(myTag || "").split("-")[0].toUpperCase()
-        // made in your language: that is its audio, not a dub
-        if (mode === "dub" && r.ownAudio === true) out.push({ text: tr("find_rel_audio").arg(myTag), mine: true })
-        else if (mode === "maybe") out.push({ text: tr("find_rel_maybe").arg(myTag), mine: true })
+        var lang = langName(myTag)
+        // made in your language: that is its audio, whatever the name says of subs
+        if (mode === "dub" && r.ownAudio === true) out.push({ text: tr("find_rel_dub").arg(lang), mine: true })
+        else if (mode === "maybe") out.push({ text: tr("find_rel_maybe").arg(lang), mine: true })
         // dubbed and also subtitled: the name says DUAL, legendado or subs
         else if (mode === "dub" && /\b(dual|legendad[oa]|subs?|multi[ ._-]?subs?)\b/i.test(r.name || ""))
-            out.push({ text: tr("find_rel_dub_sub").arg(myTag), mine: true })
-        else if (mode === "dub") out.push({ text: tr("find_rel_dub").arg(myTag), mine: true })
-        else if (mode === "sub") out.push({ text: tr("find_rel_sub").arg(myTag), mine: true })
+            out.push({ text: tr("find_rel_dub_sub").arg(lang), mine: true })
+        else if (mode === "dub") out.push({ text: tr("find_rel_dub").arg(lang), mine: true })
+        else if (mode === "sub") out.push({ text: tr("find_rel_sub").arg(lang), mine: true })
         // named in your language without saying dub or sub ("WEB-DL.PT-BR"):
         // it is in your language all the same, and the line used to leave it out
         else if (mine.length > 0 && (r.langs || []).some(function (l) { return String(l).toUpperCase() === mine }))
-            out.push({ text: tr("find_rel_audio").arg(myTag), mine: true })
+            out.push({ text: tr("find_rel_dub").arg(lang), mine: true })
         // nothing says it is: a quiet word, so every row answers the question
         else if (mode === "original" && asked === true)
-            out.push({ text: tr("find_rel_no_sign").arg(myTag), mine: false })
+            out.push({ text: tr("find_rel_no_sign").arg(lang), mine: false })
         var others = (r.langs || []).filter(function (l) { return String(l).toUpperCase() !== mine })
         var multi = others.some(function (l) { return String(l).toUpperCase() === "MULTI" })
         if (others.length > 3 || multi) out.push({ text: tr("find_rel_multi"), mine: false })
@@ -520,12 +532,6 @@ QtObject {
         var need = r.sizeBytes || 0
         if (!(freeBytes >= 0) || need <= freeBytes) return { fits: true, short: 0 }
         return { fits: false, short: need - freeBytes }
-    }
-
-    // Seeds as a fill for the neutral bar: a log scale, so 30 is a sliver and 1000 is full.
-    function seedFillOf(n) {
-        if (!(n > 0)) return 0
-        return Math.max(0.04, Math.min(1, Math.log(n + 1) / Math.log(1000)))
     }
 
     // How much of the space a game needs is free: the fill of the disk bar.

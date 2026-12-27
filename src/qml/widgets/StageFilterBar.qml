@@ -16,6 +16,7 @@ Flow {
     property bool hideCam: true
     property bool showDub: false
     property bool onlyDub: false
+    property string dubLanguage     // named on the switch: "Only in português"
     property bool showFits: true
     property bool fits: false
     signal qualityPicked(string value)
@@ -131,7 +132,7 @@ Flow {
     }
     Toggle {
         visible: bar.showDub
-        label: (i18n.language, i18n.t("find_only_dubbed"))
+        label: (i18n.language, i18n.t("find_only_dubbed")).arg(bar.dubLanguage)
         on: bar.onlyDub
         onToggled: bar.dubToggled()
     }
