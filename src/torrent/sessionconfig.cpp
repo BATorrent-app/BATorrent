@@ -9,6 +9,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QVariant>
+#include <QDebug>
 #include <QHostAddress>
 #include <QNetworkProxy>
 #include <QRandomGenerator>
@@ -16,6 +17,8 @@
 #include <QUdpSocket>
 
 namespace SessionConfig {
+
+static constexpr int kFirstDrawn = 49152;
 
 bool portUsable(int port)
 {
@@ -30,11 +33,42 @@ bool portUsable(int port)
         && udp.bind(QHostAddress::AnyIPv4, quint16(port), QAbstractSocket::DontShareAddress);
 }
 
+bool portReserved(int port)
+{
+    QTcpServer tcp;
+    QUdpSocket udp;
+    tcp.setProxy(QNetworkProxy::NoProxy);
+    udp.setProxy(QNetworkProxy::NoProxy);
+    if (!tcp.listen(QHostAddress::AnyIPv4, quint16(port))
+        && tcp.serverError() == QAbstractSocket::SocketAccessError) return true;
+    return !udp.bind(QHostAddress::AnyIPv4, quint16(port), QAbstractSocket::DontShareAddress)
+        && udp.error() == QAbstractSocket::SocketAccessError;
+}
+
+int startListenPort(QSettings &s, const std::function<bool(int)> &reserved,
+                    const std::function<bool(int)> &usable)
+{
+    const QString drawnKey = QStringLiteral("listenPortDrawn");
+    int port = s.value(QStringLiteral("listenPort"), 0).toInt();
+    // Saved before the app noted which port was its own: one in the range it
+    // draws from is taken for its own.
+    if (port > 0 && !s.contains(drawnKey))
+        s.setValue(drawnKey, port >= kFirstDrawn ? port : 0);
+    const bool own = s.value(drawnKey, 0).toInt() == port;
+    if (port <= 0 || s.value(QStringLiteral("randomPort"), false).toBool() || (own && reserved(port))) {
+        if (port > 0) qInfo() << "[session] drawing a new listen port in place of" << port;
+        port = randomListenPort(usable);
+        s.setValue(QStringLiteral("listenPort"), port);
+        s.setValue(drawnKey, port);
+    }
+    return port;
+}
+
 int randomListenPort(const std::function<bool(int)> &usable)
 {
     int port = 0;
     for (int tries = 0; tries < 50; ++tries) {
-        port = QRandomGenerator::global()->bounded(49152, 65536);
+        port = QRandomGenerator::global()->bounded(kFirstDrawn, 65536);
         if (usable(port)) break;
     }
     return port;

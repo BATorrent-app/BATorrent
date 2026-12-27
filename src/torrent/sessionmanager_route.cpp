@@ -75,7 +75,7 @@ int directListenPort()
 {
     QSettings s(QStringLiteral("BATorrent"), QStringLiteral("BATorrent"));
     int port = s.value(QStringLiteral("directListenPort"), 0).toInt();
-    if (port <= 0) {
+    if (port <= 0 || SessionConfig::portReserved(port)) {   // nobody sets this one by hand
         port = SessionConfig::randomListenPort();
         s.setValue(QStringLiteral("directListenPort"), port);
     }

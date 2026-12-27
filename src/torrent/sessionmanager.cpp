@@ -316,18 +316,13 @@ SessionManager::SessionManager(QObject *parent)
     const QString persistedIface = settings.value("outgoingInterface").toString();
     if (!persistedIface.isEmpty()) setOutgoingInterface(persistedIface);
     {
-        int port = settings.value("listenPort", 0).toInt();
         // First run: stable random high port instead of libtorrent's 6881
         // default: the 688x range is a classic ISP-throttle target and
         // collides with other clients on the same machine (with
         // listen_system_port_fallback off, a busy port = no listen socket
         // at all). Persisted so the user's port forward stays valid.
         // The "randomPort" toggle re-rolls it on every launch instead.
-        if (port <= 0 || settings.value("randomPort", false).toBool()) {
-            port = SessionConfig::randomListenPort();
-            settings.setValue("listenPort", port);
-        }
-        setListenPort(port);
+        setListenPort(SessionConfig::startListenPort(settings));
     }
     // Read, not set: the setter saves, and saving the default here wrote "off"
     // on every start, so the VPN's kill switch (on until the user turns it off)

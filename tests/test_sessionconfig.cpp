@@ -3,6 +3,8 @@
 #include "torrent/types.h"
 #include <QNetworkProxy>
 #include <QSettings>
+#include <QTcpServer>
+#include <QTemporaryDir>
 #include <QUdpSocket>
 
 TEST_CASE("listenInterfaces: dual-stack by default", "[sessionconfig]") {
@@ -139,4 +141,48 @@ TEST_CASE("SessionConfig: a port taken for UDP alone is not usable", "[sessionco
     QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, QStringLiteral("127.0.0.1"), 1));
     CHECK(SessionConfig::portUsable(port));
     QNetworkProxy::setApplicationProxy(before);
+}
+
+// The blocks Windows reserves move between restarts: a port that worked can be
+// in one the next day. The app gets out of it by itself.
+TEST_CASE("SessionConfig: a drawn port the system took is drawn again at start", "[sessionconfig]")
+{
+    QTemporaryDir dir;
+    QSettings s(dir.filePath("s.ini"), QSettings::IniFormat);
+    const auto yes = [](int) { return true; };
+    const auto no = [](int) { return false; };
+    const QString key = QStringLiteral("listenPort");
+
+    const int first = SessionConfig::startListenPort(s, no, yes);      // first start
+    CHECK(s.value(key).toInt() == first);
+    CHECK(SessionConfig::startListenPort(s, no, yes) == first);        // kept: a port forward stays valid
+
+    const int next = SessionConfig::startListenPort(s, [&](int p) { return p == first; },
+                                                    [&](int p) { return p != first; });
+    CHECK(next != first);
+    CHECK(s.value(key).toInt() == next);
+
+    s.setValue(key, 51413);                                           // the user's own choice
+    CHECK(SessionConfig::startListenPort(s, yes, yes) == 51413);
+    CHECK(s.value(key).toInt() == 51413);
+
+    // settings from before the app noted which port was its own
+    QSettings old(dir.filePath("old.ini"), QSettings::IniFormat);
+    old.setValue(key, 6881);
+    CHECK(SessionConfig::startListenPort(old, yes, yes) == 6881);      // never one it draws
+    old.clear();
+    old.setValue(key, 57481);
+    CHECK(SessionConfig::startListenPort(old, [](int p) { return p == 57481; },
+                                         [](int p) { return p != 57481; }) != 57481);
+}
+
+TEST_CASE("SessionConfig: a port that is only busy is not a reserved one", "[sessionconfig]")
+{
+    const int port = SessionConfig::randomListenPort();
+    QTcpServer tcp;
+    QUdpSocket udp;
+    REQUIRE(tcp.listen(QHostAddress::AnyIPv4, quint16(port)));
+    REQUIRE(udp.bind(QHostAddress::AnyIPv4, quint16(port), QAbstractSocket::DontShareAddress));
+    CHECK_FALSE(SessionConfig::portUsable(port));
+    CHECK_FALSE(SessionConfig::portReserved(port));
 }

@@ -32,6 +32,16 @@ bool portUsable(int port);
 // them gets no socket at all: it does not even connect out.
 int randomListenPort(const std::function<bool(int)> &usable = portUsable);
 
+// Whether the system keeps this port for itself. One that is only busy (the
+// app still closing, another client) is not: it comes back.
+bool portReserved(int port);
+
+// The port to listen on at start. Drawn the first time, or every time with
+// "randomPort", and saved. A saved one the system has reserved since is drawn
+// again, unless the user chose it.
+int startListenPort(QSettings &s, const std::function<bool(int)> &reserved = portReserved,
+                    const std::function<bool(int)> &usable = portUsable);
+
 QString expandOnCompleteCommand(const QString &tmpl,
                                 const QString &name,
                                 const QString &savePath,
