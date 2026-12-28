@@ -14,6 +14,8 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
   notifications, Remove, Free up space, the RSS window and the smaller dialogs
   were all redone. A title strip with back/forward over the navigation, and
   the place you are in, in the middle of it.
+- **A new opening animation:** the logo comes together from its own pieces. It
+  plays, without sound, on the first run and after an update.
 - **Seven themes**, each with its own type and art: Default, Cinema, Light,
   Midnight, Sakura, Dark Star and Matrix. Behind your library, a clean
   background, the theme's art or a picture of your own. Themes of your own
