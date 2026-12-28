@@ -2,8 +2,8 @@
 // Copyright (c) 2024-2026 Mateus Cruz
 // See LICENSE file for details
 
-// One torrent of an addon, laid out to be compared down the list: the
-// resolution in a column of its own, seeds and size beside it, and the
+// One torrent of an addon, or of a game, laid out to be compared down the
+// list: the resolution (a game's group) in a column of its own, seeds and size beside it, and the
 // release's name quiet underneath. Resting on it shows the addon's own text.
 import QtQuick
 import QtQuick.Layouts
@@ -12,7 +12,9 @@ import "../theme"
 
 Rectangle {
     id: row
-    required property var said          // FindTitleLogic.addonGlance
+    required property var said          // FindTitleLogic.addonGlance or gameGlance
+    property int leadWidth: 58
+    property int leadSize: 16
     readonly property bool counted: said.seeds >= 0 || said.size.length > 0
     property bool added: false
     property bool canWatch: true
@@ -94,12 +96,14 @@ Rectangle {
         anchors.rightMargin: 8
         spacing: 8
         ColumnLayout {
-            Layout.minimumWidth: 58
-            Layout.preferredWidth: 58
-            Layout.maximumWidth: 58
+            Layout.minimumWidth: row.leadWidth
+            Layout.preferredWidth: row.leadWidth
+            Layout.maximumWidth: row.leadWidth
             Layout.alignment: Qt.AlignTop
             spacing: 2
-            Words { objectName: "quality"; text: row.said.quality; color: Theme.stageT1; font.pixelSize: 16; font.weight: Font.DemiBold; font.features: Theme.tnum }
+            Words { objectName: "quality"; text: row.said.quality; color: Theme.stageT1; font.pixelSize: row.leadSize; font.weight: Font.DemiBold; font.features: Theme.tnum
+                    // "InsaneRamZes" on one line, a little smaller
+                    wrapMode: Text.NoWrap; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; elide: Text.ElideRight }
             Words { objectName: "kind"; text: row.said.kind; color: Theme.stageT2; font.pixelSize: 11 }
         }
         ColumnLayout {
@@ -108,6 +112,12 @@ Rectangle {
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignTop
             spacing: 5
+            Words {
+                objectName: "tag"
+                text: row.said.tag || ""
+                color: row.said.warn ? Theme.warn : Theme.accentText
+                font.pixelSize: 12; font.weight: Font.DemiBold
+            }
             RowLayout {
                 objectName: "counts"
                 Layout.fillWidth: true

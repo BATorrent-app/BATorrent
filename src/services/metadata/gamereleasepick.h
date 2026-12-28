@@ -22,6 +22,7 @@ struct Candidate {
     // Outranks a version number: anyone can put "v1.4.1" in a name, and an
     // unknown uploader's newer build is how fakes get to the top.
     bool knownGroup = false;
+    qint64 sizeBytes = 0;   // 0 = not said
 };
 
 // Parse a game build version out of a release title ("v3.2.2", "3.2.2").
@@ -33,7 +34,12 @@ int compareVersions(const QString &a, const QString &b);
 // strcmp-style on full candidates: <0 if a ranks worse, 0 equal, >0 if a ranks better.
 int compareCandidates(const Candidate &a, const Candidate &b);
 
-// Index of the best candidate, or -1 if none is usable.
+// Under this many bytes a release cannot be the game the others are: 1/50 of
+// the middle one's size. A crack, a patch or a page to click, listed with 70 GB
+// repacks. 0 (no floor) with fewer than three sizes to go by.
+qint64 sizeFloor(QList<qint64> sizes);
+
+// Index of the best candidate, or -1 if none is usable. Nothing under the floor.
 int best(const QList<Candidate> &cands);
 
 }

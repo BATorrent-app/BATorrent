@@ -119,7 +119,8 @@ public:
     QStringList silentSources() const { return m_silentSources; }
     QVariantList filmAddons() const;
     Q_INVOKABLE QVariantList filmAddonRows(const QString &url) const;   // [{hash, label, text, sizeBytes}], the user's language and quality first
-    Q_INVOKABLE int indexOfHash(const QString &hash) const;             // of a row of results, -1 when none has it
+    // of a row of results, -1 when none has it; an episode's own row before any other of the torrent
+    Q_INVOKABLE int indexOfHash(const QString &hash, int season = -1, int episode = -1) const;
     QString dubTag() const;
     Q_INVOKABLE void fetchWorkStills();   // lazy TMDB backdrops, logo and details for the picked title
 
@@ -162,6 +163,7 @@ public:
     // language to the bottom: found, then hidden.
     Q_INVOKABLE QVariantList queryWordSets() const;                   // one word list per searched title
     Q_INVOKABLE int relevanceMulti(const QString &name, const QVariantList &sets) const;
+    Q_INVOKABLE double gameSizeFloor(const QVariantList &sizes) const;   // under it, not the game
     Q_INVOKABLE int bestResultIndex() const { return pickBestResult(); }   // best release in the current list, or -1
     // A group from the known table (FitGirl, RUNE…), not just any name tail.
     Q_INVOKABLE bool isKnownGroup(const QString &group) const;
@@ -274,9 +276,15 @@ private:
     QHash<QString, int> m_streamsPending;   // video id → addons still to answer
     QStringList m_silentSources;
     struct FilmAddon { QString state = QStringLiteral("asking"); QVariantList rows; QStringList others; };
-    QHash<QString, FilmAddon> m_filmAddons;   // by the addon's link
-    bool onFilmPage() const;
-    static bool answersFilms(const AddonManifest &a);
+    // what each addon answered, by the id asked ("tt0099785", "tt0397306:1:3") and then its link
+    QHash<QString, QHash<QString, FilmAddon>> m_addonAnswers;
+    QHash<QString, QString> m_episodeIds;     // the page's "season:episode" -> the id asked
+    QString m_episodePage;                    // the "season:episode" open now
+    QString addonPageId() const;              // the id of what is open, "" while it has none
+    bool addonPagePending() const;            // it may still get one
+    bool answersPage(const AddonManifest &a) const;
+    bool otherEpisode(const StreamResult &s, int season, int imdbSeason) const;
+    void askEpisodeStreams(int season, int episode);
     void wireFilmAddons();
     // Pre-download trust verdict: reads the attrs fillMediaAttrs just wrote, so
     // it has to run after it (and after seedsN/sizeBytes are set).

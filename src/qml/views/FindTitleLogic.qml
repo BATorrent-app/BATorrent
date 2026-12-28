@@ -220,6 +220,20 @@ QtObject {
                            .filter(function (s) { return s.length > 0 }).join("\n") }
     }
 
+    // A game's release in the same row: who made it where a film says its
+    // resolution, that being what a game torrent is chosen by.
+    function gameGlance(r, o, tr) {
+        var seeds = r.seedsN || 0
+        var version = (r.version || "").length > 0 ? "v" + r.version : ""
+        var tag = o.small ? tr("find_too_small") : (r.trustWhy || "").length > 0 ? tr(r.trustWhy)
+                : o.best ? tr("find_best_pick") : ""
+        var more = metaLine(r, tr, "")
+        return { quality: r.releaseGroup || "", kind: version, name: r.name || "",
+                 seeds: seeds, seedsText: seedsText(r, tr), size: r.sizeStr || "", more: more,
+                 tag: tag, warn: tag.length > 0 && (o.small || (r.trustWhy || "").length > 0),
+                 full: [r.name || "", [version, more].filter(function (s) { return s.length > 0 }).join("  ·  ")].join("\n") }
+    }
+
     // What an addon's empty list says.
     function addonNotice(addon, tr) {
         if (!addon) return ""
@@ -250,7 +264,16 @@ QtObject {
         return { text: tr("find_rel_no_sign").arg(lang), tone: "none" }
     }
 
-    function sortRows(rows, key, compareVersions, bestIdx) {
+    // floor: sizes under it are not the game itself (bridge.gameSizeFloor);
+    // those go last whatever the order asked for.
+    function tooSmall(r, floor) { return (r.sizeBytes || 0) > 0 && r.sizeBytes < (floor || 0) }
+    function sortRows(rows, key, compareVersions, bestIdx, floor) {
+        if (floor > 0) {
+            var small = rows.filter(function (r) { return tooSmall(r, floor) })
+            if (small.length > 0)
+                return sortRows(rows.filter(function (r) { return !tooSmall(r, floor) }), key, compareVersions, bestIdx)
+                       .concat(sortRows(small, key, compareVersions, bestIdx))
+        }
         var out = rows.slice()
         if (!key) return out
         if (key === "recommended")
@@ -265,7 +288,9 @@ QtObject {
             out.sort(function (a, b) { return (a.sizeBytes || 0) - (b.sizeBytes || 0) || bySeeds(a, b) })
         else if (key === "newest" && compareVersions)
             out.sort(function (a, b) {
-                return compareVersions(b.version || "", a.version || "") || bySeeds(a, b)
+                var pa = a._idx === bestIdx ? 0 : 1, pb = b._idx === bestIdx ? 0 : 1
+                return pa - pb || deadLast(a, b)
+                    || compareVersions(b.version || "", a.version || "") || bySeeds(a, b)
             })
         else
             out.sort(bySeeds)

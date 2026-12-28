@@ -31,6 +31,11 @@ Item {
         property var silentSources: ["Peerflix"]
         property string dubTag: "PT-BR"
         property bool searching: false
+        property var filmAddons: []
+        property var calls: []
+        function filmAddonRows(url) { return url === "a" ? [{ hash: "h1", label: "1080p", text: "Loki S02" }] : [] }
+        function indexOfHash(h, s, e) { return h === "h1" && s === 2 && e === 1 ? 7 : -1 }
+        function addAndWatchEpisode(i, s, e) { calls.push([i, s, e].join(":")) }
         function bestResultIndex() { return -1 }
     }
 
@@ -101,6 +106,24 @@ Item {
             t.s.source = "Meu Addon"
             compare(t.s.kept.length, 4)
             verify(t.s.kept.every(function (r) { return r.provider === "Meu Addon" }))
+        }
+
+        // the addons of a film's page, for an episode; and all of them together
+        function test_anAddonsOwnListAndTheOneOfAll() {
+            svStub.api = apiStub
+            apiStub.filmAddons = [{ url: "a", name: "A", state: "done", count: 1, others: 0, says: "" }]
+            var t = make(6)
+            verify(!t.list.visible && !findChild(t.s, "together").visible)
+            verify(findChild(t.s, "openAddons").visible)
+            var own = findChild(t.s, "addonRows")
+            verify(own.visible)
+            tryVerify(function () { return own.itemAtIndex(0) !== null })
+            own.itemAtIndex(0).watchRequested()
+            compare(apiStub.calls, ["7:2:1"])              // the pack plays this episode
+            findChild(t.s, "addonPicker").picked("all")
+            verify(t.list.visible && !own.visible)
+            apiStub.filmAddons = []
+            svStub.api = null
         }
 
         // Loki in Portuguese: which are dubbed, only those, and a word when none is

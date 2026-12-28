@@ -376,6 +376,48 @@ TEST_CASE("A film's page keeps each addon's answer as it came", "[dubsources]")
     CHECK(bridge.indexOfHash("nope") == -1);
 }
 
+// The same page for an episode: asked as "tt:season:episode", kept per episode.
+TEST_CASE("An episode's page keeps each addon's answer, episode by episode", "[dubsources]")
+{
+    Server srv;
+    only(srv, { "one", "two" }, {});
+    srv.pages.insert("one/stream/series/tt0397306:1:1", { stream("American Dad S01 1080p", kHash) });
+    srv.pages.insert("one/stream/series/tt0397306:1:2", { stream("American Dad S01 720p", kHash2) });
+    srv.pages.insert("two/stream", { "{\"streams\":[]}" });
+    // the helper's addons are for films
+    for (const char *a : { "one", "two" })
+        srv.pages[QLatin1String(a) + "/manifest.json"].body.replace("[\"movie\"]", "[\"movie\",\"series\"]");
+    AddonManager &m = updated();
+    while (!m.addons().isEmpty()) m.removeAddon(0);
+    for (const char *a : { "one", "two" }) {
+        const int before = m.addons().size();
+        m.addAddon(srv.url() + QLatin1Char('/') + QLatin1String(a));
+        REQUIRE(waitFor([&] { return m.addons().size() > before; }));
+    }
+
+    QmlSearchBridge bridge(nullptr);
+    DiscoveryService disco;
+    bridge.setDiscovery(&disco);
+    bridge.openTitle({ { "title", "American Dad!" }, { "type", "series" }, { "tmdbId", 1433 }, { "year", "2005" } });
+    CHECK(bridge.filmAddons().isEmpty());              // no episode open yet
+    bridge.fetchEpisodeStreams(1, 1);
+    CHECK(bridge.filmAddons().isEmpty());              // no IMDb id (no TMDB here), nothing to ask by
+    emit disco.workDetailsReady(1433, details("tt0397306"));
+    REQUIRE(bridge.filmAddons().size() == 2);          // its episode numbers are on the way
+    CHECK(bridge.filmAddons().first().toMap().value("state") == "asking");
+    const auto rows = [&] { return bridge.filmAddonRows(srv.url() + "/one"); };
+    REQUIRE(waitFor([&] { return rows().size() == 1; }));
+    CHECK(rows().first().toMap().value("hash").toString() == kHash);
+    REQUIRE(waitFor([&] { return bridge.indexOfHash(kHash, 1, 1) >= 0; }));
+
+    bridge.fetchEpisodeStreams(1, 2);
+    REQUIRE(waitFor([&] { return rows().size() == 1 && rows().first().toMap().value("hash").toString() == kHash2; }));
+    const int asked = srv.paths.size();
+    bridge.fetchEpisodeStreams(1, 1);                  // back to the first: kept, not asked again
+    CHECK(rows().first().toMap().value("hash").toString() == kHash);
+    CHECK(srv.paths.size() == asked);
+}
+
 TEST_CASE("Any addon is set up on its own page and keeps its place", "[dubsources]")
 {
     Server srv;

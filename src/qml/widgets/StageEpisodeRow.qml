@@ -15,6 +15,7 @@ Rectangle {
     property string title
     property string still
     property string subLine
+    property string hoverLine       // instead of it, under the pointer: what the download takes
     property color subColor: Theme.stageMuted
     property string slowText
     property bool offered: false
@@ -127,7 +128,8 @@ Rectangle {
             Row {
                 spacing: 8
                 Text {
-                    text: row.subLine
+                    objectName: "subLine"
+                    text: row.hoverLine.length > 0 && ma.containsMouse ? row.hoverLine : row.subLine
                     color: row.subColor
                     font.pixelSize: 12; font.family: Theme.fontSans; font.features: Theme.tnum
                 }

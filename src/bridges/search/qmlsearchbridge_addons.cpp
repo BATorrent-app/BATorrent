@@ -2,7 +2,7 @@
 // Copyright (c) 2024-2026 Mateus Cruz
 // See LICENSE file for details
 
-// A film's page, addon by addon: what each one answered, in its own words.
+// A film's page or an episode's, addon by addon: what each one answered, in its own words.
 // The rows in the app's language and preferred quality come first, so nobody
 // has to set an addon up for that; the rest of the order is the addon's.
 
@@ -14,24 +14,39 @@
 #include <QSet>
 #include <QSettings>
 
-bool QmlSearchBridge::onFilmPage() const
+QString QmlSearchBridge::addonPageId() const
 {
-    return m_titleSources && m_mode == QLatin1String("all") && m_workType == QLatin1String("movie");
+    if (!m_titleSources || m_mode != QLatin1String("all")) return {};
+    if (m_workType == QLatin1String("movie")) return m_workImdbId;
+    if (m_workType == QLatin1String("series")) return m_episodeIds.value(m_episodePage);
+    return {};
+}
+
+bool QmlSearchBridge::addonPagePending() const
+{
+    if (!m_titleSources || m_mode != QLatin1String("all")) return false;
+    if (m_workType == QLatin1String("movie")) return m_detailsPending;
+    if (m_workType != QLatin1String("series") || m_episodePage.isEmpty() || m_episodeIds.contains(m_episodePage)) return false;
+    return m_detailsPending || !m_workImdbId.isEmpty();   // its IMDb numbering is on the way
 }
 
 void QmlSearchBridge::wireFilmAddons()
 {
     auto &mgr = AddonManager::instance();
     connect(&mgr, &AddonManager::addonAsked, this, [this](const QString &id, const QString &url) {
-        if (!onFilmPage() || id.isEmpty() || id != m_workImdbId) return;
-        m_filmAddons.insert(url, FilmAddon());
+        if (id.isEmpty() || (id != addonPageId() && !m_episodeIds.values().contains(id))) return;
+        m_addonAnswers[id].insert(url, FilmAddon());
         emit filmAddonsChanged();
     });
     connect(&mgr, &AddonManager::addonAnswered, this,
             [this](const QString &id, const QString &url, const QList<StreamResult> &streams,
                    const QStringList &others, bool ok) {
-        const auto it = m_filmAddons.find(url);
-        if (id != m_workImdbId || it == m_filmAddons.end()) return;   // another film, or a link since changed
+        const auto page = m_addonAnswers.find(id);
+        if (page == m_addonAnswers.end()) return;   // another title
+        const auto it = page->find(url);
+        if (it == page->end()) return;
+        const int imdbSeason = id.section(QLatin1Char(':'), 1, 1).toInt();   // 0 for a film
+        const int season = m_episodeIds.key(id).section(QLatin1Char(':'), 0, 0).toInt();
         it->state = ok ? QStringLiteral("done") : QStringLiteral("failed");
         it->others = others;
         it->rows.clear();
@@ -39,6 +54,7 @@ void QmlSearchBridge::wireFilmAddons()
         for (const StreamResult &s : streams) {
             const QString hash = SearchBridgeUtil::btihFromMagnet(s.magnet).toLower();
             if (hash.isEmpty() || seen.contains(hash)) continue;   // one torrent, listed once per file of it
+            if (id.contains(QLatin1Char(':')) && otherEpisode(s, season, imdbSeason)) continue;
             seen.insert(hash);
             // the picker above the list already says whose rows these are
             QString label = s.label.simplified();
@@ -55,28 +71,31 @@ void QmlSearchBridge::wireFilmAddons()
     });
     // switched on, or set up again, while its film is on the screen
     connect(&mgr, &AddonManager::addonsChanged, this, [this, &mgr] {
-        if (onFilmPage() && !m_workImdbId.isEmpty())
-            for (const AddonManifest &a : mgr.addons())
-                if (answersFilms(a) && !m_filmAddons.contains(a.url))
-                    mgr.getStreamsFor(QStringLiteral("movie"), m_workImdbId, a.url);
+        const QString id = addonPageId();
+        const QList<AddonManifest> all = mgr.addons();
+        for (const AddonManifest &a : all)
+            if (!id.isEmpty() && answersPage(a) && !m_addonAnswers.value(id).contains(a.url))
+                mgr.getStreamsFor(m_workType, id, a.url);
         emit filmAddonsChanged();
     });
 }
 
-bool QmlSearchBridge::answersFilms(const AddonManifest &a)
+bool QmlSearchBridge::answersPage(const AddonManifest &a) const
 {
-    return a.enabled && a.resources.contains(QStringLiteral("stream")) && a.types.contains(QStringLiteral("movie"));
+    return a.enabled && a.resources.contains(QStringLiteral("stream")) && a.types.contains(m_workType);
 }
 
 QVariantList QmlSearchBridge::filmAddons() const
 {
     QVariantList out;
-    if (!onFilmPage()) return out;
+    const QString id = addonPageId();
+    const bool pending = id.isEmpty() && addonPagePending();
+    if (id.isEmpty() && !pending) return out;
+    const QHash<QString, FilmAddon> answers = m_addonAnswers.value(id);
     for (const AddonManifest &a : AddonManager::instance().addons()) {
-        if (!answersFilms(a)) continue;
-        const auto it = m_filmAddons.constFind(a.url);
-        if (it == m_filmAddons.cend() && !m_detailsPending) continue;   // a film with no id to ask by
-        const FilmAddon f = it == m_filmAddons.cend() ? FilmAddon() : *it;
+        if (!answersPage(a)) continue;
+        if (!pending && !answers.contains(a.url)) continue;
+        const FilmAddon f = answers.value(a.url);
         out << QVariantMap{ { "url", a.url }, { "name", a.name }, { "state", f.state },
                             { "count", f.rows.size() }, { "others", f.others.size() },
                             { "says", f.rows.isEmpty() ? f.others.value(0) : QString() } };
@@ -86,7 +105,7 @@ QVariantList QmlSearchBridge::filmAddons() const
 
 QVariantList QmlSearchBridge::filmAddonRows(const QString &url) const
 {
-    const QVariantList rows = m_filmAddons.value(url).rows;
+    const QVariantList rows = m_addonAnswers.value(addonPageId()).value(url).rows;
     QList<ReleasePick::Candidate> cands;
     cands.reserve(rows.size());
     for (const QVariant &v : rows) {
@@ -108,10 +127,15 @@ QVariantList QmlSearchBridge::filmAddonRows(const QString &url) const
     return out;
 }
 
-int QmlSearchBridge::indexOfHash(const QString &hash) const
+int QmlSearchBridge::indexOfHash(const QString &hash, int season, int episode) const
 {
-    for (int i = 0; i < m_results.size(); ++i)
-        if (m_results.at(i).toMap().value(QStringLiteral("coverHash")).toString().compare(hash, Qt::CaseInsensitive) == 0)
-            return i;
-    return -1;
+    int any = -1;
+    for (int i = 0; i < m_results.size(); ++i) {
+        const QVariantMap m = m_results.at(i).toMap();
+        if (m.value(QStringLiteral("coverHash")).toString().compare(hash, Qt::CaseInsensitive) != 0) continue;
+        if (season < 0 || (m.value(QStringLiteral("season")).toInt() == season
+                           && m.value(QStringLiteral("episode")).toInt() == episode)) return i;
+        if (any < 0) any = i;
+    }
+    return any;
 }

@@ -113,7 +113,7 @@ Item {
             var p = createTemporaryObject(comp, root), asked = 0
             var count = function () { asked++ }
             svStub.addonsRequested.connect(count)
-            var btn = findChild(p, "openAddons")
+            var btn = findChild(findChild(p, "releases"), "openAddons")
             verify(btn && btn.visible)
             btn.clicked()
             svStub.addonsRequested.disconnect(count)

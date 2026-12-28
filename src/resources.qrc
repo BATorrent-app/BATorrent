@@ -236,6 +236,7 @@
 <file>../src/qml/views/SettingsRow.qml</file>
 <file>../src/qml/views/SettingsVpnCard.qml</file>
 <file>../src/qml/views/SettingsAddons.qml</file>
+<file>../src/qml/views/SearchAddonBar.qml</file>
 <file>../src/qml/views/SettingsThemeControls.qml</file>
 <file>../src/qml/views/SettingsFieldControls.qml</file>
 <file>../src/qml/views/SettingsSchema.qml</file>

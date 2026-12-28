@@ -34,7 +34,9 @@ ColumnLayout {
     readonly property var shown: logic.sortRows(
         logic.applyFilters(rows, { quality: quality, isGame: isGame, hideCam: hideCam, onlyDub: onlyDub,
                                    fits: fits, free: sv.saveFree }),
-        sortKey, sv.api ? function (a, b) { return sv.api.compareBuildVersions(a, b) } : null, bestIdx)
+        sortKey, sv.api ? function (a, b) { return sv.api.compareBuildVersions(a, b) } : null, bestIdx, floor)
+    readonly property real floor: isGame && sv.api
+        ? sv.api.gameSizeFloor(rows.map(function (r) { return r.sizeBytes || 0 })) : 0
     // results is read so the pick follows a new batch of releases
     readonly property int bestIdx: sv.api && sv.results.length >= 0 ? sv.api.bestResultIndex() : -1
 
@@ -46,7 +48,9 @@ ColumnLayout {
         Layout.leftMargin: 8
         Layout.rightMargin: 8
         Layout.bottomMargin: 10
-        // A game's releases are told apart by who made them, not by a resolution.
+        // A game's releases are told apart by who made them, not by a resolution:
+        // a dozen names, so a menu and not a strip that runs out of the window.
+        asMenu: list.isGame
         qualities: list.isGame
                    ? list.logic.groupCounts(list.rows, list.knownGroup, (i18n.language, i18n.t("find_group_unknown")))
                    : list.logic.qualityCounts(list.rows)
@@ -121,21 +125,37 @@ ColumnLayout {
             }
         }
 
-        delegate: StageReleaseRow {
+        delegate: list.isGame ? gameRow : releaseRow
+    }
+
+    Component {
+        id: gameRow
+        AddonStreamRow {
+            required property var modelData
+            width: ListView.view.width
+            leadWidth: 96
+            leadSize: 14
+            said: (i18n.language, list.logic.gameGlance(modelData, {
+                      best: modelData._idx === list.bestIdx, small: list.logic.tooSmall(modelData, list.floor) }, list.tr))
+            added: list.sv.wasAdded(modelData)
+            canWatch: false
+            onAddRequested: if (list.sv.api) list.sv.api.activateResult(modelData._idx)
+            onOpenRequested: list.sv.openDetail(modelData)
+        }
+    }
+    Component {
+        id: releaseRow
+        StageReleaseRow {
             required property var modelData
             readonly property var dub: (i18n.language, list.logic.dubLabel(modelData, list.dubTag, list.tr))
-            width: view.width
+            width: ListView.view.width
             dubText: dub && dub.tone !== "none" ? dub.text : ""
             dubTone: dub ? dub.tone : ""
-            pill: list.logic.bigLabel(modelData, list.isGame)
-            pillWidth: list.isGame ? 96 : 56
-            pillTone: list.isGame ? (list.knownGroup(modelData.releaseGroup || "") ? "group" : "muted")
-                      : list.logic.isCam(modelData) ? "cam" : (modelData.quality === "4K" ? "hi" : "")
+            pill: list.logic.bigLabel(modelData, false)
+            pillWidth: 56
+            pillTone: list.logic.isCam(modelData) ? "cam" : (modelData.quality === "4K" ? "hi" : "")
             raw: modelData.name || ""
-            // A game's build moves here from the pill, ahead of where it was listed.
-            meta: (i18n.language, (list.isGame && (modelData.version || "").length > 0
-                                   ? "v" + modelData.version + "  ·  " : "")
-                                  + (dub && dub.tone === "none" ? dub.text + "  ·  " : "")
+            meta: (i18n.language, (dub && dub.tone === "none" ? dub.text + "  ·  " : "")
                                   + list.logic.metaLine(modelData, list.tr, list.dubTag))
                   + (list.forEpisode && !((modelData.episode || 0) > 0)
                      ? "  ·  " + i18n.t("find_season_pack") : "")

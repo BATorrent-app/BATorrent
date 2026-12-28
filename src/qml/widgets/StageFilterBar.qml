@@ -12,6 +12,7 @@ Flow {
     id: bar
     property var qualities: []      // [{ value, count, label? }], value "" = all: qualities, or a game's release groups
     property string quality: ""
+    property bool asMenu: false     // too many to lay out in a row
     property bool showCam: false
     property bool hideCam: true
     property bool showDub: false
@@ -26,8 +27,19 @@ Flow {
 
     spacing: 6
 
+    StageSelect {
+        objectName: "groupMenu"
+        visible: bar.asMenu && bar.qualities.length > 2
+        width: Math.min(implicitWidth, bar.width)
+        options: bar.qualities.map(function (q) {
+            return { value: q.value, label: (q.value === "" ? (i18n.language, i18n.t("find_all")) : (q.label || q.value))
+                                            + "  ·  " + q.count }
+        })
+        value: bar.quality
+        onPicked: function (v) { bar.qualityPicked(v) }
+    }
     Rectangle {
-        visible: bar.qualities.length > 2
+        visible: !bar.asMenu && bar.qualities.length > 2
         width: seg.width + 4
         height: 30
         radius: Theme.rad(15)

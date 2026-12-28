@@ -5,6 +5,7 @@
 #include "services/metadata/gamereleasepick.h"
 
 #include <QRegularExpression>
+#include <algorithm>
 
 namespace GameReleasePick {
 
@@ -68,11 +69,23 @@ int compareCandidates(const Candidate &a, const Candidate &b)
     return 0;
 }
 
+qint64 sizeFloor(QList<qint64> sizes)
+{
+    sizes.removeIf([](qint64 s) { return s <= 0; });
+    if (sizes.size() < 3) return 0;
+    std::sort(sizes.begin(), sizes.end());
+    return sizes.at(sizes.size() / 2) / 50;
+}
+
 int best(const QList<Candidate> &cands)
 {
+    QList<qint64> sizes;
+    for (const Candidate &c : cands) sizes << c.sizeBytes;
+    const qint64 floor = sizeFloor(sizes);
     int bestIdx = -1;
     for (int i = 0; i < cands.size(); ++i) {
         if (!cands[i].hasUri) continue;
+        if (cands[i].sizeBytes > 0 && cands[i].sizeBytes < floor) continue;
         if (bestIdx < 0 || compareCandidates(cands[i], cands[bestIdx]) > 0)
             bestIdx = i;
     }

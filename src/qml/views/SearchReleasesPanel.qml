@@ -18,30 +18,6 @@ ColumnLayout {
 
     spacing: 0
 
-    component StageBtn: Rectangle {
-        id: sb
-        property string text
-        property string icon
-        signal clicked()
-        Layout.preferredHeight: 34
-        Layout.preferredWidth: text.length > 0 ? sbTxt.implicitWidth + 24 : 34
-        radius: Theme.rad(4)
-        color: Qt.rgba(1, 1, 1, 0.08)
-        border.width: 1
-        border.color: sbMa.containsMouse ? Theme.stageGhost : Theme.stageEdge
-        Text {
-            id: sbTxt
-            anchors.centerIn: parent
-            text: sb.text
-            color: Theme.stageT1
-            font.pixelSize: 13
-            font.weight: Font.Medium
-            font.family: Theme.fontSans
-        }
-        IconImg { anchors.centerIn: parent; visible: sb.icon.length > 0; src: sb.icon; tint: Theme.stageT2; s: 14 }
-        MouseArea { id: sbMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sb.clicked() }
-    }
-
     property string sortKey: isGame ? "newest" : "recommended"
     readonly property var rows: {
         if (!sv.api || !visible) return []   // a series' page has its own lists
@@ -54,16 +30,9 @@ ColumnLayout {
         .concat([{ value: "seeds", label: (i18n.language, i18n.t("find_most_seeded")) },
                  { value: "size_desc", label: (i18n.language, i18n.t("find_largest_first")) },
                  { value: "size_asc", label: (i18n.language, i18n.t("find_smallest_first")) }])
-    // A film's addons, each with its own list; what they and the torrent sites
-    // have together is one more choice, with the app's own order.
-    readonly property var addonList: !isGame && sv.api && sv.api.filmAddons ? sv.api.filmAddons : []
-    property var chosenAddon: null
-    readonly property var addon: logic.pickAddon(addonList, chosenAddon)
-    // what its list shows; null when the page has every source together
+    // the addon whose list shows, and its rows; null when every source is together
+    readonly property var addon: bar.addon
     readonly property var addonRows: addon ? sv.api.filmAddonRows(addon.url) : null
-    readonly property string work: sv.api ? (sv.api.workTitle || "") + (sv.api.workYear || "") : ""
-    onWorkChanged: chosenAddon = null
-    readonly property var addonsApi: typeof addons !== "undefined" ? addons : null
 
     // Size of the release the list leads with: the one most people will take.
     readonly property double need: list.shown.length > 0 ? (list.shown[0].sizeBytes || 0) : 0
@@ -85,55 +54,12 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
+    SearchAddonBar {
+        id: bar
         Layout.fillWidth: true
-        Layout.leftMargin: 8
-        Layout.rightMargin: 8
-        Layout.bottomMargin: 10
-        visible: panel.addonList.length > 0
-        spacing: 8
-        StageSelect {
-            objectName: "addonPicker"
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            implicitHeight: 34
-            fontSize: 14
-            options: panel.addonList.map(function (a) {
-                return { value: a.url, label: a.count > 0 ? a.name + "  ·  " + a.count : a.name }
-            }).concat([{ value: "all", label: (i18n.language, i18n.t("find_all_sources")) }])
-            value: panel.addon ? panel.addon.url : "all"
-            onPicked: function (v) {
-                var a = panel.addonList.filter(function (x) { return x.url === v })[0]
-                panel.chosenAddon = { url: v, name: a ? a.name : "" }
-            }
-        }
-        StageBtn {
-            objectName: "openAddons"
-            text: (i18n.language, i18n.t("addon_heading"))
-            onClicked: panel.sv.addonsRequested()
-        }
-        StageBtn {
-            id: more
-            visible: panel.addon !== null && panel.addonsApi !== null
-            icon: "qrc:/icons/ellipsis.svg"
-            onClicked: addonMenu.popup(more, 0, more.height + 4)
-        }
-    }
-    AddonMenu {
-        id: addonMenu
-        api: panel.addonsApi
-        url: panel.addon ? panel.addon.url : ""
-        first: panel.addonList.length > 0 && panel.addonList[0].url === url
-        onAllRequested: panel.sv.showAdvanced = true
-    }
-    AddonConfigBar {
-        Layout.fillWidth: true
-        Layout.leftMargin: 8
-        Layout.rightMargin: 8
-        Layout.bottomMargin: visible ? 10 : 0
-        visible: panel.addonList.length > 0 && !!api && (api.configuring || "").length > 0
-        api: panel.addonsApi
-        onStage: true
+        sv: panel.sv
+        logic: panel.logic
+        offered: !panel.isGame
     }
 
     ColumnLayout {
@@ -183,7 +109,7 @@ ColumnLayout {
         sv: panel.sv
         logic: panel.logic
         addon: panel.addon
-        onConfigureRequested: function (url) { panel.addonsApi.configure(url) }
+        onConfigureRequested: function (url) { bar.addonsApi.configure(url) }
     }
     SearchReleaseList {
         id: list

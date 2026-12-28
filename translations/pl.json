@@ -1399,6 +1399,7 @@
   "find_slow": "powoli",
   "find_n_languages": "Języki: %1",
   "find_best_pick": "Najlepszy wybór",
+  "find_too_small": "Za mały, żeby to była gra",
   "find_group_unknown": "Inne",
   "find_all": "Wszystkie",
   "find_hide_cam": "Ukryj CAM",

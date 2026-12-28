@@ -60,7 +60,8 @@ GameReleasePick::Candidate gameCandFromRow(const QVariantMap &m, bool hasUri)
              m.value(QStringLiteral("uploadDate")).toString(),
              m.value(QStringLiteral("seedsN")).toInt(),
              hasUri,
-             ReleaseGroup::isKnown(m.value(QStringLiteral("releaseGroup")).toString()) };
+             ReleaseGroup::isKnown(m.value(QStringLiteral("releaseGroup")).toString()),
+             m.value(QStringLiteral("sizeBytes")).toLongLong() };
 }
 
 QVariantMap titleRowFromWork(const QVariantMap &w)

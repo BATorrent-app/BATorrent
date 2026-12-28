@@ -79,7 +79,17 @@ int QmlSearchBridge::pickBestResult() const
                              || (i < m_resultHttp.size() && !m_resultHttp[i].isEmpty());
             cands.append(SearchBridgeUtil::gameCandFromRow(m_results[i].toMap(), hasUri));
         }
-        return GameReleasePick::best(cands);
+        // The page only lists what names the whole title: last year's game, with
+        // a known group and a higher version, is no pick for this one.
+        const QVariantList sets = queryWordSets();
+        QList<GameReleasePick::Candidate> named = cands;
+        for (int i = 0; i < named.size(); ++i)
+            if (relevanceMulti(m_results[i].toMap().value(QStringLiteral("name")).toString(), sets) < 100) {
+                named[i].hasUri = false;
+                named[i].sizeBytes = 0;
+            }
+        const int pick = GameReleasePick::best(named);
+        return pick >= 0 ? pick : GameReleasePick::best(cands);
     }
 
     // The page only lists what names the whole title, and a pick it does not
@@ -122,6 +132,13 @@ int QmlSearchBridge::pickBestResult() const
     const qint64 maxBytes = s.value(QStringLiteral("preferMaxSize"), 0).toLongLong() * 1024 * 1024;
     const bool preferNative = s.value(QStringLiteral("preferNativeLang"), true).toBool();
     return ReleasePick::best(cands, prefQ, maxBytes, preferNative);
+}
+
+double QmlSearchBridge::gameSizeFloor(const QVariantList &sizes) const
+{
+    QList<qint64> bytes;
+    for (const QVariant &s : sizes) bytes << s.toLongLong();
+    return double(GameReleasePick::sizeFloor(bytes));
 }
 
 int QmlSearchBridge::compareBuildVersions(const QString &a, const QString &b) const

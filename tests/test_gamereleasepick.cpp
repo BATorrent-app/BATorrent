@@ -31,6 +31,15 @@ TEST_CASE("catalog beats seeded indexer when versions equal/missing", "[gamerele
     REQUIRE(best({bitsearch, catalog}) == 1);
 }
 
+TEST_CASE("what is far too small is not the game, nor the pick", "[gamerelease]") {
+    const qint64 GB = 1024LL * 1024 * 1024;
+    CHECK(GameReleasePick::sizeFloor({ 70 * GB, 150000, 60 * GB, 0 }) == 60 * GB / 50);
+    CHECK(GameReleasePick::sizeFloor({ 70 * GB, 150000 }) == 0);     // two do not say which is right
+    Candidate crack{false, "9.0", "", 900, true, true, 150000};
+    Candidate a{false, "1.0", "", 10, true, true, 70 * GB}, b{false, "1.1", "", 5, true, true, 60 * GB};
+    CHECK(best({crack, a, b}) == 2);
+}
+
 TEST_CASE("newer version wins even from indexer", "[gamerelease]") {
     Candidate catalog{true, "2.4", "2024-01-01T00:00:00Z", 0, true};
     Candidate bitsearch{false, "3.2.2", "", 3, true};

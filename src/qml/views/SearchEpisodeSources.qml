@@ -2,8 +2,8 @@
 // Copyright (c) 2024-2026 Mateus Cruz
 // See LICENSE file for details
 
-// One episode's sources: its own releases first, then the season packs that
-// hold it. Where they come from is said once at the top, with the person's
+// One episode's sources: each addon's own list, as on a film's page, or all of
+// them together: its own releases first, then the season packs that hold it. Where they come from is said once at the top, with the person's
 // language, and picks one source; "Only what fits" is the other filter.
 // A ListView, so only the rows on screen exist: 160 rows with their icons,
 // remade on every batch of results, made scrolling and loading stutter.
@@ -133,7 +133,9 @@ ColumnLayout {
                 elide: Text.ElideRight
             }
             RowLayout {
+                objectName: "together"
                 Layout.fillWidth: true
+                visible: bar.addon === null
                 spacing: 0
                 Text {
                     textFormat: Text.PlainText
@@ -161,7 +163,7 @@ ColumnLayout {
             }
         }
         Row {
-            visible: src.dubTag.length > 0 && (src.onlyDub || src.logic.dubCount(src.rows).dub > 0)
+            visible: bar.addon === null && src.dubTag.length > 0 && (src.onlyDub || src.logic.dubCount(src.rows).dub > 0)
             Layout.alignment: Qt.AlignTop
             spacing: 10
             Text {
@@ -177,7 +179,7 @@ ColumnLayout {
             }
         }
         Row {
-            visible: src.sv.saveFree >= 0
+            visible: bar.addon === null && src.sv.saveFree >= 0
             Layout.alignment: Qt.AlignTop
             spacing: 10
             Text {
@@ -193,11 +195,29 @@ ColumnLayout {
         }
     }
 
+    SearchAddonBar {
+        id: bar
+        Layout.fillWidth: true
+        sv: src.sv
+        logic: src.logic
+    }
+    SearchAddonReleases {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        visible: bar.addon !== null
+        sv: src.sv
+        logic: src.logic
+        addon: bar.addon
+        season: src.season
+        episode: src.episode
+        onConfigureRequested: function (url) { bar.addonsApi.configure(url) }
+    }
+
     Text {
         objectName: "dubNotice"
         Layout.fillWidth: true
         Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 12
-        visible: text.length > 0
+        visible: bar.addon === null && text.length > 0
         text: (i18n.language, src.logic.dubNotice(src.rows, {
                   tag: src.dubTag, settled: !!src.sv.api && src.sv.api.sourcesSettled === true,
                   silent: src.sv.api ? src.sv.api.silentSources : [] }, i18n.t))
@@ -210,6 +230,7 @@ ColumnLayout {
     ListView {
         id: list
         objectName: "releaseList"
+        visible: bar.addon === null
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true

@@ -189,7 +189,7 @@ void QmlSearchBridge::setDiscovery(DiscoveryService *d)
         qInfo().noquote() << "[addon] tmdb" << tmdbId << "imdb" << (m_workImdbId.isEmpty() ? QStringLiteral("none") : m_workImdbId);
         emit workDetailsChanged();
         const auto waiting = std::exchange(m_addonEpisodesWaiting, {});
-        for (const auto &se : waiting) fetchEpisodeStreams(se.first, se.second);
+        for (const auto &se : waiting) askEpisodeStreams(se.first, se.second);
     });
     // a player asked what comes after its film
     connect(m_discovery, &DiscoveryService::collectionReady, this,
@@ -292,7 +292,9 @@ void QmlSearchBridge::searchSourcesForWork(const QString &title, const QString &
     AddonManager::instance().dropSearches();
     m_heard.clear();
     m_silentSources.clear();
-    m_filmAddons.clear();
+    m_addonAnswers.clear();
+    m_episodeIds.clear();
+    m_episodePage.clear();
     m_workOriginalLang.clear();
     m_workLocalTitle.clear();
     m_results.clear();
@@ -355,7 +357,15 @@ void QmlSearchBridge::searchSourcesForWork(const QString &title, const QString &
 // seeders never reached an episode page. Ask the addons too.
 void QmlSearchBridge::fetchEpisodeStreams(int season, int episode, const QString &airDate)
 {
-    if (!airDate.isEmpty()) m_episodeAirDates.insert(QStringLiteral("%1:%2").arg(season).arg(episode), airDate);
+    const QString key = QStringLiteral("%1:%2").arg(season).arg(episode);
+    if (!airDate.isEmpty()) m_episodeAirDates.insert(key, airDate);
+    m_episodePage = key;
+    askEpisodeStreams(season, episode);
+    emit filmAddonsChanged();
+}
+
+void QmlSearchBridge::askEpisodeStreams(int season, int episode)
+{
     if (m_workType != QLatin1String("series") || !m_titleSources || season < 0 || episode <= 0) {
         qInfo().noquote() << "[addon] episode streams skipped: type" << m_workType
                           << "titleSources" << m_titleSources << "S" << season << "E" << episode;
@@ -390,7 +400,9 @@ void QmlSearchBridge::fetchEpisodeStreams(int season, int episode, const QString
     m_imdbToPage.insert(imdbKey, { season, episode });
     if (imdbKey != key)
         qInfo().noquote() << "[addon] TMDB" << key << "is IMDb" << imdbKey << "(aired" << m_episodeAirDates.value(key) + ")";
-    mgr.getStreamsFor(QStringLiteral("series"), m_workImdbId + QLatin1Char(':') + imdbKey);
+    const QString videoId = m_workImdbId + QLatin1Char(':') + imdbKey;
+    m_episodeIds.insert(key, videoId);
+    mgr.getStreamsFor(QStringLiteral("series"), videoId);
 }
 
 void QmlSearchBridge::fetchCinemeta(const QString &imdbId)
@@ -411,7 +423,7 @@ void QmlSearchBridge::fetchCinemeta(const QString &imdbId)
         resumeNextAsks();
         if (imdbId != m_workImdbId) return;
         const auto waiting = std::exchange(m_addonEpisodesWaiting, {});
-        for (const auto &se : waiting) fetchEpisodeStreams(se.first, se.second);
+        for (const auto &se : waiting) askEpisodeStreams(se.first, se.second);
     });
 }
 
@@ -422,6 +434,18 @@ void QmlSearchBridge::notifyResults(const char *why)
     emit resultsChanged();
     qDebug().noquote() << "[find]" << why << "update:" << m_results.size() << "rows,"
                        << t.elapsed() << "ms in bindings";
+}
+
+// Torrentio maps by IMDb, which files Thousand-Year Blood War as Bleach season
+// 17: its "S17E03" came back for 1:3. A file that names another season, or
+// another show's numbering, is not this episode.
+bool QmlSearchBridge::otherEpisode(const StreamResult &s, int season, int imdbSeason) const
+{
+    const QString name = s.torrentName.isEmpty() ? s.title : s.torrentName;
+    const QString file = (s.fileName.isEmpty() ? name : s.fileName).section(QLatin1Char('/'), -1);
+    const EpisodeTag tag = EpisodeGroup::classify(file, m_activeTitles);
+    return (tag.season > 1 && tag.season != season && tag.season != imdbSeason)
+        || (tag.episode < 0 && EpisodeGroup::classify(file).episode > 0);
 }
 
 void QmlSearchBridge::appendAddonEpisodeRows(const QString &videoId, const QList<StreamResult> &streams)
@@ -459,13 +483,7 @@ void QmlSearchBridge::appendAddonEpisodeRows(const QString &videoId, const QList
         if (seen.contains(key)) continue;
         seen.insert(key);
         const QString name = s.torrentName.isEmpty() ? s.title : s.torrentName;
-        // Torrentio maps by IMDb, which files Thousand-Year Blood War as Bleach
-        // season 17: its "S17E03" came back for 1:3. A file that names another
-        // season, or another show's numbering, is not this episode.
-        const QString file = (s.fileName.isEmpty() ? name : s.fileName).section(QLatin1Char('/'), -1);
-        const EpisodeTag fileTag = EpisodeGroup::classify(file, m_activeTitles);
-        if (fileTag.season > 1 && fileTag.season != season && fileTag.season != imdbSeason) continue;
-        if (fileTag.episode < 0 && EpisodeGroup::classify(file).episode > 0) continue;
+        if (otherEpisode(s, season, imdbSeason)) continue;
         QVariantMap m = addonRow(s, name, hash);
         // Listed as the episode it was asked for, whatever the torrent's size:
         // only that file is fetched when it is played.

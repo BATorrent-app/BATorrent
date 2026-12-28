@@ -190,14 +190,23 @@ Item {
                 watched: modelData.lib !== null && modelData.lib.watched === true
                 watchedPct: modelData.lib !== null ? (modelData.lib.watchedPct || 0) : 0
                 canDownload: modelData.lib === null && pick !== null
+                // "in a season pack" on nearly every row said nothing of the
+                // episode; the pack's size does matter before downloading it
+                readonly property string packQuality: status.key === "find_ep_in_pack" && modelData.pack
+                                                      ? (modelData.pack.quality || "") : ""
+                hoverLine: packQuality.length > 0 ? inPack() : ""
+                function inPack() {
+                    return (i18n.language, i18n.t("find_ep_in_pack"))
+                           + (modelData.pack && modelData.pack.sizeStr ? " · " + modelData.pack.sizeStr : "")
+                }
                 subLine: {
+                    if (packQuality.length > 0) return packQuality
                     if (status.key.length === 0) return modelData.main.quality + "  ·  " + (modelData.main.sizeStr || "")
                     var line = (i18n.language, i18n.t(status.key))
                     line = status.arg === "" ? line : line.arg(status.arg)
                     // the exceptions, said per episode: what you have, and the pack it sits in
                     if (status.key === "find_ep_in_library" || status.key === "find_ep_watched") line = "✓ " + line
-                    if (status.key === "find_ep_in_pack" && modelData.pack && modelData.pack.sizeStr)
-                        line += " · " + modelData.pack.sizeStr
+                    if (status.key === "find_ep_in_pack") return inPack()
                     return line
                 }
                 subColor: status.tone === "ok" ? Theme.grn : status.tone === "dim" ? Theme.stageDim : Theme.stageMuted

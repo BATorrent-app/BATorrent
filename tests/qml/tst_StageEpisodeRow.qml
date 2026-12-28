@@ -41,6 +41,15 @@ Item {
             compare(plays.count, 0)
         }
 
+        function test_thePackIsOnlySaidUnderThePointer() {
+            var r = make(false, true)
+            r.subLine = "1080p"; r.hoverLine = "In a season pack"
+            mouseMove(root, 690, 190)
+            compare(findChild(r, "subLine").text, "1080p")
+            mouseMove(r, r.width - 40, r.height / 2)
+            tryCompare(findChild(r, "subLine"), "text", "In a season pack")
+        }
+
         function test_anEpisodeWithNothingDoesNothing() {
             var r = make(false, false)
             mouseClick(r, r.width - 40, r.height / 2)

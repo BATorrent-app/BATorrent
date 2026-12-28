@@ -2,7 +2,7 @@
 // Copyright (c) 2024-2026 Mateus Cruz
 // See LICENSE file for details
 
-// A film's torrents from one addon, in the addon's order and words. What the
+// A film's or an episode's torrents from one addon, in the addon's order and words. What the
 // list should lead with is set up in the addon, not here.
 import QtQuick
 import QtQuick.Layouts
@@ -14,6 +14,8 @@ ColumnLayout {
     required property var sv
     required property var logic
     property var addon: null        // one of api.filmAddons
+    property int season: -1         // of an episode, so a pack plays its file
+    property int episode: -1
     signal configureRequested(string url)
 
     readonly property var rows: addon && sv.api ? sv.api.filmAddonRows(addon.url) : []
@@ -21,11 +23,12 @@ ColumnLayout {
     spacing: 0
 
     // The torrent of a row, where the page keeps them: its actions go by index.
-    function at(hash) { return sv.api ? sv.api.indexOfHash(hash) : -1 }
+    function at(hash) { return sv.api ? sv.api.indexOfHash(hash, season, episode) : -1 }
     function act(name, hash) {
         var i = at(hash)
         if (i < 0) return
         if (name === "open") sv.openDetail(sv.results[i])
+        else if (name === "addAndWatch" && episode > 0) sv.api.addAndWatchEpisode(i, season, episode)
         else sv.api[name](i)
     }
 

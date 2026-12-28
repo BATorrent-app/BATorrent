@@ -23,6 +23,7 @@ Item {
         function bestResultIndex() { return -1 }
         function isKnownGroup(g) { return false }
         function compareBuildVersions(a, b) { return 0 }
+        function gameSizeFloor(sizes) { return Math.max.apply(null, sizes) / 50 }
     }
     QtObject {
         id: svStub
@@ -97,6 +98,17 @@ Item {
             apiStub.sourcesSettled = true
         }
 
+        function test_aGameSaysWhoMadeItAndWhatIsTooSmall() {
+            var l = make([ row("crack", "original", { releaseGroup: "P2P", sizeBytes: 100, version: "1.2" }),
+                           row("game", "original", { releaseGroup: "", sizeStr: "60 GB" }),
+                           row("repack", "original", { releaseGroup: "FitGirl", sizeStr: "61 GB" }) ], { isGame: true })
+            compare(l.shown[2].name, "crack")
+            compare(findChild(l, "quality").visible, false)            // no group: nothing, not a "?"
+            var said = logicStub.gameGlance(l.shown[2], { small: true, best: false }, function (k) { return k })
+            compare([said.quality, said.kind, said.tag, said.warn], ["P2P", "v1.2", "find_too_small", true])
+            verify(findChild(l, "groupMenu").visible)
+            verify(findChild(l, "groupMenu").width <= l.width)
+        }
         function test_aGameIsNotAskedAboutDubs() {
             var l = make([ row("game", "original") ], { isGame: true })
             verify(!findChild(l, "dubNotice").visible)

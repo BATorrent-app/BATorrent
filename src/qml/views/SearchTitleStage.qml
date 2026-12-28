@@ -90,6 +90,7 @@ TitleStage {
     readonly property var addonRows: kind === "movie" ? releases.addonRows : null
     SearchReleasesPanel {
         id: releases
+        objectName: "releases"
         anchors.fill: parent
         visible: root.kind !== "series"
         isGame: root.kind === "game"

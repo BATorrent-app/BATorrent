@@ -34,9 +34,12 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
 - **An episode's releases, in your language first,** then in the quality you
   prefer (1080p unless you change it). Each row says which addon and site it
   came from, and a release that never opened goes to the bottom and says so.
-- **A film's page lists each addon on its own**, in the addon's words, with
+- **A film's page, and an episode's, lists each addon on its own**, in the addon's words, with
   nothing to set up: releases in the app's language come first, then those in
   your quality (1080p unless you change it in Settings).
+- **A game's releases say who made each one,** with its version, seeds and size.
+  The recommended one leads, and a file too small to be the game goes last and
+  says so.
 - **Addons, one click from the list.** They have a page in Settings, the ones
   you have first, to switch off, remove or configure. An addon with a settings page opens it in
   the browser, and BATorrent offers to use the link you copy there.

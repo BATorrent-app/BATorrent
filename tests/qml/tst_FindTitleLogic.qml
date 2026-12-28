@@ -42,6 +42,12 @@ TestCase {
                                                  rel({ name: "new-fg", version: "1.0.3", seedsN: 842 }) ]),
                                   "newest", cmp)
         compare(rows.map(function (r) { return r.name }), ["new-fg", "new-dodi", "old"])
+        // the pick leads, and what cannot be the game ends every order
+        var all = logic.tagged([ rel({ name: "crack", version: "9.0", seedsN: 999, sizeBytes: 1 }),
+                                 rel({ name: "new", version: "1.0.3", seedsN: 5, sizeBytes: 900 }),
+                                 rel({ name: "pick", version: "1.0.0", seedsN: 9, sizeBytes: 800 }) ])
+        compare(logic.sortRows(all, "newest", cmp, 2, 100).map(function (r) { return r.name }), ["pick", "new", "crack"])
+        compare(logic.sortRows(all, "size_asc", cmp, 2, 100).map(function (r) { return r.name }), ["pick", "new", "crack"])
     }
 
     function test_filtersNarrowWhatTheListShows() {
