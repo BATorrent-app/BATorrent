@@ -210,11 +210,12 @@ QList<DefaultProvider> defaultProviders()
          QStringLiteral("torrents"), QStringLiteral("name"), QStringLiteral("infohash"),
          QStringLiteral("size_bytes"), QStringLiteral("seeders"), QStringLiteral("leechers"),
          QStringLiteral("global"), true},
+        // Of the games it said people were sharing, half had nobody (2026-12).
         {QStringLiteral("bitsearch"), QStringLiteral("BitSearch (multi-idioma)"),
          QStringLiteral("https://bitsearch.eu/api/v1/search?q={query}&limit=50"),
          QStringLiteral("results"), QStringLiteral("title"), QStringLiteral("infohash"),
          QStringLiteral("size"), QStringLiteral("seeders"), QStringLiteral("leechers"),
-         QStringLiteral("global"), true},
+         QStringLiteral("global"), true, false},
         // Reads the Brazilian dub sites and says each release's audio.
         {QStringLiteral("torrentindexer_ptbr"), QStringLiteral("torrent-indexer (BR)"),
          QStringLiteral("https://torrent-indexer.darklyn.org/search?limit=100&q={imdb}"),

@@ -18,6 +18,7 @@ QList<ProviderPreset> providerCatalog();
 struct DefaultProvider {
     QString id, name, url, arr, nm, hash, sz, seed, leech, region;
     bool enabled = true;
+    bool games = true;   // false: what it lists as games is mostly fakes, so it is not asked for them
 };
 QList<DefaultProvider> defaultProviders();
 

@@ -233,7 +233,7 @@ void QmlSearchBridge::rawAggregateSearch(const QString &q, int categoryCode)
     }
     const auto providers = mgr.searchProviders();
     for (int i = 0; i < providers.size(); ++i)
-        if (providers[i].enabled) { ++m_pendingSources; mgr.searchWithProvider(i, q); }
+        if (providers[i].enabled && AddonManager::serves(providers[i], categoryCode)) { ++m_pendingSources; mgr.searchWithProvider(i, q); }
     if (mgr.torrentSearchEnabled()) { ++m_pendingSources; mgr.searchTorrents(q, categoryCode); }
     if (m_pendingSources == 0) {
         setSearching(false);

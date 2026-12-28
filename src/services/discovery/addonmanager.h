@@ -185,6 +185,9 @@ public:
     void removeSearchProvider(int index);
     void setSearchProviderEnabled(int index, bool enabled);
     void setSearchProviderUrl(int index, const QString &urlTemplate);
+    // Whether a provider is worth asking for a category (400s = games). Told by
+    // its id, so it holds for one saved in the settings before this was known.
+    static bool serves(const SearchProvider &p, int category);
     void searchWithProvider(int providerIndex, const QString &query, int category = 0);
     // The providers that know works by IMDb id ({imdb} in their URL), one
     // request each. Returns how many were asked; each ends in torrentSearchFinished.

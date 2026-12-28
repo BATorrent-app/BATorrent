@@ -29,7 +29,7 @@ Item {
     onBestItemChanged: {
         bestSummary = null
         if (bestItem && sv.api && (bestItem.name || "").length > 0)
-            sv.api.summarizeSources(bestItem.name)
+            sv.api.summarizeSources(bestItem.name, bestItem.type || "")
     }
     Connections {
         target: pane.sv.api

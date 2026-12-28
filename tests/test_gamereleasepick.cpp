@@ -162,6 +162,12 @@ TEST_CASE("the pick has people sharing it, and prefers the group's own torrent",
     CHECK(best({ game("5.00b", 2, true), newer }) == 1);         // too few to count on
     CHECK(best({ game("5.00b", 2, true) }) == 0);                // but better than nothing
     CHECK(best({ game("5.00b", 0, true) }) == -1);
+    Candidate listed = game("1.4", 46, true), onSite = game("1.4", 8, true);   // one post, two torrents
+    listed.fromCatalog = false;
+    listed.seeders = 46;
+    onSite.seeders = 8;
+    CHECK(best({ onSite, listed }) == 1);
+    CHECK(GameReleasePick::parseVersion("Game of the Year Edition v1.31/v1.32 + HD Mod") == "1.31");
     CHECK(best({ newer, game("5.00b", -1, true) }) == 1);        // trackers silent: judged by the rest
     Candidate another = game("9.0", 900, true);
     another.otherName = true;

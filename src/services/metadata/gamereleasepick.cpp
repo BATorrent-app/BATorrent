@@ -19,7 +19,7 @@ QString parseVersion(const QString &title)
         QStringLiteral(
             "(?:^|[.\\s\\-_\\[\\(])"
             "(?:v(\\d+(?:\\.\\d+){0,3}(?:[a-z]\\d{0,2})?)|(\\d+\\.\\d+(?:\\.\\d+){0,2}(?:[a-z]\\d{0,2})?))"
-            "(?=[.\\s\\-_\\]\\)]|$)"),
+            "(?=[.\\s\\-_\\]\\)/]|$)"),
         QRegularExpression::CaseInsensitiveOption);
     const auto m = re.match(title);
     if (!m.hasMatch())
@@ -142,7 +142,8 @@ int compareCandidates(const Candidate &a, const Candidate &b)
     const int ver = compareVersions(a.version, b.version);
     if (ver != 0) return ver;
 
-    if (a.fromCatalog != b.fromCatalog)
+    // of two of the group's own, where each was found says nothing
+    if (a.fromCatalog != b.fromCatalog && !a.official)
         return a.fromCatalog ? 1 : -1;
 
     if (a.uploadDate != b.uploadDate) {

@@ -59,7 +59,7 @@ void QmlSearchBridge::cancelGetAndWatch()
     emit getFlowChanged();
 }
 
-void QmlSearchBridge::summarizeSources(const QString &title)
+void QmlSearchBridge::summarizeSources(const QString &title, const QString &type)
 {
     const QString key = title.toLower().trimmed();
     if (key.isEmpty()) return;
@@ -70,7 +70,7 @@ void QmlSearchBridge::summarizeSources(const QString &title)
     }
     if (m_srcSummaryInFlight.contains(key)) return;
     m_srcSummaryInFlight.insert(key);
-    AddonManager::instance().summarizeTorrents(title, 0);
+    AddonManager::instance().summarizeTorrents(title, type == QLatin1String("game") ? 400 : 0);
 }
 
 void QmlSearchBridge::gwResolve()

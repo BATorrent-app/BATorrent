@@ -213,7 +213,7 @@ public:
     Q_INVOKABLE void getAndWatch(const QString &title, const QString &year, const QString &type);
     Q_INVOKABLE void cancelGetAndWatch();   // user cancelled before a release was added
     // Discover hero: one cached source lookup per featured title → emits sourceSummary.
-    Q_INVOKABLE void summarizeSources(const QString &title);
+    Q_INVOKABLE void summarizeSources(const QString &title, const QString &type = QString());
 
 signals:
     void nextEpisodeFound(const QString &infoHash, int fileIndex, const QVariantMap &next);
@@ -261,8 +261,7 @@ private:
     // Copy seed/leech from indexer rows onto catalog magnets with the same
     // infohash, and drop the duplicate indexer rows. Catalog JSON has no swarm.
     void mergeCatalogSwarms();
-    // When indexers didn't return the catalog hash, ask BitSearch once for the
-    // active title and patch matching catalog rows.
+    // The catalogs carry no swarm counts: the trackers are asked for them.
     void requestCatalogSeedEnrichment();
     // hash → (seeds, leech); a row keeps the higher count. Catalog rows only, unless everyRow.
     void applySeedHits(const QHash<QString, QPair<int, int>> &byHash, bool everyRow = false);
@@ -442,7 +441,7 @@ private:
     int m_streamHintType = -1;          // its ContentType (Movie/Series) as int
     QVariantList m_catalogResultsSnapshot;
     bool m_checkingSeeds = false;
-    int m_seedEnrichGen = 0;              // invalidate in-flight BitSearch seed lookups
+    int m_seedEnrichGen = 0;              // invalidate in-flight seed lookups
 };
 
 #endif // QMLSEARCHBRIDGE_H

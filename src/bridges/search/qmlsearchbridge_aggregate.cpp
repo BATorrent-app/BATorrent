@@ -29,9 +29,6 @@
 
 #include <QClipboard>
 #include <QGuiApplication>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QJsonValue>
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
@@ -394,7 +391,7 @@ void QmlSearchBridge::checkGameSeeds()
     }
     if (ask.isEmpty()) return;
     setCheckingSeeds(true);
-    const int gen = m_seedEnrichGen;
+    const int gen = ++m_seedEnrichGen;
     auto counted = std::make_shared<QHash<QString, QPair<int, int>>>();
     const auto settle = [this, gen, counted] {
         if (gen != m_seedEnrichGen) return;
@@ -435,94 +432,23 @@ void QmlSearchBridge::applyLiveSeeds(const QHash<QString, QPair<int, int>> &coun
 
 void QmlSearchBridge::requestCatalogSeedEnrichment()
 {
-    // The catalogs carry no swarm counts and BitSearch misses new uploads (a
-    // FitGirl update sat at 0 seeders with hundreds on its trackers), so the
-    // trackers in each catalog magnet are asked first.
+    if (m_isGameSearch && m_titleSources) return;   // a picked game: checkGameSeeds asks for every row
     QHash<QString, QStringList> trackersByHash;
     for (int i = 0; i < m_results.size() && i < m_resultMagnets.size() && trackersByHash.size() < 210; ++i) {
         if (!m_results[i].toMap().value(QStringLiteral("fromCatalog")).toBool()) continue;
         const QString h = infoHashFromMagnet(m_resultMagnets[i]);
-        const QStringList trackers = TrackerScrape::udpTrackers(m_resultMagnets[i]);
+        QStringList trackers = gameNet().trackers + TrackerScrape::udpTrackers(m_resultMagnets[i]);
+        trackers.removeDuplicates();
         if (h.size() == 40 && !trackers.isEmpty())
             trackersByHash.insert(h, trackers);
     }
     const int gen = ++m_seedEnrichGen;
-    if (!trackersByHash.isEmpty()) {
-        auto *scraper = new TrackerScraper(this);
-        connect(scraper, &TrackerScraper::counts, this, [this, gen](const QHash<QString, QPair<int, int>> &hits) {
-            if (gen == m_seedEnrichGen) applySeedHits(hits);
-        });
-        connect(scraper, &TrackerScraper::finished, scraper, &QObject::deleteLater);
-        scraper->scrape(trackersByHash);
-    }
-
-    QStringList queries;
-    const QString titled = !m_workTitle.trimmed().isEmpty() ? m_workTitle.trimmed()
-                         : m_activeQuery.trimmed();
-    if (!titled.isEmpty()) {
-        queries << titled;
-    } else {
-        // Catalog browse page: budget a few title lookups (BitSearch rate limits).
-        int budget = 8;
-        for (const QVariant &v : m_results) {
-            if (budget <= 0) break;
-            const QVariantMap m = v.toMap();
-            if (!m.value(QStringLiteral("fromCatalog")).toBool()) continue;
-            if (m.value(QStringLiteral("seedsN")).toInt() > 0) continue;
-            if (m.value(QStringLiteral("coverHash")).toString().size() != 40) continue;
-            const QString name = m.value(QStringLiteral("name")).toString().trimmed();
-            if (name.isEmpty() || queries.contains(name)) continue;
-            queries << name;
-            --budget;
-        }
-    }
-    if (queries.isEmpty()) return;
-
-    bool need = false;
-    for (const QVariant &v : m_results) {
-        const QVariantMap m = v.toMap();
-        if (m.value(QStringLiteral("fromCatalog")).toBool()
-            && m.value(QStringLiteral("seedsN")).toInt() <= 0
-            && m.value(QStringLiteral("coverHash")).toString().size() == 40) {
-            need = true;
-            break;
-        }
-    }
-    if (!need) return;
-
-    auto *nam = new QNetworkAccessManager(this);
-    int *pending = new int(queries.size());
-    for (const QString &q : queries) {
-        const QUrl url(QStringLiteral("https://bitsearch.eu/api/v1/search?q=%1&limit=50")
-                           .arg(QString::fromUtf8(QUrl::toPercentEncoding(q))));
-        QNetworkRequest req(url);
-        req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("BATorrent/2.0"));
-        req.setTransferTimeout(12000);
-        QNetworkReply *reply = nam->get(req);
-        connect(reply, &QNetworkReply::finished, this, [this, reply, nam, pending, gen]() {
-            reply->deleteLater();
-            if (gen == m_seedEnrichGen && reply->error() == QNetworkReply::NoError) {
-                const QJsonObject root = QJsonDocument::fromJson(reply->readAll()).object();
-                const QJsonArray arr = root.value(QStringLiteral("results")).toArray();
-                QHash<QString, QPair<int, int>> byHash;
-                for (const QJsonValue &v : arr) {
-                    const QJsonObject o = v.toObject();
-                    QString h = o.value(QStringLiteral("infohash")).toString().toLower();
-                    if (h.size() != 40)
-                        h = o.value(QStringLiteral("info_hash")).toString().toLower();
-                    if (h.size() != 40) continue;
-                    const int seeds = o.value(QStringLiteral("seeders")).toInt();
-                    const int leech = o.value(QStringLiteral("leechers")).toInt();
-                    if (!byHash.contains(h) || seeds > byHash.value(h).first)
-                        byHash.insert(h, {seeds, leech});
-                }
-                applySeedHits(byHash);
-            }
-            if (--(*pending) == 0) {
-                delete pending;
-                nam->deleteLater();
-            }
-        });
-    }
+    if (trackersByHash.isEmpty()) return;
+    auto *scraper = new TrackerScraper(this);
+    connect(scraper, &TrackerScraper::counts, this, [this, gen](const QHash<QString, QPair<int, int>> &hits) {
+        if (gen == m_seedEnrichGen) applySeedHits(hits);
+    });
+    connect(scraper, &TrackerScraper::finished, scraper, &QObject::deleteLater);
+    scraper->scrape(trackersByHash);
 }
 

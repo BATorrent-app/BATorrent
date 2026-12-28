@@ -273,7 +273,8 @@ void QmlSearchBridge::huntUnder(const QStringList &titles, const QString &year, 
         m_activeTitles << t;
         const QString q = SearchBridgeUtil::trackerQuery(t, year, type);
         for (int i = 0; i < providers.size(); ++i)
-            if (providers[i].enabled && !providers[i].urlTemplate.contains(QLatin1String("{imdb}"))) {
+            if (providers[i].enabled && AddonManager::serves(providers[i], cat)
+                && !providers[i].urlTemplate.contains(QLatin1String("{imdb}"))) {
                 ++m_pendingSources;
                 mgr.searchWithProvider(i, q, cat);
             }

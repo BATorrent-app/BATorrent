@@ -618,7 +618,8 @@ void AddonManager::summarizeTorrents(const QString &query, int category)
 {
     int provIdx = -1;
     for (int i = 0; i < m_searchProviders.size(); ++i)
-        if (m_searchProviders[i].enabled && !m_searchProviders[i].urlTemplate.isEmpty()) { provIdx = i; break; }
+        if (m_searchProviders[i].enabled && !m_searchProviders[i].urlTemplate.isEmpty()
+            && serves(m_searchProviders[i], category)) { provIdx = i; break; }
 
     QString url;
     SearchProvider prov;
@@ -798,6 +799,14 @@ void AddonManager::setSearchProviderUrl(int index, const QString &urlTemplate)
     if (index < 0 || index >= m_searchProviders.size() || urlTemplate.trimmed().isEmpty()) return;
     m_searchProviders[index].urlTemplate = urlTemplate.trimmed();
     saveSearchProviders();
+}
+
+bool AddonManager::serves(const SearchProvider &p, int category)
+{
+    if (category / 100 != 4) return true;
+    for (const auto &d : AddonCatalog::defaultProviders())
+        if (d.id == p.id) return d.games;
+    return true;
 }
 
 void AddonManager::searchWithProvider(int providerIndex, const QString &query, int category)

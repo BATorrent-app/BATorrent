@@ -94,6 +94,7 @@ AddonManager &updated()
         QCoreApplication::setApplicationName(QStringLiteral("BATorrentDubSourcesTest"));
         new QApplication(argc, argv);
         nointernet::install();
+        QmlSearchBridge::gameNet() = {};   // UDP goes around the proxy
         ContentLanguage::set(Translator::Portuguese);
 
         QSettings s("BATorrent", "BATorrent");
@@ -471,4 +472,35 @@ TEST_CASE("Any addon is set up on its own page and keeps its place", "[dubsource
     bridge.showFirst(set);
     CHECK(m.addonIndex(set) == 0);
     CHECK(m.addons().size() == 3);
+}
+
+// BitSearch calls files nobody has 6000 seeds, and a game's page was full of
+// them. Saved in the settings and switched on, it still answers for films.
+TEST_CASE("A source full of fake games is not asked for games, and still is for films", "[dubsources]")
+{
+    Server srv;
+    only(srv, {}, { "bitsearch", "other" });
+    for (const char *p : { "/bitsearch", "/other" }) srv.pages[p].body = "{\"results\":[]}";
+    const auto asked = [&](const QString &type) {
+        srv.paths.clear();
+        QmlSearchBridge bridge(nullptr);
+        bridge.openTitle({ { "title", "Some Name" }, { "type", type } });
+        REQUIRE(waitFor([&] { return !bridge.searching(); }));
+        return QPair<bool, bool>{ !srv.paths.filter("/bitsearch").isEmpty(), !srv.paths.filter("/other").isEmpty() };
+    };
+    CHECK(asked("game") == QPair<bool, bool>{ false, true });
+    CHECK(asked("movie") == QPair<bool, bool>{ true, true });
+    CHECK(asked("series") == QPair<bool, bool>{ true, true });
+    CHECK(updated().searchProviders().first().enabled);
+
+    // the one line a search shows about its best match
+    srv.paths.clear();
+    QmlSearchBridge bridge(nullptr);
+    QSignalSpy said(&updated(), &AddonManager::torrentSummaryReady);
+    bridge.summarizeSources("Some Game", "game");
+    REQUIRE(waitFor([&] { return said.size() == 1; }));
+    CHECK(srv.paths.filter("/bitsearch").isEmpty());
+    bridge.summarizeSources("Some Film", "movie");
+    REQUIRE(waitFor([&] { return said.size() == 2; }));
+    CHECK_FALSE(srv.paths.filter("/bitsearch").isEmpty());
 }
