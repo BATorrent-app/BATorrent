@@ -285,7 +285,8 @@ TEST_CASE("a fake movie is quarantined on finish, a real one is left alone",
 
     const QString moved = work.filePath("bat_fake/Movie.2026.1080p.mkv.quarantine");
     REQUIRE(pumpUntil([&] { return QFile::exists(moved); }, 10000));
-    CHECK_FALSE(QFile::exists(work.filePath("bat_fake/Movie.2026.1080p.mkv")));
+    // the engine renames on its disk thread: the old name can outlast the new one a moment
+    CHECK(pumpUntil([&] { return !QFile::exists(work.filePath("bat_fake/Movie.2026.1080p.mkv")); }, 5000));
     CHECK(pumpUntil([&] {
         return session.torrentAt(session.torrentIndexByInfoHash(fakeHash)).paused;
     }, 5000));

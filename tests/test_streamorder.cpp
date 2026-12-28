@@ -14,11 +14,14 @@
 #include <libtorrent/session.hpp>
 #include <libtorrent/torrent_info.hpp>
 
+#include "torrent/sessionconfig.h"
+
 #include <QTemporaryDir>
 
 #include <chrono>
 #include <fstream>
 #include <random>
+#include <string>
 #include <vector>
 
 namespace lt = libtorrent;
@@ -47,7 +50,10 @@ std::shared_ptr<lt::torrent_info> makeFile(const std::string &dir)
 lt::settings_pack loopback()
 {
     lt::settings_pack p;
-    p.set_str(lt::settings_pack::listen_interfaces, "127.0.0.1:0");
+    // not port 0: the system may give one whose UDP side Windows keeps for
+    // itself, and the engine then listens on neither
+    p.set_str(lt::settings_pack::listen_interfaces,
+              "127.0.0.1:" + std::to_string(SessionConfig::randomListenPort()));
     p.set_bool(lt::settings_pack::enable_dht, false);
     p.set_bool(lt::settings_pack::enable_lsd, false);
     p.set_bool(lt::settings_pack::enable_upnp, false);
@@ -74,6 +80,8 @@ std::vector<int> finishOrder(bool inOrder)
     // queued, it would turn the leecher away and be tried again 15 s later
     seed.flags &= ~(lt::torrent_flags::auto_managed | lt::torrent_flags::paused);
     seeder.add_torrent(seed);
+
+    REQUIRE(seeder.listen_port() != 0);   // said here, not as 30 s of nothing
 
     lt::settings_pack lp = loopback();
     lp.set_int(lt::settings_pack::alert_mask, lt::alert_category::piece_progress);
