@@ -5,6 +5,7 @@
 // Slide-in detail drawer for a clicked library movie: cover, meta lines,
 // play/open actions, synopsis. Games open HubGamePage instead.
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls.Basic
 import QtQuick.Effects
 import QtQuick.Layouts
@@ -70,7 +71,7 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: 168; Layout.preferredHeight: 224
                     Rectangle { id: dPC; anchors.fill: parent; color: "#161618"; visible: false; layer.enabled: true
-                        Image { anchors.fill: parent; source: detailDrawer.it ? (detailDrawer.it.poster || "") : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: true } }
+                        Image { anchors.fill: parent; source: detailDrawer.it ? (detailDrawer.it.poster || "") : ""; sourceSize: Qt.size(Theme.decodePx(parent.width, Screen.devicePixelRatio), Theme.decodePx(parent.height, Screen.devicePixelRatio)); fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: true } }
                     Rectangle { id: dPM; anchors.fill: parent; radius: Theme.rad(14); color: "white"; visible: false; layer.enabled: true }
                     MultiEffect { source: dPC; anchors.fill: parent; maskEnabled: true; maskSource: dPM }
                     Rectangle { anchors.fill: parent; radius: Theme.rad(14); color: "transparent"; border.color: "#33ffffff"; border.width: 1 }

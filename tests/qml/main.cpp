@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <QtQml/qqml.h>
 
+#include "app/tinticon.h"
 #include "bridges/isolatedmediaplayer.h"
 
 class I18nStub : public QObject
@@ -96,6 +97,7 @@ public slots:
         engine->rootContext()->setContextProperty(
             QStringLiteral("searchRowsStub"), new SearchRowsStub(engine));
         qmlRegisterType<IsolatedMediaPlayer>("BATorrent.Media", 1, 0, "IsolatedMediaPlayer");
+        qmlRegisterType<TintIcon>("BATorrent.Icons", 1, 0, "TintIcon");
     }
 };
 

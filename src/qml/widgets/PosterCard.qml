@@ -5,6 +5,7 @@
 // Cover-art card for Discover (and reusable in Search/HUB). 2:3 poster with a
 // rounded mask, hover scale + ring, title + year/rating below. Emits activated().
 import QtQuick
+import QtQuick.Window
 import QtQuick.Effects
 import QtQuick.Controls.Basic
 import "../theme"
@@ -94,7 +95,7 @@ Item {
             asynchronous: true
             cache: true
             visible: false
-            sourceSize: Qt.size(card.posterW * 2, card.posterH * 2)
+            sourceSize: Qt.size(Theme.decodePx(card.posterW, Screen.devicePixelRatio), Theme.decodePx(card.posterH, Screen.devicePixelRatio))
         }
         Rectangle { id: imgMask; anchors.fill: parent; radius: Theme.rad(10); visible: false; layer.enabled: true }
         MultiEffect {

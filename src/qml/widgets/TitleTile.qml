@@ -8,6 +8,7 @@
 // nothing, rating, year and kind in grey. The same picture the
 // title's page opens on, so a click lands where the tile already promised.
 import QtQuick
+import QtQuick.Window
 import "../theme"
 
 Item {
@@ -59,7 +60,7 @@ Item {
             id: img
             anchors.fill: parent
             source: tile.art
-            sourceSize.width: 504
+            sourceSize: Qt.size(Theme.decodePx(tile.width, Screen.devicePixelRatio), Theme.decodePx(tile.artH, Screen.devicePixelRatio))
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true

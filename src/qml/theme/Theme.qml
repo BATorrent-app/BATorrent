@@ -86,6 +86,16 @@ QtObject {
     readonly property int tCaps: isUser ? Font.MixedCase : titleCaps
     readonly property bool tItalic: !isUser && titleItalic
 
+    // The side to decode a picture at for the size it is drawn at. Qt keeps the
+    // decoded pixels in memory, so one kept at twice its size costs four times
+    // as much. In steps, so resizing the window does not reload every picture;
+    // `most` stops one being stretched past what the site has.
+    function decodePx(side, dpr, most) {
+        var step = side * dpr > 640 ? 320 : 32
+        var px = Math.max(32, Math.ceil(side * dpr / step) * step)
+        return most > 0 ? Math.min(px, most) : px
+    }
+
     // ---------- corners ----------
     // Each theme has a corner (0 in Matrix to 12 in Dark Star); every radius
     // in the app was drawn for Default's 8, so it scales by that ratio. A pill

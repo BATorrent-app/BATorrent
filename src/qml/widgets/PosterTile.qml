@@ -8,6 +8,7 @@
 // the poster, and the state lives in one line below it: a dot, what is going
 // on, and why (PosterTileMeta). A finished item has no bar at all.
 import QtQuick
+import QtQuick.Window
 import QtQuick.Effects
 import QtQuick.Controls.Basic
 import "../theme"
@@ -240,7 +241,7 @@ Item {
                 source: tile.posterUrl
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                sourceSize: Qt.size(356, 474)
+                sourceSize: Qt.size(Theme.decodePx(tile.width, Screen.devicePixelRatio), Theme.decodePx(PosterSize.posterHeight(tile.posterSize), Screen.devicePixelRatio))
                 cache: true
             }
         }

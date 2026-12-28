@@ -6,6 +6,7 @@
 // a progress edge when something is moving, and its state under it. Films and
 // shows take TMDB's textless backdrop, games Steam's library art via IGDB.
 import QtQuick
+import QtQuick.Window
 import "../theme"
 import "../widgets"
 
@@ -68,7 +69,7 @@ Item {
         ChainImage {
             id: art
             anchors.fill: parent
-            sourceSize.width: 504
+            sourceSize: Qt.size(Theme.decodePx(parent.width, Screen.devicePixelRatio), Theme.decodePx(parent.height, Screen.devicePixelRatio))
             sources: tile.isGame ? [tile.game.steamHero, tile.game.backdrop].filter(function (u) { return !!u })
                                  : (tile.backdrop ? [tile.backdrop] : [])
             opacity: status === Image.Ready ? (tile.st.dim ? 0.55 : 1) : 0

@@ -76,6 +76,15 @@ QString heroUrl(int appId)
     return appId > 0 ? QStringLiteral("image://steamart/hero/%1").arg(appId) : QString();
 }
 
+QSize artSize(const QSize &file, const QSize &asked)
+{
+    if (file.isEmpty() || (asked.width() <= 0 && asked.height() <= 0)) return file;
+    // from 1 up, the missing side never decides which one has to grow
+    const QSize box(qMax(1, asked.width()), qMax(1, asked.height()));
+    const QSize whole = file.scaled(box, Qt::KeepAspectRatioByExpanding);
+    return whole.width() < file.width() ? whole : file;
+}
+
 QString logoUrl(int appId)
 {
     return appId > 0 ? QStringLiteral("image://steamart/logo/%1").arg(appId) : QString();

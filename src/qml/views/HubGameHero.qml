@@ -4,6 +4,7 @@
 
 // A game's banner: Steam's art and logo when it has them, IGDB's art and the title in type otherwise.
 import QtQuick
+import QtQuick.Window
 import "../theme"
 import "../widgets"
 
@@ -24,6 +25,7 @@ Item {
     ChainImage {
         anchors.fill: parent
         sources: hero.artChain
+        sourceSize: Qt.size(Theme.decodePx(hero.width, Screen.devicePixelRatio, 1920), Theme.decodePx(hero.height, Screen.devicePixelRatio))
     }
     Rectangle {
         anchors.fill: parent

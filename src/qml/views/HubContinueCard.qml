@@ -5,6 +5,7 @@
 // One of the two cards on top of the HUB: the thing you were in the middle of,
 // on its own art, with the one button that takes you back into it.
 import QtQuick
+import QtQuick.Window
 import "../theme"
 import "../widgets"
 
@@ -38,6 +39,7 @@ Item {
         ChainImage {
             anchors.fill: parent
             sources: card.artSources
+            sourceSize: Qt.size(Theme.decodePx(card.width, Screen.devicePixelRatio, 1280), Theme.decodePx(card.height, Screen.devicePixelRatio))
             scale: openMa.containsMouse ? 1.02 : 1
             Behavior on scale { NumberAnimation { duration: Theme.durSlower; easing.type: Theme.easeOut } }
         }

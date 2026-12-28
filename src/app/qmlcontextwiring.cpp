@@ -5,6 +5,7 @@
 #include "app/qmlcontextwiring.h"
 
 #include "app/alttap.h"
+#include "app/tinticon.h"
 #include "bridges/isolatedmediaplayer.h"
 #include "bridges/qmlposterbridge.h"
 #include "bridges/qmllibrarymodel.h"
@@ -25,6 +26,7 @@ void registerProperties(QQmlContext *ctx, const QmlContextObjects &o)
 {
     qmlRegisterType<IsolatedMediaPlayer>("BATorrent.Media", 1, 0, "IsolatedMediaPlayer");
     qmlRegisterType<AltTap>("BATorrent.Keys", 1, 0, "AltTap");
+    qmlRegisterType<TintIcon>("BATorrent.Icons", 1, 0, "TintIcon");
     ctx->setContextProperty("torrentModel", o.torrentFilter);
     ctx->setContextProperty("torrentFilter", o.torrentFilter);
     ctx->setContextProperty("themeBridge", o.themeBridge);

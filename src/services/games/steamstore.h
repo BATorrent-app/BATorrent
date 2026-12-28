@@ -5,6 +5,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QSize>
 #include <QString>
 
 // Finding a game on Steam by name, and the public art Steam keeps per appid.
@@ -39,6 +40,10 @@ struct StoreDetails {
     QString posterUrl;
 };
 StoreDetails details(const QByteArray &storeItemsJson);
+
+// The size to keep that art at for a picture asked for at `asked`: enough to
+// cover it, never larger than the file. A side left at 0 follows the other.
+QSize artSize(const QSize &file, const QSize &asked);
 
 // The old unhashed path, for when the store answer could not be had at all.
 QString legacyArtUrl(int appId, const QString &kind);

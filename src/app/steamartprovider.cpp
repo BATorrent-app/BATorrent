@@ -4,15 +4,13 @@
 
 #include "app/steamartprovider.h"
 
+#include "app/waitingfetch.h"
 #include "services/games/steamstore.h"
 
-#include <QEventLoop>
 #include <QHash>
 #include <QImage>
 #include <QMutex>
 #include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QQuickTextureFactory>
 #include <QRunnable>
 #include <QThreadPool>
@@ -23,21 +21,6 @@ namespace {
 // library of tiles asks for the same games again as it scrolls.
 QMutex g_storeMutex;
 QHash<int, QByteArray> g_store;   // empty value: asked, and the API did not answer
-
-// A GET on this worker thread, waited for in a local loop. Empty on failure.
-QByteArray fetch(QNetworkAccessManager &nam, const QString &url)
-{
-    QNetworkRequest req{QUrl(url)};
-    req.setTransferTimeout(15000);
-    QNetworkReply *reply = nam.get(req);
-    QEventLoop loop;
-    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
-    loop.exec();
-    const bool ok = reply->error() == QNetworkReply::NoError;
-    const QByteArray body = ok ? reply->readAll() : QByteArray();
-    delete reply;   // no event loop runs on after this on the worker thread
-    return body;
-}
 
 class SteamArtResponse : public QQuickImageResponse, public QRunnable
 {
@@ -75,7 +58,7 @@ private:
             if (g_store.contains(appId)) { store = g_store.value(appId); known = true; }
         }
         if (!known) {
-            store = fetch(nam, SteamStore::storeItemsUrl(appId));
+            store = WaitingFetch::get(nam, SteamStore::storeItemsUrl(appId));
             QMutexLocker lock(&g_storeMutex);
             g_store.insert(appId, store);
         }
@@ -84,10 +67,10 @@ private:
         // games (Hollow Knight among them) whose logo.png is still on the old
         // path, so a missing store path, or no store answer, falls back to it.
         QString url = store.isEmpty() ? QString() : SteamStore::assetUrl(store, kind);
-        QByteArray data = url.isEmpty() ? QByteArray() : fetch(nam, url);
+        QByteArray data = url.isEmpty() ? QByteArray() : WaitingFetch::get(nam, url);
         if (data.isEmpty()) {
             url = SteamStore::legacyArtUrl(appId, kind);
-            data = fetch(nam, url);
+            data = WaitingFetch::get(nam, url);
         }
         if (data.isEmpty()) {
             m_error = QStringLiteral("no %1 art for app %2").arg(kind).arg(appId);
@@ -97,8 +80,9 @@ private:
             m_error = QStringLiteral("could not load ") + url;
             return;
         }
-        if (m_size.isValid() && !m_size.isEmpty())
-            m_image = m_image.scaled(m_size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        const QSize kept = SteamStore::artSize(m_image.size(), m_size);
+        if (kept != m_image.size())
+            m_image = m_image.scaled(kept, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     }
 
     QString m_id;

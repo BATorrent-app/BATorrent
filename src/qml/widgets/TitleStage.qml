@@ -9,6 +9,7 @@
 // Plain properties rather than an item, like WorkHero: search, the library and
 // a game each know a title in their own fields.
 import QtQuick
+import QtQuick.Window
 import QtQuick.Layouts
 import "../theme"
 
@@ -54,7 +55,7 @@ Item {
         objectName: "sharpArt"
         source: stage.artUrl.indexOf("image.tmdb.org/t/p/w1280/") >= 0
                 ? stage.artUrl.replace("/w1280/", "/original/") : ""
-        sourceSize.width: 2560
+        sourceSize: Qt.size(Theme.decodePx(stage.width, Screen.devicePixelRatio, 2560), Theme.decodePx(stage.height, Screen.devicePixelRatio))
     }
     // One dark layer over all of the art, so text reads wherever it falls.
     Rectangle {

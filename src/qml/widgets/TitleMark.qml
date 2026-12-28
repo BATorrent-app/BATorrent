@@ -5,6 +5,7 @@
 // A title's own lettering when TMDB has it, its name set in type when not.
 // Asks for the logo itself, so any tile or banner can just name the title.
 import QtQuick
+import QtQuick.Window
 import "../theme"
 
 Item {
@@ -44,6 +45,7 @@ Item {
         anchors.bottom: parent.bottom
         width: mark.maxWidth
         height: mark.maxHeight
+        sourceSize: Qt.size(Theme.decodePx(mark.maxWidth, Screen.devicePixelRatio), Theme.decodePx(mark.maxHeight, Screen.devicePixelRatio))
         source: mark.fixedLogo || mark.logo
         horizontalAlignment: Image.AlignLeft
         verticalAlignment: Image.AlignBottom

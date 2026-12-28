@@ -30,6 +30,7 @@
 #include "app/qmlcontextwiring.h"
 #include "app/singleinstance.h"
 #include "app/steamartprovider.h"
+#include "app/waitingfetch.h"
 #include "app/macfileopen.h"
 #include "bridges/session/qmlsessionbridge.h"
 #include "bridges/qmlupdaterbridge.h"
@@ -201,6 +202,7 @@ int main(int argc, char *argv[])
     }
 
     const int rc = app.exec();
+    WaitingFetch::stopAll();   // ~QApplication waits for the thread pool
     // The event loop ended because the app quit, not because it died. With the
     // engine in a child process this is the only place that sees that.
     Logger::instance().close();

@@ -62,6 +62,9 @@ add_executable(BATorrent WIN32 MACOSX_BUNDLE
     src/app/vpnwiring.cpp
     src/app/alttap.h
     src/app/alttap.cpp
+    src/app/tinticon.h
+    src/app/tinticon.cpp
+    src/app/waitingfetch.cpp
     src/app/mediarefresh.cpp
     src/app/gamecatalogseed.cpp
     src/app/qmlcontextwiring.cpp

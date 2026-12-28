@@ -87,6 +87,7 @@ Item {
                         visible: root.sv.detailPoster === ""
                         width: parent.width * 0.5; height: width
                         source: "qrc:/images/logo.svg"
+                        sourceSize: Qt.size(192, 192)
                         fillMode: Image.PreserveAspectFit
                         opacity: 0.4
                     }

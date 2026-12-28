@@ -5,7 +5,7 @@
 // Pequeno ícone SVG tingido.
 import QtQuick
 import QtQuick.Window
-import QtQuick.Effects
+import BATorrent.Icons
 
 Item {
     id: ico
@@ -18,8 +18,7 @@ Item {
     readonly property int rasterPx: Math.max(2, Math.ceil(Screen.devicePixelRatio)) * ico.s
     // Dev only: redirect qrc:/icons/x.svg to the working tree so an SVG edit
     // lands like a QML edit. themeBridge.devIconDir is empty in a release build,
-    // and the cache buster is what makes a *re-saved* file actually reload:
-    // QQuickImage keys its cache on the URL alone.
+    // and the cache buster is what makes a *re-saved* file actually reload.
     readonly property string devIcons: (typeof themeBridge !== "undefined" && themeBridge.devIconDir)
                                        ? themeBridge.devIconDir : ""
     readonly property int iconEpoch: (typeof themeBridge !== "undefined" && ico.devIcons.length > 0)
@@ -28,23 +27,11 @@ Item {
         if (ico.devIcons.length === 0 || ico.src.indexOf("qrc:/icons/") !== 0) return ico.src
         return ico.devIcons + ico.src.substring("qrc:/icons".length) + "?v=" + ico.iconEpoch
     }
-    // Software RHI + MultiEffect = blank icons on the gray-screen path.
-    readonly property bool soft: typeof themeBridge !== "undefined" && themeBridge.softwareRenderer
-
-    Image {
-        id: imgSrc
+    TintIcon {
+        objectName: "drawing"
         anchors.fill: parent
         source: ico.resolvedSrc
-        sourceSize: Qt.size(ico.rasterPx, ico.rasterPx)
-        fillMode: Image.PreserveAspectFit
-        visible: ico.soft
-        layer.enabled: !ico.soft
-    }
-    MultiEffect {
-        visible: !ico.soft
-        source: imgSrc
-        anchors.fill: imgSrc
-        colorization: 1.0
-        colorizationColor: ico.tint
+        tint: ico.tint
+        pixels: ico.rasterPx
     }
 }

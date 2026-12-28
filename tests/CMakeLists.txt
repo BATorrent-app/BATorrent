@@ -125,6 +125,7 @@ set(COMMON_SOURCES
     ${CMAKE_SOURCE_DIR}/src/services/downloads/httpmergeengine.cpp
     ${CMAKE_SOURCE_DIR}/src/app/vpnwiring.cpp
     ${CMAKE_SOURCE_DIR}/src/app/alttap.cpp
+    ${CMAKE_SOURCE_DIR}/src/app/waitingfetch.cpp
     ${CMAKE_SOURCE_DIR}/src/app/boothealth.cpp
     ${CMAKE_SOURCE_DIR}/src/services/vpn/wgtunnel.h
     ${CMAKE_SOURCE_DIR}/src/services/vpn/vpnmanager.h
@@ -439,6 +440,7 @@ bat_add_test(test_wireguardconfig test_wireguardconfig.cpp)
 bat_add_test(test_vpnmanager test_vpnmanager.cpp)
 bat_add_test(test_vpnwiring test_vpnwiring.cpp)
 bat_add_test(test_alttap test_alttap.cpp)
+bat_add_test(test_waitingfetch test_waitingfetch.cpp)
 bat_add_test(test_hiddengraphics test_hiddengraphics.cpp)
 target_link_libraries(test_hiddengraphics PRIVATE Qt6::Quick)
 bat_add_test(test_proxycontroller test_proxycontroller.cpp)
@@ -459,6 +461,7 @@ if(Qt6Quick_FOUND AND Qt6QuickTest_FOUND)
     set(CMAKE_AUTOMOC ON)
     qt_add_resources(QML_TEST_RES ${CMAKE_SOURCE_DIR}/src/resources.qrc)
     qt_add_executable(test_qml ${CMAKE_CURRENT_SOURCE_DIR}/qml/main.cpp ${QML_TEST_RES}
+        ${CMAKE_SOURCE_DIR}/src/app/tinticon.cpp
         ${CMAKE_SOURCE_DIR}/src/bridges/isolatedmediaplayer.cpp
         ${CMAKE_SOURCE_DIR}/src/services/subtitles/asstext.cpp
         ${CMAKE_SOURCE_DIR}/src/ipc/mediaframe.cpp

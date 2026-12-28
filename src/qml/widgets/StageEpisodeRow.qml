@@ -6,6 +6,7 @@
 // already here; the row opens the episode's sources; the circle takes the
 // release the line underneath names.
 import QtQuick
+import QtQuick.Window
 import QtQuick.Layouts
 import "../theme"
 
@@ -72,6 +73,7 @@ Rectangle {
                 id: img
                 anchors.fill: parent
                 source: row.still
+                sourceSize: Qt.size(Theme.decodePx(152, Screen.devicePixelRatio), Theme.decodePx(86, Screen.devicePixelRatio))
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: true

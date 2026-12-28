@@ -143,6 +143,11 @@ TEST_CASE("the store search term drops the edition tail Steam can't find", "[ach
     REQUIRE(SteamStore::searchTerm("The Witcher 3: Wild Hunt - Complete Edition") == QLatin1String("the witcher 3 wild hunt"));
     REQUIRE(SteamStore::searchTerm("Dishonored Definitive Edition") == QLatin1String("dishonored"));
     REQUIRE(SteamStore::searchTerm("Batman: Arkham City - Game of the Year Edition") == QLatin1String("batman arkham city"));
+    // A tile asked for the width alone, and 1920x620 was kept whole for it.
+    REQUIRE(SteamStore::artSize({ 1920, 620 }, { 256, 0 }).width() == 256);
+    REQUIRE(SteamStore::artSize({ 1920, 620 }, { 256, 160 }).height() == 160);
+    REQUIRE(SteamStore::artSize({ 1920, 620 }, { 4000, 0 }) == QSize(1920, 620));
+    REQUIRE(SteamStore::artSize({ 1920, 620 }, {}) == QSize(1920, 620));
     REQUIRE(SteamStore::searchTerm("Gold") == QLatin1String("gold"));   // a one-word title keeps its word
     REQUIRE(SteamStore::searchTerm("Kingdom Come: Deliverance II") == QLatin1String("kingdom come deliverance ii"));
 }
