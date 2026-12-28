@@ -602,18 +602,18 @@ jobs:
       - name: Cache Homebrew packages
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: |
-            ~/Library/Caches/Homebrew
-            /opt/homebrew/Cellar/boost
-            /opt/homebrew/Cellar/openssl@3
-          key: brew-macos-deps-${{ hashFiles('.github/workflows/build.yml') }}
-          restore-keys: brew-macos-deps-
+          # The downloads only. With the installed folders restored, Homebrew says
+          # "already installed, it's just not linked" and the build finds no Boost.
+          path: ~/Library/Caches/Homebrew
+          key: brew-macos-downloads-${{ hashFiles('.github/workflows/build.yml') }}
+          restore-keys: brew-macos-downloads-
 
       - name: Install dependencies
         run: |
           # By name: plain `openssl` is OpenSSL 4 now, which libtorrent 2.0 does
           # not build with. libtorrent itself comes from third_party/.
           brew install boost openssl@3
+          test -e "$(brew --prefix)/include/boost/version.hpp"
 
       # Crash reporting is only built when the BAT_SENTRY_DSN repo variable is
       # set.
