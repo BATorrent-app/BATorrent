@@ -382,8 +382,9 @@ Rectangle {
                             required property int index
                             Layout.fillWidth: true
                             spacing: 12
-                            // a page that draws its own cards (VPN) is not boxed in another
-                            readonly property bool bare: modelData.rows.length === 1 && modelData.rows[0].type === "vpn"
+                            // a page that draws its own cards (VPN, Addons) is not boxed in another
+                            readonly property bool bare: modelData.rows.length === 1
+                                                 && ["vpn", "addons"].indexOf(modelData.rows[0].type) >= 0
 
                             Text {
                                 visible: modelData.label !== ""

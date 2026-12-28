@@ -29,7 +29,6 @@ Item {
     property alias updateDlg: updateDlg
     property alias diagnoseDlg: diagnoseDlg
     property alias createDlg: createDlg
-    property alias addAddonDlg: addAddonDlg
     property alias releaseNotesDlg: releaseNotesDlg
     property alias welcomeDlg: welcomeDlg
     property alias aboutDlg: aboutDlg
@@ -216,7 +215,6 @@ Item {
         function onNoUpdate(silent) { if (!silent) updateDlg.showNone() }
     }
     CreateTorrentDialog { id: createDlg }
-    AddAddonDialog      { id: addAddonDlg }
     ReleaseNotesDialog  { id: releaseNotesDlg }
     WelcomeDialog {
         id: welcomeDlg

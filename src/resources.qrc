@@ -208,7 +208,6 @@
 <file>../src/qml/dialogs/AddDestinations.qml</file>
 <file>../src/qml/dialogs/WelcomeWizard.qml</file>
 <file>../src/qml/dialogs/CreateTorrentDialog.qml</file>
-<file>../src/qml/dialogs/AddAddonDialog.qml</file>
 <file>../src/qml/dialogs/ReleaseNotesDialog.qml</file>
 <file>../src/qml/dialogs/WelcomeDialog.qml</file>
 <file>../src/qml/dialogs/WhatsNewDialog.qml</file>
@@ -236,6 +235,7 @@
 <file>../src/qml/views/SettingsView.qml</file>
 <file>../src/qml/views/SettingsRow.qml</file>
 <file>../src/qml/views/SettingsVpnCard.qml</file>
+<file>../src/qml/views/SettingsAddons.qml</file>
 <file>../src/qml/views/SettingsThemeControls.qml</file>
 <file>../src/qml/views/SettingsFieldControls.qml</file>
 <file>../src/qml/views/SettingsSchema.qml</file>

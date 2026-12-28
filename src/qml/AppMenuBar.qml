@@ -16,7 +16,6 @@ Platform.MenuBar {
     required property var inspectFileDialog
     required property var importQbtDialog
     required property var removeDialog
-    required property var addAddonDialog
     required property var pairingDialog
     required property var tourOverlay
     required property var welcomeDialog
@@ -52,7 +51,7 @@ Platform.MenuBar {
     Platform.Menu {
         title: (i18n.language, i18n.t("menu_settings_title"))
         Platform.MenuItem { text: (i18n.language, i18n.t("menu_preferences")); shortcut: StandardKey.Preferences; onTriggered: host.currentPage = 3 }
-        Platform.MenuItem { text: (i18n.language, i18n.t("menu_addons")); onTriggered: addAddonDialog.open() }
+        Platform.MenuItem { text: (i18n.language, i18n.t("menu_addons")); onTriggered: host.openAddons() }
         Platform.MenuItem { text: (i18n.language, i18n.t("menu_rss")); onTriggered: host.showWin(host.rssWinLoader) }
         Platform.MenuItem { text: (i18n.language, i18n.t("menu_pair")); onTriggered: { pairingDialog.reload(); pairingDialog.open() } }
         Platform.MenuSeparator {}

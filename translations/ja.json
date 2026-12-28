@@ -1007,7 +1007,7 @@
   "set_show_dl_chip_note": "ディスクゲージの横にある、続きを見る/ダウンロードの回転項目。",
   "set_speed_bits_opt": "ビット (Kbps)",
   "set_speed_bytes_opt": "バイト (KB/s)",
-  "set_sub_addons": "自動トラッカー、トレント検索、メディアサーバー、展開。",
+  "set_sub_addons": "アドオン、自動トラッカー、トレント検索、メディアサーバー。",
   "set_sub_advanced": "ディスク I/O、接続、choke アルゴリズム、メタデータ API を微調整。",
   "set_sub_always": "音声が同じ言語でも字幕を表示",
   "set_sub_always_note": "オフ：音声が日本語でリストの先頭が日本語なら、字幕なしで再生します。",

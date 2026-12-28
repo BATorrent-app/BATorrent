@@ -257,6 +257,8 @@ QtObject {
         ],
         // 7 Addons
         [
+            { type: "group", label: (i18n.language, i18n.t("addon_heading")) },
+            { type: "addons" },
             { type: "group", label: (i18n.language, i18n.t("set_grp_trackers")) },
             { type: "toggle", key: "autoTrackers", label: (i18n.language, i18n.t("set_auto_trackers2")), on: true, note: (i18n.language, i18n.t("set_auto_trackers_note")) },
             { type: "group", label: (i18n.language, i18n.t("set_grp_torrent_search")) },

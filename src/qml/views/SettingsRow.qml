@@ -25,6 +25,8 @@ ColumnLayout {
                                        && (!field.userImageOnly || (Theme.backgroundMode === "user" && !Theme.isUser))
                                        && (!field.winOnly || Qt.platform.os === "windows")
                                        && field.hidden !== true
+    // draws its own cards instead of a label and a control
+    readonly property bool ownPage: field.type === "vpn" || field.type === "addons"
     visible: rowVisible
     Layout.preferredHeight: rowVisible ? -1 : 0
 
@@ -42,7 +44,7 @@ ColumnLayout {
 
     RowLayout {
         id: srow
-        visible: field.type !== "warning" && field.type !== "vpn"
+        visible: field.type !== "warning" && !ownPage
         Layout.fillWidth: true
         Layout.topMargin: Theme.sp4 + 2
         Layout.bottomMargin: Theme.sp4 + 2
@@ -159,16 +161,20 @@ ColumnLayout {
     }
 
     Loader {
-        visible: field.type === "vpn"
-        active: field.type === "vpn"
+        visible: rowRoot.ownPage
+        active: rowRoot.ownPage
         Layout.fillWidth: true
         Layout.topMargin: 12
         Layout.bottomMargin: 12
-        sourceComponent: field.type === "vpn" ? vpnComp : null
+        sourceComponent: field.type === "vpn" ? vpnComp : field.type === "addons" ? addonsComp : null
     }
     Component {
         id: vpnComp
         SettingsVpnCard { width: rowRoot.width }
+    }
+    Component {
+        id: addonsComp
+        SettingsAddons { width: rowRoot.width }
     }
 
     Rectangle { visible: showDivider; Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.hairSoft }

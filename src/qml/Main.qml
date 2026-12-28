@@ -69,6 +69,7 @@ Window {
         Qt.callLater(win.dropHiddenTextFocus)   // once the old page has hidden
         if (currentPage !== 1) searchPage.returnPage = -1
         if (currentPage !== 2) hubPage.gameReturnPage = -1
+        if (currentPage !== 3) addonsFromFind = false
         // the pages visited, for back/forward in the title strip: a page
         // reached by hand drops whatever was ahead, as in a browser
         if (!win.historyStep) {
@@ -78,6 +79,14 @@ Window {
         win.lastPage = currentPage
     }
     property int lastPage: 0
+    // Settings, at the addons
+    property bool addonsFromFind: false
+    function openAddons() {
+        settingsPage.searchFor("")
+        settingsPage.sec = 7
+        if (currentPage !== 3) addonsFromFind = currentPage === 1
+        currentPage = 3
+    }
     // Where you are, for the title strip: the page, and what is open in it
     // ("HUB: Portal 2", "Find: Bleach", "Settings: Appearance").
     readonly property string navLocation: {
@@ -583,7 +592,6 @@ Window {
         inspectFileDialog: inspectFileDlg
         importQbtDialog: importQbtDlg
         removeDialog: removeDlg
-        addAddonDialog: addAddonDlg
         pairingDialog: pairingDlg
         tourOverlay: appTour.tourOverlay
         welcomeDialog: welcomeDlg
@@ -601,7 +609,6 @@ Window {
         inspectFileDialog: inspectFileDlg
         importQbtDialog: importQbtDlg
         removeDialog: removeDlg
-        addAddonDialog: addAddonDlg
         pairingDialog: pairingDlg
         tourOverlay: appTour.tourOverlay
         welcomeDialog: welcomeDlg
@@ -692,7 +699,6 @@ Window {
         id: barSettingsMenu
         modal: false
         host: win
-        addAddonDialog: addAddonDlg
         pairingDialog: pairingDlg
         onAboutToHide: win.barMenuHidden(2)
     }
@@ -966,7 +972,7 @@ Window {
                     onBackTo: function (page) { win.currentPage = page }
                     onPageWanted: { win.currentPage = 1; win.show(); win.raise(); win.requestActivate() }
                     onAddMagnetRequested: win.openAdd()
-                    onAddonsRequested: addAddonDlg.open()
+                    onAddonsRequested: win.openAddons()
                 }
                 // ----- page 2: HUB -----
                 HubView {
@@ -981,7 +987,8 @@ Window {
                 SettingsView {
                     id: settingsPage; Layout.fillWidth: true; Layout.fillHeight: true
                     isCurrent: win.currentPage === 3
-                    onClosed: win.currentPage = 0
+                    // sent here from a film for its addons: back to the film
+                    onClosed: win.addonsFromFind ? win.goBack() : (win.currentPage = 0)
                 }
             }
         }
@@ -1013,7 +1020,6 @@ Window {
     property alias updateDlg: overlays.updateDlg
     property alias diagnoseDlg: overlays.diagnoseDlg
     property alias createDlg: overlays.createDlg
-    property alias addAddonDlg: overlays.addAddonDlg
     property alias releaseNotesDlg: overlays.releaseNotesDlg
     property alias welcomeDlg: overlays.welcomeDlg
     // the Downloads grid/list, for the setup wizard's sample library

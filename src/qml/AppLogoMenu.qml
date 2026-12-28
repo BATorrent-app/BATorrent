@@ -19,7 +19,6 @@ DMenu {
     required property var inspectFileDialog
     required property var importQbtDialog
     required property var removeDialog
-    required property var addAddonDialog
     required property var pairingDialog
     required property var tourOverlay
     required property var welcomeDialog
@@ -46,7 +45,6 @@ DMenu {
     AppSettingsMenu {
         sub: true
         host: root.host
-        addAddonDialog: root.addAddonDialog
         pairingDialog: root.pairingDialog
     }
     AppHelpMenu {

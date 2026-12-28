@@ -1007,7 +1007,7 @@
   "set_show_dl_chip_note": "磁盘仪表旁轮播的继续观看/下载项。",
   "set_speed_bits_opt": "比特 (Kbps)",
   "set_speed_bytes_opt": "字节 (KB/s)",
-  "set_sub_addons": "自动 Tracker、种子搜索、媒体服务器和解压。",
+  "set_sub_addons": "插件、自动 Tracker、种子搜索和媒体服务器。",
   "set_sub_advanced": "微调磁盘 I/O、连接、choke 算法和元数据 API。",
   "set_sub_always": "音频为该语言时也显示字幕",
   "set_sub_always_note": "关闭：音频为中文且列表首位是中文时不显示字幕。",

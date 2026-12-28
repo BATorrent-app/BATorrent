@@ -12,12 +12,11 @@ import "widgets"
 DMenu {
     id: root
     required property var host
-    required property var addAddonDialog
     required property var pairingDialog
     title: (i18n.language, i18n.t("menu_settings_title"))
 
     DMenuItem { iconSrc: "qrc:/icons/settings.svg"; text: (i18n.language, i18n.t("menu_preferences")); onTriggered: root.host.currentPage = 3 }
-    DMenuItem { iconSrc: "qrc:/icons/set-addons.svg"; text: (i18n.language, i18n.t("menu_addons")); onTriggered: root.addAddonDialog.open() }
+    DMenuItem { iconSrc: "qrc:/icons/set-addons.svg"; text: (i18n.language, i18n.t("menu_addons")); onTriggered: root.host.openAddons() }
     DMenuItem { iconSrc: "qrc:/icons/rss.svg"; text: (i18n.language, i18n.t("menu_rss")); onTriggered: root.host.showWin(root.host.rssWinLoader) }
     DMenuItem { iconSrc: "qrc:/icons/share.svg"; text: (i18n.language, i18n.t("menu_pair")); onTriggered: { root.pairingDialog.reload(); root.pairingDialog.open() } }
     DMenuSep {}

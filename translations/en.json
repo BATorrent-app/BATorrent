@@ -1007,7 +1007,7 @@
   "set_show_dl_chip_note": "The rotating continue/download item next to the disk gauge.",
   "set_speed_bits_opt": "Bits (Kbps)",
   "set_speed_bytes_opt": "Bytes (KB/s)",
-  "set_sub_addons": "Automatic trackers, torrent search, media servers and extraction.",
+  "set_sub_addons": "Addons, automatic trackers, torrent search and media servers.",
   "set_sub_advanced": "Fine-tune disk I/O, connections, choke algorithms and metadata APIs.",
   "set_sub_always": "Subtitles even when the audio is in that language",
   "set_sub_always_note": "Off: Portuguese audio with Portuguese first in the list plays without subtitles.",

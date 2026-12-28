@@ -1007,7 +1007,7 @@
   "set_show_dl_chip_note": "Obok wskaźnika zajętości dysku wyświetla na zmianę informacje o pobieraniu i opcje wznowienia.",
   "set_speed_bits_opt": "Bity (Kbps)",
   "set_speed_bytes_opt": "bajty (KB / s)",
-  "set_sub_addons": "Automatyczne dodawanie trackerów, wyszukiwanie torrentów, serwery multimediów i rozpakowywanie.",
+  "set_sub_addons": "Dodatki, automatyczne trackery, wyszukiwanie torrentów i serwery multimediów.",
   "set_sub_advanced": "Dostosuj operacje dyskowe, połączenia, algorytmy ograniczania połączeń i interfejsy API metadanych.",
   "set_sub_always": "Napisy nawet jeśli dźwięk jest w tym języku",
   "set_sub_always_note": "Wyłączony: portugalski audio z portugalskim pierwszym na liście gra bez napisów.",

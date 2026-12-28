@@ -1007,7 +1007,7 @@
   "set_show_dl_chip_note": "Disk göstergesinin yanındaki dönen devam/indirme öğesi.",
   "set_speed_bits_opt": "Bit (Kbps)",
   "set_speed_bytes_opt": "Bayt (KB/s)",
-  "set_sub_addons": "Otomatik izleyiciler, torrent arama, medya sunucuları ve ayıklama.",
+  "set_sub_addons": "Eklentiler, otomatik izleyiciler, torrent arama ve medya sunucuları.",
   "set_sub_advanced": "Disk G/Ç, bağlantılar, boğma algoritmaları ve meta veri API'lerini ince ayarla.",
   "set_sub_always": "Ses aynı dildeyken de altyazı",
   "set_sub_always_note": "Kapalı: listede ilk Türkçe ise Türkçe ses altyazısız oynar.",

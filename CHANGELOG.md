@@ -37,8 +37,8 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
 - **A film's page lists each addon on its own**, in the addon's words, with
   nothing to set up: releases in the app's language come first, then those in
   your quality (1080p unless you change it in Settings).
-- **Addons, one click from the list.** The window opens on the ones you have,
-  to switch off, remove or configure. An addon with a settings page opens it in
+- **Addons, one click from the list.** They have a page in Settings, the ones
+  you have first, to switch off, remove or configure. An addon with a settings page opens it in
   the browser, and BATorrent offers to use the link you copy there.
 - **Find tells you what is dubbed.** With the app in another language than
   English, each release names its audio: in yours, maybe in yours, subtitled,

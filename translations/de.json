@@ -1007,7 +1007,7 @@
   "set_show_dl_chip_note": "Das rotierende Fortsetzen-/Download-Element neben der Speicheranzeige.",
   "set_speed_bits_opt": "Bits (Kbps)",
   "set_speed_bytes_opt": "Bytes (KB/s)",
-  "set_sub_addons": "Automatische Tracker, Torrent-Suche, Medienserver und Entpacken.",
+  "set_sub_addons": "Erweiterungen, automatische Tracker, Torrent-Suche und Medienserver.",
   "set_sub_advanced": "Feinabstimmung von Disk-I/O, Verbindungen, Choke-Algorithmen und Metadaten-APIs.",
   "set_sub_always": "Untertitel auch bei Audio in dieser Sprache",
   "set_sub_always_note": "Aus: Deutsches Audio, mit Deutsch zuerst in der Liste, läuft ohne Untertitel.",

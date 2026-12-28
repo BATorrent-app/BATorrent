@@ -1007,7 +1007,7 @@
   "set_show_dl_chip_note": "El elemento rotativo de continuar/descargar junto al medidor de disco.",
   "set_speed_bits_opt": "Bits (Kbps)",
   "set_speed_bytes_opt": "Bytes (KB/s)",
-  "set_sub_addons": "Trackers automáticos, búsqueda de torrents, servidores multimedia y extracción.",
+  "set_sub_addons": "Complementos, trackers automáticos, búsqueda de torrents y servidores multimedia.",
   "set_sub_advanced": "Ajusta I/O de disco, conexiones, algoritmos de choke y APIs de metadatos.",
   "set_sub_always": "Subtítulos aunque el audio esté en ese idioma",
   "set_sub_always_note": "Desactivado: audio en español, con español primero en la lista, se reproduce sin subtítulos.",
