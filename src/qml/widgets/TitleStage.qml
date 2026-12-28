@@ -28,7 +28,7 @@ Item {
     property alias below: belowHost.data      // under the credits
     property bool hasBelow: false
     property real artVeil: 0.6
-    property real panelVeil: 0.85
+    property real panelVeil: 0.66
 
     readonly property real panelX: width - panelWidth
     // The fade is drawn for a 1440px window; scaled so it always finishes
@@ -194,23 +194,22 @@ Item {
         ColumnLayout { id: belowHost; Layout.fillWidth: true; visible: stage.hasBelow }
     }
 
-    // The panel is a surface of its own; the art only just shows through it.
-    Rectangle {
+    StageGlass {
+        id: glass
         objectName: "panelBack"
-        x: stage.panelX
-        width: stage.panelWidth
-        height: parent.height
-        color: Qt.alpha(Theme.stagePanel, stage.panelVeil)
-        Rectangle { width: 1; height: parent.height; color: Theme.stageHair }
+        x: stage.width - width - 16
+        y: 16
+        width: stage.panelWidth - 24
+        height: parent.height - 32
+        artUrl: stage.artUrl
+        artWidth: stage.width
+        artHeight: stage.height
+        veil: stage.panelVeil
     }
     Item {
         id: panelHost
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.topMargin: 32
-        anchors.rightMargin: 28
-        anchors.leftMargin: 20
-        width: stage.panelWidth - 48
+        anchors.fill: glass
+        anchors.margins: 12
+        anchors.topMargin: 16
     }
 }

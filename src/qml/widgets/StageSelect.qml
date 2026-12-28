@@ -29,7 +29,7 @@ Item {
         anchors.fill: parent
         visible: !sel.bare
         radius: Theme.rad(4)
-        color: Theme.stageField
+        color: Qt.rgba(1, 1, 1, 0.08)
         border.width: 1
         border.color: ma.containsMouse ? Theme.stageGhost : Theme.stageEdge
         Behavior on border.color { ColorAnimation { duration: Theme.durFast } }

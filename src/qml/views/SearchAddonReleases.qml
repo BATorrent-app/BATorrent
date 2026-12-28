@@ -56,8 +56,8 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
-        spacing: 2
-        topMargin: 6
+        spacing: 4
+        topMargin: 10
         bottomMargin: 20
         boundsBehavior: Flickable.StopAtBounds
         model: list.rows
@@ -80,11 +80,10 @@ ColumnLayout {
 
         delegate: AddonStreamRow {
             required property var modelData
-            readonly property var said: (i18n.language, list.logic.addonRow(modelData, function (k) { return i18n.t(k) }))
+            readonly property var glance: (i18n.language, list.logic.addonGlance(modelData, list.addon ? list.addon.name : "",
+                                                                 function (k) { return i18n.t(k) }))
             width: view.width
-            head: said.name
-            facts: said.facts
-            langs: said.langs
+            said: glance
             added: list.sv.wasAdded({ coverHash: modelData.hash })
             onAddRequested: list.act("activateResult", modelData.hash)
             onWatchRequested: list.act("addAndWatch", modelData.hash)

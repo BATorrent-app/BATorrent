@@ -75,22 +75,27 @@ Item {
         function test_everyWordOfTheAddon() {
             var r = rowsOf(make(a("a")))
             compare(r.length, 2)
+            compare(findChild(r[0], "head").mapToItem(root, 0, 0).x, findChild(r[1], "head").mapToItem(root, 0, 0).x)
             compare(findChild(r[0], "head").text, "Os Vingadores 1080p Dublado")
-            compare(findChild(r[0], "facts").text, "1080p\u2003seeds 105 / 2.46 GB / BluDV")
+            compare(findChild(r[0], "quality").text, "1080p")
+            compare(findChild(r[0], "more").text, "seeds 105 / 2.46 GB / BluDV")   // no shape known: said as it is
             r = rowsOf(make(a("b")))
-            compare(findChild(r[0], "facts").text, "[P2P] B 2160p\u200351 GiB 12 seeders\u2003EN PT")
+            compare(findChild(r[0], "quality").text, "4K")
+            compare(findChild(r[0], "size").text, "51 GiB 12 seeders")
+            compare(findChild(r[0], "more").text, "EN PT")
             r = rowsOf(make(a("c")))
             compare(findChild(r[0], "head").text, "DUBLADO MKV")
-            verify(!findChild(r[0], "facts").visible)
+            verify(!findChild(r[0], "counts").visible)
+            verify(!findChild(r[0], "more").visible)
         }
-        function test_aLongRowIsNotCut() {
+        function test_aLongRowIsShortAndWholeOnHover() {
             var words = "A.Release.Name." + "x".repeat(200) + "\n" + "GB / PT / ".repeat(40)
             var lists = apiStub.lists
             apiStub.lists = { a: [{ hash: "h1", label: "", text: words }] }
             var r = rowsOf(make(a("a")))[0]
-            verify(!findChild(r, "head").truncated)
-            verify(!findChild(r, "facts").truncated)
-            verify(r.height >= findChild(r, "head").height + findChild(r, "facts").height)
+            verify(findChild(r, "head").lineCount <= 2)
+            verify(findChild(r, "more").lineCount <= 2)
+            compare(r.said.full, words.trim())
             apiStub.lists = lists
         }
         function test_theActionsReachTheTorrent() {
@@ -121,6 +126,23 @@ Item {
             compare(r.facts, "[TORRENT] Comet 2160p" + g + "DV \u2022 HDR" + g + "TrueHD" + g + "1 seed" + g + "48.1 GB")
             // nothing to replace, nothing changed
             compare(logicStub.plainWords("\u041C\u0441\u0442 / A [2012] caf\u00E9 5.1", t), "\u041C\u0441\u0442 / A [2012] caf\u00E9 5.1")
+        }
+        // What is compared down the list, out of three addons' ways of writing it.
+        function test_theNumbersStandOut() {
+            var t = function (k) { return k === "find_rel_seeds_1" ? "1 semente" : "%1 sementes" }, g = "\u2003"
+            var r = logicStub.addonGlance({ label: "4k DV | HDR", text:
+                "The.Avengers.2012.2160p.TrueHD.7.1-BEN\nAvengers/A.mkv\n\uD83D\uDC64 35 \uD83D\uDCBE 65.4 GB \u2699\uFE0F TorrentGalaxy\nMulti Audio / \uD83C\uDDEC\uD83C\uDDE7 / \uD83C\uDDF5\uD83C\uDDF9" }, "Torrentio", t)
+            compare([r.quality, r.kind, r.seeds, r.seedsText, r.size], ["4K", "DV HDR", 35, "35 sementes", "65.4 GB"])
+            compare(r.name, "The Avengers 2012 2160p TrueHD 7.1-BEN")
+            compare(r.more, "TorrentGalaxy" + g + "Multi Audio, GB, PT")
+            verify(r.full.indexOf("Avengers/A.mkv") > 0)
+            r = logicStub.addonGlance({ label: "[P2P] Meteor 2160p", text:
+                "\uD83D\uDCC4 A Film.mkv\n\uD83D\uDCFA 2160p | remux\n\uD83D\uDCBE 51.00 GiB   \uD83D\uDC65 1 seeders   \u2699\uFE0F FraMeSToR" }, "Meteor | X", t)
+            compare([r.quality, r.kind, r.seeds, r.seedsText, r.size], ["4K", "", 1, "1 semente", "51.00 GiB"])
+            compare([r.name, r.more], ["A Film", "remux" + g + "FraMeSToR"])
+            compare(logicStub.addonGlance({ label: "", text: "The.A.2012.HDR.BDRip Ita 5.1-X" }, "M", t).name, "The A 2012 HDR BDRip Ita 5.1-X")
+            r = logicStub.addonGlance({ label: "", text: "DUBLADO 5.1 MKV 1080P" }, "M", t)
+            compare([r.quality, r.name, r.seeds, r.size, r.more], ["1080p", "DUBLADO 5.1 MKV 1080P", -1, "", ""])
         }
         function test_theCollectionIsReachableInAShortWindow() {
             var c = createTemporaryObject(stripComp, root)

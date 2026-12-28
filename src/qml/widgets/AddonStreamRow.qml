@@ -2,8 +2,9 @@
 // Copyright (c) 2024-2026 Mateus Cruz
 // See LICENSE file for details
 
-// One torrent as its addon wrote it, whole: its name, what it says of it, and
-// the languages it lists.
+// One torrent of an addon, laid out to be compared down the list: the
+// resolution in a column of its own, seeds and size beside it, and the
+// release's name quiet underneath. Resting on it shows the addon's own text.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
@@ -11,9 +12,8 @@ import "../theme"
 
 Rectangle {
     id: row
-    property string head
-    property string facts
-    property string langs
+    required property var said          // FindTitleLogic.addonGlance
+    readonly property bool counted: said.seeds >= 0 || said.size.length > 0
     property bool added: false
     property bool canWatch: true
     signal addRequested()
@@ -21,8 +21,8 @@ Rectangle {
     signal openRequested()
     signal menuRequested()
 
-    implicitHeight: Math.max(48, lines.implicitHeight + 20)
-    radius: Theme.rad(6)
+    implicitHeight: Math.max(48, lines.implicitHeight + 24)
+    radius: Theme.rad(10)
     color: ma.containsMouse ? Theme.stageHover : "transparent"
 
     component Words: Text {
@@ -41,10 +41,8 @@ Rectangle {
         Layout.preferredWidth: 30
         Layout.preferredHeight: 30
         Layout.alignment: Qt.AlignTop
-        radius: Theme.rad(7)
+        radius: Theme.rad(8)
         color: actMa.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.09)
-        border.width: 1
-        border.color: actMa.containsMouse ? Theme.stageT2 : Theme.stageEdge
         IconImg { id: img; anchors.centerIn: parent; tint: act.ink; s: 14 }
         MouseArea {
             id: actMa
@@ -69,21 +67,84 @@ Rectangle {
         onClicked: function (e) { if (e.button === Qt.RightButton) row.menuRequested(); else row.openRequested() }
     }
 
+    ToolTip {
+        id: whole
+        parent: row
+        visible: ma.containsMouse
+        delay: 700
+        width: Math.min(row.width, 460)
+        y: row.height + 2
+        contentItem: Text {
+            objectName: "whole"
+            text: row.said.full
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: Theme.stageT1
+            font.pixelSize: 12
+            font.family: Theme.fontSans
+        }
+        background: Rectangle { color: Theme.stagePanel; radius: Theme.rad(8); border.width: 1; border.color: Theme.stageEdge }
+        padding: 10
+    }
+
     RowLayout {
         anchors.fill: parent
-        anchors.margins: 10
+        anchors.margins: 12
         anchors.leftMargin: 8
         anchors.rightMargin: 8
         spacing: 8
+        ColumnLayout {
+            Layout.minimumWidth: 58
+            Layout.preferredWidth: 58
+            Layout.maximumWidth: 58
+            Layout.alignment: Qt.AlignTop
+            spacing: 2
+            Words { objectName: "quality"; text: row.said.quality; color: Theme.stageT1; font.pixelSize: 16; font.weight: Font.DemiBold; font.features: Theme.tnum }
+            Words { objectName: "kind"; text: row.said.kind; color: Theme.stageT2; font.pixelSize: 11 }
+        }
         ColumnLayout {
             id: lines
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignTop
-            spacing: 3
-            Words { objectName: "head"; text: row.head; color: Theme.stageT1; font.pixelSize: 13; font.weight: Font.Medium }
-            Words { objectName: "facts"; text: row.facts; color: Theme.stageT2; font.pixelSize: 12; font.features: Theme.tnum }
-            Words { objectName: "langs"; text: row.langs; color: Theme.stageMuted; font.pixelSize: 12 }
+            spacing: 5
+            RowLayout {
+                objectName: "counts"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 21
+                visible: row.counted
+                spacing: 0
+                Words {
+                    objectName: "seeds"
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 96
+                    text: row.said.seedsText
+                    color: row.said.seeds >= 50 ? Theme.grn : row.said.seeds >= 1 ? Theme.stageT1 : Theme.stageT4
+                    font.pixelSize: 14; font.weight: Font.DemiBold; font.features: Theme.tnum
+                }
+                Words {
+                    objectName: "size"
+                    text: row.said.size
+                    color: Theme.stageT1
+                    wrapMode: Text.NoWrap; elide: Text.ElideRight
+                    font.pixelSize: 14; font.weight: Font.Medium; font.features: Theme.tnum
+                }
+            }
+            Words {
+                objectName: "head"
+                text: row.said.name
+                color: row.counted ? Theme.stageRaw : Theme.stageT1
+                font.pixelSize: 13
+                maximumLineCount: 2; elide: Text.ElideRight
+            }
+            Words {
+                objectName: "more"
+                text: row.said.more
+                color: Theme.stageT2
+                opacity: 0.8
+                font.pixelSize: 12
+                maximumLineCount: 2; elide: Text.ElideRight
+            }
         }
         Act {
             visible: row.canWatch

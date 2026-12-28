@@ -26,7 +26,7 @@ ColumnLayout {
         Layout.preferredHeight: 34
         Layout.preferredWidth: text.length > 0 ? sbTxt.implicitWidth + 24 : 34
         radius: Theme.rad(4)
-        color: Theme.stageField
+        color: Qt.rgba(1, 1, 1, 0.08)
         border.width: 1
         border.color: sbMa.containsMouse ? Theme.stageGhost : Theme.stageEdge
         Text {

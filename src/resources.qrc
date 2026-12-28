@@ -319,6 +319,7 @@
 <file>../src/qml/widgets/AddonStreamRow.qml</file>
 <file>../src/qml/widgets/AddonMenu.qml</file>
 <file>../src/qml/widgets/StageCollection.qml</file>
+<file>../src/qml/widgets/StageGlass.qml</file>
 <file>../src/qml/widgets/AddonConfigBar.qml</file>
 <file>../src/qml/widgets/StageRoundButton.qml</file>
 <file>../src/qml/widgets/StageEpisodeRow.qml</file>

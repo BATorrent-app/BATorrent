@@ -179,6 +179,47 @@ QtObject {
         return { name: name, facts: (label.length > 0 ? [label] : []).concat(facts).join("\u2003"), langs: langs.join("\n") }
     }
 
+    // What the eye looks for first, lifted out of those words by its shape (a
+    // resolution, "N seeds", "N GB") and never by which addon wrote it. What has
+    // no such shape stays in `more`, and `full` is the text as it came.
+    function addonGlance(r, addonName, tr) {
+        var gap = "\u2003", res = /\b(4320|2160|1440|1080|720|576|480)[pi]\b|\b[48]k\b/i
+        var d = addonRow(r, function (k) { return k === "find_rel_seeds_1" ? "1 seeds" : "%1 seeds" })
+        var label = plainWords(r.label, tr), rest = d.facts.split(gap)
+        if (label.length > 0) rest.splice(0, label.split(gap).length)
+        var tidy = function (s) {
+            return s.replace(res, "").replace(/\s*\|\s*(?=\||$)|^\s*\|\s*/g, "").replace(/\s+/g, " ").trim()
+        }
+        var m = res.exec(label) || res.exec(d.facts) || res.exec(d.name)
+        var q = m ? m[0].toLowerCase() : ""
+        q = q === "2160p" || q === "4k" ? "4K" : q === "4320p" || q === "8k" ? "8K" : q
+        var seeds = -1, size = "", more = []
+        for (var i = 0; i < rest.length; i++) {
+            var n = /^(\d+)\s*(?:seed|peer)\w*$/i.exec(rest[i])
+            if (n && seeds < 0) { seeds = parseInt(n[1]); continue }
+            if (size.length === 0 && /^\d[\d.,]*\s*[KMGT]i?B\b/i.test(rest[i])) { size = rest[i]; continue }
+            if (/\.(mkv|mp4|avi|m2ts|ts)$/i.test(rest[i])) continue    // the file's name, said again
+            var t = tidy(rest[i])
+            if (t.length > 0) more.push(t)
+        }
+        var brand = (addonName || "").split(/[\s|]/)[0].toLowerCase()
+        var kind = tidy(label.replace(/\[[^\]]*\]/g, " ")).split(" ")
+                       .filter(function (w) { return w !== "|" && w.toLowerCase() !== brand }).join(" ")
+        if (kind.length > 12) { more.unshift(kind); kind = "" }
+        // dots written for spaces, but not the one in "5.1"
+        var name = d.name.replace(/\.(mkv|mp4|avi|m2ts|ts)$/i, "")
+        if (name.split(".").length > name.split(" ").length)
+            name = name.replace(/(\d?)\.(?=(\d?))/g, function (dot, a, b, at, all) {
+                var lone = a && b && !/\d/.test(all.charAt(at - 1)) && !/\d/.test(all.charAt(at + 3))
+                return lone ? dot : a + " "
+            })
+        if (d.langs.length > 0) more.push(d.langs.replace(/\n/g, ", "))
+        return { quality: q, kind: kind, name: name, size: size, more: more.join(gap), seeds: seeds,
+                 seedsText: seeds < 0 ? "" : seeds === 1 ? tr("find_rel_seeds_1") : tr("find_rel_seeds").replace("%1", seeds),
+                 full: [r.label, r.text].map(function (s) { return plainWords(s, tr) })
+                           .filter(function (s) { return s.length > 0 }).join("\n") }
+    }
+
     // What an addon's empty list says.
     function addonNotice(addon, tr) {
         if (!addon) return ""

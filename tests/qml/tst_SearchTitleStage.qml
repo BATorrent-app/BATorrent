@@ -114,9 +114,9 @@ Item {
             compare(art.width, p.width)
             compare(sharp.width, p.width)
             var back = findChild(p, "panelBack")
-            compare(back.x + back.width, p.width)
-            compare(back.height, p.height)
-            verify(back.color.a > 0.7 && back.color.a < 1)
+            verify(back.x >= p.panelX && back.x + back.width < p.width)   // a card, clear of every edge
+            verify(back.y > 0 && back.y + back.height < p.height)
+            verify(back.radius > 0)
             // the small copy first, the original over it; nobody else has one
             p.artUrl = "http://127.0.0.1:1/image.tmdb.org/t/p/w1280/a.jpg"
             compare(String(sharp.source), "http://127.0.0.1:1/image.tmdb.org/t/p/original/a.jpg")

@@ -55,6 +55,7 @@ TitleStage 1.0 TitleStage.qml
 StageSelect 1.0 StageSelect.qml
 StageReleaseRow 1.0 StageReleaseRow.qml
 AddonStreamRow 1.0 AddonStreamRow.qml
+StageGlass 1.0 StageGlass.qml
 StageCollection 1.0 StageCollection.qml
 AddonMenu 1.0 AddonMenu.qml
 AddonConfigBar 1.0 AddonConfigBar.qml
