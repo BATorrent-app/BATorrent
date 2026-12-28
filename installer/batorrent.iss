@@ -57,6 +57,23 @@ Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 
+[InstallDelete]
+; Left by versions before 5.0, which shipped them and never loaded them
+; (scripts/ci/unused-windows-files.ps1).
+Type: files; Name: "{app}\opengl32sw.dll"
+Type: files; Name: "{app}\Qt6QuickControls2Fusion.dll"
+Type: files; Name: "{app}\Qt6QuickControls2FusionStyleImpl.dll"
+Type: filesandordirs; Name: "{app}\qml\QtQuick\Controls\Fusion"
+Type: files; Name: "{app}\Qt6QuickControls2Imagine.dll"
+Type: files; Name: "{app}\Qt6QuickControls2ImagineStyleImpl.dll"
+Type: filesandordirs; Name: "{app}\qml\QtQuick\Controls\Imagine"
+Type: files; Name: "{app}\Qt6QuickControls2Material.dll"
+Type: files; Name: "{app}\Qt6QuickControls2MaterialStyleImpl.dll"
+Type: filesandordirs; Name: "{app}\qml\QtQuick\Controls\Material"
+Type: files; Name: "{app}\Qt6QuickControls2Universal.dll"
+Type: files; Name: "{app}\Qt6QuickControls2UniversalStyleImpl.dll"
+Type: filesandordirs; Name: "{app}\qml\QtQuick\Controls\Universal"
+
 [Files]
 Source: "..\release\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion

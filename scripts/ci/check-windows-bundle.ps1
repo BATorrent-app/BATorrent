@@ -46,6 +46,10 @@ foreach ($rel in $required) {
     else { Write-Host "OK $rel" }
 }
 
+foreach ($rel in & "$PSScriptRoot\unused-windows-files.ps1") {
+    if (Test-Path (Join-Path $Dir $rel)) { Err "$rel is in the bundle and the app never loads it: run trim-windows-bundle.ps1" }
+}
+
 $ff = Get-ChildItem $Dir -Filter "avcodec-*.dll" -ErrorAction SilentlyContinue
 if ($ff.Count -eq 0) {
     Err "no avcodec-*.dll in bundle — Qt Multimedia falls back and MKV/HEVC playback breaks"

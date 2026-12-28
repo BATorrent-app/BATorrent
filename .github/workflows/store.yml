@@ -113,6 +113,7 @@ jobs:
           $forkDll = "build/third_party/libtorrent/Release/torrent-rasterbar.dll"
           if (!(Test-Path $forkDll)) { throw "fork libtorrent DLL missing at $forkDll" }
           Copy-Item $forkDll -Destination msix-layout/ -Force
+          ./scripts/ci/trim-windows-bundle.ps1 -Dir msix-layout
 
           $raw = [System.IO.File]::ReadAllText("$PWD\installer\msix\AppxManifest.xml", [System.Text.Encoding]::UTF8)
           $raw = $raw -creplace '(Identity[^>]*?)Version="[\d.]+"', "`$1Version=`"$version`""

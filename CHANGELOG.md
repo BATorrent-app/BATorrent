@@ -111,6 +111,8 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
   of anything else.
 - Lists stop when the mouse wheel stops, with no glide after it.
 - A direct download's menu offers only what applies to a link.
+- The Windows download and the installed app are smaller: files and pictures
+  the app never used are out, and updating clears the old ones.
 - **On Windows, the video player has a name of its own in Task Manager,**
   BATorrent Player, so you can see how much memory is the video playing.
 

@@ -16,7 +16,10 @@ on:
     paths:
       - 'src/icons/**'
       - 'src/qml/**'
+      - 'src/images/**'
+      - 'src/resources.qrc'
       - 'scripts/check-icon-style.py'
+      - 'scripts/check-unused-images.py'
       - 'scripts/check-motion-tokens.py'
       - 'scripts/motion-baseline.json'
       - '.github/workflows/house-style.yml'
@@ -24,7 +27,10 @@ on:
     paths:
       - 'src/icons/**'
       - 'src/qml/**'
+      - 'src/images/**'
+      - 'src/resources.qrc'
       - 'scripts/check-icon-style.py'
+      - 'scripts/check-unused-images.py'
       - 'scripts/check-motion-tokens.py'
       - 'scripts/motion-baseline.json'
       - '.github/workflows/house-style.yml'
@@ -40,3 +46,5 @@ jobs:
         run: python3 scripts/check-icon-style.py
       - name: animation durations and curves come from Theme
         run: python3 scripts/check-motion-tokens.py
+      - name: every embedded picture is in use
+        run: python3 scripts/check-unused-images.py

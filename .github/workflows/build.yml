@@ -443,6 +443,7 @@ jobs:
           # driver and no service: it is an ordinary program.
           if (-not (Test-Path build/Release/batwg.exe)) { throw "batwg.exe was not built (is Go on the runner?)" }
           Copy-Item build/Release/batwg.exe release/
+          ./scripts/ci/trim-windows-bundle.ps1 -Dir release
           Compress-Archive -Path release/* -DestinationPath BATorrent-windows-x86_64-portable.zip
 
       # Static package integrity BEFORE launch: missing qwindows.dll / wrong
