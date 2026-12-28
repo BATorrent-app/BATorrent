@@ -225,13 +225,15 @@ QtObject {
     function gameGlance(r, o, tr) {
         var seeds = r.seedsN || 0
         var version = (r.version || "").length > 0 ? "v" + r.version : ""
-        var tag = o.small ? tr("find_too_small") : (r.trustWhy || "").length > 0 ? tr(r.trustWhy)
+        var other = r.notGame === "console" ? tr("find_not_for_pc") : r.notGame === "extra" ? tr("find_not_the_game") : ""
+        var tag = other.length > 0 ? other : o.small ? tr("find_too_small") : (r.trustWhy || "").length > 0 ? tr(r.trustWhy)
                 : o.best ? tr("find_best_pick") : ""
         var more = metaLine(r, tr, "")
-        return { quality: r.releaseGroup || "", kind: version, name: r.name || "",
+        var name = r.fullName || r.name || ""
+        return { quality: r.releaseGroup || "", kind: version, name: name,
                  seeds: seeds, seedsText: seedsText(r, tr), size: r.sizeStr || "", more: more,
-                 tag: tag, warn: tag.length > 0 && (o.small || (r.trustWhy || "").length > 0),
-                 full: [r.name || "", [version, more].filter(function (s) { return s.length > 0 }).join("  ·  ")].join("\n") }
+                 tag: tag, warn: tag.length > 0 && (other.length > 0 || o.small || (r.trustWhy || "").length > 0),
+                 full: [name, [version, more].filter(function (s) { return s.length > 0 }).join("  ·  ")].join("\n") }
     }
 
     // What an addon's empty list says.
@@ -265,14 +267,15 @@ QtObject {
     }
 
     // floor: sizes under it are not the game itself (bridge.gameSizeFloor);
-    // those go last whatever the order asked for.
+    // those, and what is not the game for a PC, go last whatever the order asked for.
     function tooSmall(r, floor) { return (r.sizeBytes || 0) > 0 && r.sizeBytes < (floor || 0) }
     function sortRows(rows, key, compareVersions, bestIdx, floor) {
-        if (floor > 0) {
-            var small = rows.filter(function (r) { return tooSmall(r, floor) })
-            if (small.length > 0)
-                return sortRows(rows.filter(function (r) { return !tooSmall(r, floor) }), key, compareVersions, bestIdx)
-                       .concat(sortRows(small, key, compareVersions, bestIdx))
+        if (floor >= 0) {
+            var aside = function (r) { return tooSmall(r, floor) || (r.notGame || "").length > 0 }
+            var last = rows.filter(aside)
+            if (last.length > 0)
+                return sortRows(rows.filter(function (r) { return !aside(r) }), key, compareVersions, bestIdx)
+                       .concat(sortRows(last, key, compareVersions, bestIdx))
         }
         var out = rows.slice()
         if (!key) return out

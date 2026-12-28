@@ -1400,6 +1400,8 @@
   "find_n_languages": "%1 言語",
   "find_best_pick": "おすすめ",
   "find_too_small": "ゲーム本体にしては小さすぎます",
+  "find_not_for_pc": "家庭用ゲーム機向けで、PC用ではありません",
+  "find_not_the_game": "特典で、ゲーム本体ではありません",
   "find_group_unknown": "その他",
   "find_all": "すべて",
   "find_hide_cam": "CAMを隠す",

@@ -139,14 +139,18 @@ int GameSourceManager::indexCatalog(const QString &sourceName, const QByteArray 
 QList<GameDownload> GameSourceManager::search(const QString &query, int limit) const
 {
     QList<GameDownload> out;
-    const QString q = query.trimmed().toLower();
+    // A catalog writes "Hollow Knight Silksong" for "Hollow Knight: Silksong".
+    static const QRegularExpression apostrophe(QStringLiteral("['\\x{2019}]"));
+    static const QRegularExpression mark(QStringLiteral("[^\\p{L}\\p{M}\\p{N}.]+"));
+    const auto plain = [](const QString &s) { return s.toLower().remove(apostrophe).replace(mark, QStringLiteral(" ")); };
+    const QString q = plain(query).trimmed();
     if (q.isEmpty()) return out;
     // Match all whitespace-separated tokens (any order) against the raw title, so
     // "god of war fitgirl" hits "God of War [FitGirl Repack]" and typing just
     // "fitgirl" returns every FitGirl entry.
     const auto tokens = q.split(QChar(' '), Qt::SkipEmptyParts);
     for (const GameDownload &g : m_games) {
-        const QString hay = g.title.toLower();
+        const QString hay = plain(g.title);
         bool all = true;
         for (const QString &t : tokens)
             if (!hay.contains(t)) { all = false; break; }

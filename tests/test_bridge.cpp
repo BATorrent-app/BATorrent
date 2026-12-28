@@ -1529,6 +1529,67 @@ TEST_CASE("Search util: filmAfter picks the next film of a collection", "[bridge
 // translated one first, then the English and the original ones, the ones a
 // search already ran skipped. Names that arrive later (the details come back
 // after the search started) only add what is missing.
+TEST_CASE("Search util: a game's edition is not part of its name", "[bridge][search]")
+{
+    using SearchBridgeUtil::withoutEdition;
+    CHECK(withoutEdition("The Witcher 3: Wild Hunt - Game of the Year Edition") == "The Witcher 3: Wild Hunt");
+    CHECK(withoutEdition("Persona 4 Golden: Digital Deluxe Edition") == "Persona 4 Golden");
+    CHECK(withoutEdition("Skyrim Special Edition") == "Skyrim Special Edition");   // another build
+    CHECK(withoutEdition("Persona 5 Royal") == "Persona 5 Royal");
+}
+
+// The Witcher 3's Game of the Year page led with a 21 MB file, and FitGirl's own
+// release was missing from it: its name does not say "Game of the Year".
+TEST_CASE("Search bridge: a game's edition page finds the game and not the fakes", "[bridge][search]")
+{
+    app();
+    REQUIRE(GameSourceManager::instance().indexCatalog("Hunt", R"({"downloads":[
+        {"title":"The Hunter 3: Wild Chase - Remastered, v5.00b + All DLCs [FitGirl Repack]",
+         "uris":["magnet:?xt=urn:btih:3398e9ca1dcb84e58e0d5c40ab1074d7121e1067"]}]})") == 1);
+    SessionManager session;
+    QmlSearchBridge bridge(&session);
+    bridge.openTitle({ { "title", "The Hunter 3: Wild Chase - Game of the Year Edition" }, { "type", "game" } });
+    const auto result = [](const QString &name, int n, int seeds, qint64 size) {
+        TorrentSearchResult t;
+        t.name = name;
+        t.infoHash = QStringLiteral("%1").arg(n, 40, 16, QLatin1Char('0'));
+        t.magnet = QStringLiteral("magnet:?xt=urn:btih:") + t.infoHash;
+        t.seeders = seeds;
+        t.size = size;
+        return t;
+    };
+    const QString goty = QStringLiteral("The Hunter 3 Wild Chase Game of the Year Edition ");
+    QList<TorrentSearchResult> found;
+    for (int i = 1; i <= 15; ++i) found << result(goty + "PROPER-GOG", i, 5000 + i, 22 * 1024 * 1024);
+    for (int i = 16; i <= 18; ++i) found << result(goty + "by Someone", i, 6, qint64(i) << 30);
+    emit AddonManager::instance().torrentSearchResults(found);
+
+    const auto at = [&](int i) { return bridge.results().at(i).toMap(); };
+    REQUIRE(bridge.bestResultIndex() >= 0);
+    CHECK(at(bridge.bestResultIndex()).value("version").toString() == "5.00b");
+    CHECK(at(bridge.bestResultIndex()).value("fullName").toString().contains("Remastered"));
+
+    // the catalog did not say its size, and an indexer with the same torrent does
+    auto same = result("The Hunter 3 Wild Chase Remastered [FitGirl]", 0, 184, qint64(50) << 30);
+    same.infoHash = "3398e9ca1dcb84e58e0d5c40ab1074d7121e1067";
+    same.magnet = "magnet:?xt=urn:btih:" + same.infoHash;
+    emit AddonManager::instance().torrentSearchResults({ same });
+    CHECK(at(bridge.bestResultIndex()).value("sizeBytes").toLongLong() == qint64(50) << 30);
+    CHECK(at(bridge.bestResultIndex()).value("seedsN").toInt() == 184);
+
+    // a torrent two indexers have shows the higher count, not the first to answer
+    const auto seedsOf = [&](const QString &hash) {
+        for (const QVariant &v : bridge.results())
+            if (v.toMap().value("coverHash").toString() == hash) return v.toMap().value("seedsN").toInt();
+        return -1;
+    };
+    const auto more = result(goty + "by Someone", 16, 288, qint64(16) << 30);
+    emit AddonManager::instance().torrentSearchResults({ more });
+    CHECK(seedsOf(more.infoHash) == 288);
+    emit AddonManager::instance().torrentSearchResults({ result(goty + "by Someone", 16, 3, qint64(16) << 30) });
+    CHECK(seedsOf(more.infoHash) == 288);
+}
+
 TEST_CASE("Search util: huntTitles adds the names not searched yet", "[bridge][search]")
 {
     using SearchBridgeUtil::huntTitles;

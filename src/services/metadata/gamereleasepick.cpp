@@ -15,7 +15,7 @@ QString parseVersion(const QString &title)
     static const QRegularExpression re(
         QStringLiteral(
             "(?:^|[.\\s\\-_\\[\\(])"
-            "(?:v(\\d+(?:\\.\\d+){0,3})|(\\d+\\.\\d+(?:\\.\\d+){0,2}))"
+            "(?:v(\\d+(?:\\.\\d+){0,3}(?:[a-z]\\d{0,2})?)|(\\d+\\.\\d+(?:\\.\\d+){0,2}(?:[a-z]\\d{0,2})?))"
             "(?=[.\\s\\-_\\]\\)]|$)"),
         QRegularExpression::CaseInsensitiveOption);
     const auto m = re.match(title);
@@ -23,6 +23,44 @@ QString parseVersion(const QString &title)
         return {};
     const QString tagged = m.captured(1);
     return tagged.isEmpty() ? m.captured(2) : tagged;
+}
+
+namespace {
+
+// "3B" is build 3, letter "b".
+int buildNumber(const QString &part, QString *letter)
+{
+    int n = 0;
+    while (n < part.size() && part.at(n).isDigit()) ++n;
+    *letter = part.mid(n).toLower();
+    return part.left(n).toInt();
+}
+
+}
+
+QString otherThing(const QString &title, bool knownGroup)
+{
+    // What comes after a "+" or a "bonus" is in the box with the game.
+    static const QRegularExpression withIt(QStringLiteral("[+&]|\\b(?:bonus|incl|with)\\b"),
+                                           QRegularExpression::CaseInsensitiveOption);
+    const qsizetype cut = title.indexOf(withIt);
+    const QString head = cut > 0 ? title.left(cut) : title;
+
+    static const QRegularExpression pc(QStringLiteral("\\b(?:PC|Windows)\\b"), QRegularExpression::CaseInsensitiveOption);
+    // The last form is how console dumps are catalogued: "(USA, Europe) (En,Fr,De)".
+    static const QRegularExpression console(
+        QStringLiteral("\\b(?:NSP|NSZ|XCI|PS[2-5]|PSVita|Xbox ?(?:360|One)|X360|Wii ?U?)\\b"
+                       "|[\\[(](?:360|(?:Nintendo )?Switch)[\\])]"
+                       "|\\((?:World|USA|Europe|Japan)[^)]*\\) \\((?:En|Ja)(?:,[^)]*)?\\)"),
+        QRegularExpression::CaseInsensitiveOption);
+    if (head.contains(console) && !head.contains(pc)) return QStringLiteral("console");
+
+    static const QRegularExpression extra(
+        QStringLiteral("\\b(?:soundtrack|OST|FLAC|MP3|art ?book|game guide)\\b"
+                       "|\\x{30B5}\\x{30A6}\\x{30F3}\\x{30C9}\\x{30C8}\\x{30E9}\\x{30C3}\\x{30AF}"),
+        QRegularExpression::CaseInsensitiveOption);
+    if (!knownGroup && head.contains(extra)) return QStringLiteral("extra");
+    return {};
 }
 
 int compareVersions(const QString &a, const QString &b)
@@ -34,10 +72,13 @@ int compareVersions(const QString &a, const QString &b)
     const QStringList pa = a.split(QLatin1Char('.'));
     const QStringList pb = b.split(QLatin1Char('.'));
     for (int i = 0, n = qMax(pa.size(), pb.size()); i < n; ++i) {
-        const int va = i < pa.size() ? pa[i].toInt() : 0;
-        const int vb = i < pb.size() ? pb[i].toInt() : 0;
+        QString la, lb;
+        const int va = buildNumber(pa.value(i), &la);
+        const int vb = buildNumber(pb.value(i), &lb);
         if (va != vb)
             return va < vb ? -1 : 1;
+        if (la != lb)
+            return la < lb ? -1 : 1;
     }
     return 0;
 }
@@ -46,6 +87,9 @@ int compareCandidates(const Candidate &a, const Candidate &b)
 {
     if (a.hasUri != b.hasUri)
         return a.hasUri ? 1 : -1;
+
+    if (a.notGame != b.notGame)
+        return a.notGame ? -1 : 1;
 
     if (a.knownGroup != b.knownGroup)
         return a.knownGroup ? 1 : -1;
@@ -74,7 +118,7 @@ qint64 sizeFloor(QList<qint64> sizes)
     sizes.removeIf([](qint64 s) { return s <= 0; });
     if (sizes.size() < 3) return 0;
     std::sort(sizes.begin(), sizes.end());
-    return sizes.at(sizes.size() / 2) / 50;
+    return sizes.at(qMax(sizes.size() / 2, sizes.size() - 3)) / 50;
 }
 
 int best(const QList<Candidate> &cands)
@@ -84,7 +128,7 @@ int best(const QList<Candidate> &cands)
     const qint64 floor = sizeFloor(sizes);
     int bestIdx = -1;
     for (int i = 0; i < cands.size(); ++i) {
-        if (!cands[i].hasUri) continue;
+        if (!cands[i].hasUri || cands[i].notGame) continue;
         if (cands[i].sizeBytes > 0 && cands[i].sizeBytes < floor) continue;
         if (bestIdx < 0 || compareCandidates(cands[i], cands[bestIdx]) > 0)
             bestIdx = i;

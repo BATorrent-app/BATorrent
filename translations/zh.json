@@ -1400,6 +1400,8 @@
   "find_n_languages": "%1 种语言",
   "find_best_pick": "最佳选择",
   "find_too_small": "太小，不可能是游戏本体",
+  "find_not_for_pc": "主机版，不适用于 PC",
+  "find_not_the_game": "附加内容，不是游戏本体",
   "find_group_unknown": "其他",
   "find_all": "全部",
   "find_hide_cam": "隐藏 CAM",

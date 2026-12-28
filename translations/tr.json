@@ -1400,6 +1400,8 @@
   "find_n_languages": "%1 dil",
   "find_best_pick": "En iyi seçim",
   "find_too_small": "Oyunun kendisi olamayacak kadar küçük",
+  "find_not_for_pc": "Konsol için, PC için değil",
+  "find_not_the_game": "Ek içerik, oyunun kendisi değil",
   "find_group_unknown": "Diğer",
   "find_all": "Tümü",
   "find_hide_cam": "CAM gizle",

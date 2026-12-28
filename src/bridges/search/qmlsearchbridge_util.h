@@ -26,6 +26,10 @@ QVariantMap filmAfter(const QVariantList &films, int tmdbId);
 // not empty, not one already in `searched` (or picked), and three names in all
 // at most, since each costs a request per provider.
 QStringList huntTitles(const QStringList &searched, const QStringList &candidates);
+// A game's name without the edition sold ("… - Game of the Year Edition"): its
+// repacks are named after the game, whichever edition's page is open. Editions
+// that are another build of the game ("Special", "Enhanced") keep their name.
+QString withoutEdition(const QString &title);
 // What an indexer is asked for a title: its words without the punctuation
 // release names leave out, and a film's year after them.
 QString trackerQuery(const QString &title, const QString &year, const QString &type);

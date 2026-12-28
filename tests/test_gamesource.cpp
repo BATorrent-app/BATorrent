@@ -120,3 +120,13 @@ TEST_CASE("browse filters by release group, sorts by date, and paginates", "[gam
     const QString first = tabs[0].toMap().value(QStringLiteral("name")).toString();
     CHECK((first == QLatin1String("Online-Fix") || first == QLatin1String("FitGirl")));
 }
+
+TEST_CASE("search ignores the punctuation a catalog leaves out", "[gamesource]")
+{
+    auto &gsm = GameSourceManager::instance();
+    REQUIRE(gsm.indexCatalog("Marks", R"({"downloads":[
+        {"title":"Marksman Knight Silkbell v1.0 [Online-Fix]","uris":["magnet:?xt=urn:btih:abc1"]},
+        {"title":"Marksman's Knight: Silkbell - Bundle [FitGirl Repack]","uris":["magnet:?xt=urn:btih:abc2"]}]})") == 2);
+    CHECK(gsm.search("Marksman Knight: Silkbell").size() == 2);
+    CHECK(gsm.search("marksmans knight silkbell").size() == 1);
+}

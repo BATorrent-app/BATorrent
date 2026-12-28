@@ -1400,6 +1400,8 @@
   "find_n_languages": "Мов: %1",
   "find_best_pick": "Найкращий вибір",
   "find_too_small": "Замалий, щоб бути грою",
+  "find_not_for_pc": "Для консолі, не для ПК",
+  "find_not_the_game": "Додаток, а не гра",
   "find_group_unknown": "Інші",
   "find_all": "Усі",
   "find_hide_cam": "Сховати CAM",

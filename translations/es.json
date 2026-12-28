@@ -1400,6 +1400,8 @@
   "find_n_languages": "%1 idiomas",
   "find_best_pick": "Mejor opción",
   "find_too_small": "Demasiado pequeño para ser el juego",
+  "find_not_for_pc": "Para consola, no para PC",
+  "find_not_the_game": "Un extra, no es el juego",
   "find_group_unknown": "Otros",
   "find_all": "Todas",
   "find_hide_cam": "Ocultar CAM",

@@ -15,6 +15,19 @@ TEST_CASE("parseVersion reads v-prefixed and bare dotted builds", "[gamerelease]
     REQUIRE(parseVersion("FitGirl Repack") == "");
 }
 
+// Persona 5 Royal v1.3B was listed as "v1", older than any "v1.1".
+TEST_CASE("a build's letter is part of its version", "[gamerelease]") {
+    CHECK(parseVersion("[PC][FitGirl] Persona 5 Royal v1.3B + Bonus OST MULTi10") == "1.3B");
+    CHECK(parseVersion("The Witcher 3 Wild Hunt Remastered.(v.5.01c).(2015) [Decepticon] RePack") == "5.01c");
+    CHECK(parseVersion("Fallout.New.Vegas.V1.4.0.525a.REPACK-KaOs") == "1.4.0.525a");
+    CHECK(parseVersion("Stardew Valley v1.5.6H3") == "1.5.6H3");
+    CHECK(parseVersion("Some Game 2.5GB") == "");
+    CHECK(compareVersions("1.3B", "1.2") > 0);
+    CHECK(compareVersions("1.3b", "1.3B") == 0);
+    CHECK(compareVersions("1.3b", "1.3") > 0);
+    CHECK(compareVersions("5.00b", "5.01c") < 0);
+}
+
 TEST_CASE("compareVersions treats empty as oldest", "[gamerelease]") {
     REQUIRE(compareVersions("3.2.2", "2.4") > 0);
     REQUIRE(compareVersions("2.4", "3.2.2") < 0);
@@ -38,6 +51,38 @@ TEST_CASE("what is far too small is not the game, nor the pick", "[gamerelease]"
     Candidate crack{false, "9.0", "", 900, true, true, 150000};
     Candidate a{false, "1.0", "", 10, true, true, 70 * GB}, b{false, "1.1", "", 5, true, true, 60 * GB};
     CHECK(best({crack, a, b}) == 2);
+}
+
+// The Witcher 3's Game of the Year page: 47 of its 59 releases were under 100 MB,
+// thousands of seeds each and nobody on their trackers. One was the best pick.
+TEST_CASE("fakes that are most of the list do not set its size", "[gamerelease]") {
+    const qint64 MB = 1024 * 1024, GB = 1024 * MB;
+    QList<Candidate> all;
+    for (int i = 0; i < 47; ++i) all << Candidate{false, "1.32", "", 6000 - i, true, true, (i % 2 ? 39 : 22) * MB};
+    for (int i = 0; i < 12; ++i) all << Candidate{false, "", "", 40 - i, true, i == 0, (33 + i) * GB};
+    CHECK(best(all) == 47);
+    // a small game is not hidden by one collection that names it
+    CHECK(GameReleasePick::sizeFloor({ 363 * MB, 418 * MB, 602 * MB, 667 * MB, 90 * GB }) < 100 * MB);
+}
+
+TEST_CASE("a soundtrack or a console copy is not the game", "[gamerelease]") {
+    using GameReleasePick::otherThing;
+    CHECK(otherThing("Persona 5 The Royal Soundtrack", false) == "extra");
+    CHECK(otherThing("Crimson Desert Soundtrack Collection [FLAC]", false) == "extra");
+    CHECK(otherThing("Persona 5 Royal Art Book.zip", false) == "extra");
+    CHECK(otherThing("Persona 5 Royal [NSP]", false) == "console");
+    CHECK(otherThing("Persona 5 Royal [SWITCH]", false) == "console");
+    CHECK(otherThing("Stardew Valley (USA, Europe) (En,Ja,Fr,De,Es,It)", false) == "console");
+    CHECK(otherThing("Fallout.New.Vegas.XBOX360-MARVEL", false) == "console");
+    // the game, with something added or a word in common
+    CHECK(otherThing("[PC][FitGirl] Persona 5 Royal v1.3B + Bonus OST MULTi10", true) == "");
+    CHECK(otherThing("Hollow Knight: Silksong & Soundtrack Bundle, v1.1.33339 + Bonus OST [FitGirl Repack]", true) == "");
+    CHECK(otherThing("Persona 5 Royal - v1.0.0 + Switch Emulators [FitGirl Repack]", true) == "");
+    CHECK(otherThing("Persona 5 Royal by Igruha", true) == "");
+
+    Candidate disc{false, "9.0", "", 900, true, true, 0, true}, game{false, "", "", 1, true, false};
+    CHECK(best({disc, game}) == 1);
+    CHECK(best({disc}) == -1);
 }
 
 TEST_CASE("newer version wins even from indexer", "[gamerelease]") {

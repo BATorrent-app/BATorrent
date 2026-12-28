@@ -254,7 +254,8 @@ private:
     // When indexers didn't return the catalog hash, ask BitSearch once for the
     // active title and patch matching catalog rows.
     void requestCatalogSeedEnrichment();
-    void applySeedHits(const QHash<QString, QPair<int, int>> &byHash);   // hash → (seeds, leech)
+    // hash → (seeds, leech); a row keeps the higher count. Catalog rows only, unless everyRow.
+    void applySeedHits(const QHash<QString, QPair<int, int>> &byHash, bool everyRow = false);
     static QString infoHashFromMagnet(const QString &magnet);
     static qint64 parseSizeToBytes(const QString &s);
     static QString detectReleaseGroup(const QString &name);

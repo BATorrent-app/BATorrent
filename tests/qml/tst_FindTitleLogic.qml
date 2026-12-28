@@ -50,6 +50,19 @@ TestCase {
         compare(logic.sortRows(all, "size_asc", cmp, 2, 100).map(function (r) { return r.name }), ["pick", "new", "crack"])
     }
 
+    function test_whatIsNotTheGameGoesLastAndSaysWhy() {
+        var tr = function (k) { return k }
+        var rows = logic.tagged([ rel({ name: "ost", notGame: "extra", seedsN: 900 }),
+                                  rel({ name: "nsp", notGame: "console", seedsN: 800 }),
+                                  rel({ name: "Game", fullName: "Game, v1.3B + Bonus OST", notGame: "", seedsN: 5 }) ])
+        compare(logic.sortRows(rows, "seeds", null, -1, 0).map(function (r) { return r.name }), ["Game", "ost", "nsp"])
+        compare(logic.gameGlance(rows[0], {}, tr).tag, "find_not_the_game")
+        compare(logic.gameGlance(rows[1], { best: true }, tr).tag, "find_not_for_pc")
+        verify(logic.gameGlance(rows[1], {}, tr).warn)
+        compare(logic.gameGlance(rows[2], { best: true }, tr).tag, "find_best_pick")
+        compare(logic.gameGlance(rows[2], {}, tr).name, "Game, v1.3B + Bonus OST")
+    }
+
     function test_filtersNarrowWhatTheListShows() {
         var rows = [ rel({ name: "4k", quality: "4K", sizeBytes: 50 }),
                      rel({ name: "cam", quality: "1080p", source: "CAM", sizeBytes: 5 }),

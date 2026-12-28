@@ -61,7 +61,8 @@ GameReleasePick::Candidate gameCandFromRow(const QVariantMap &m, bool hasUri)
              m.value(QStringLiteral("seedsN")).toInt(),
              hasUri,
              ReleaseGroup::isKnown(m.value(QStringLiteral("releaseGroup")).toString()),
-             m.value(QStringLiteral("sizeBytes")).toLongLong() };
+             m.value(QStringLiteral("sizeBytes")).toLongLong(),
+             !m.value(QStringLiteral("notGame")).toString().isEmpty() };
 }
 
 QVariantMap titleRowFromWork(const QVariantMap &w)
@@ -93,6 +94,16 @@ QVariantMap filmAfter(const QVariantList &films, int tmdbId)
         if (films.at(i).toMap().value(QStringLiteral("tmdbId")).toInt() == tmdbId)
             return films.at(i + 1).toMap();
     return {};
+}
+
+QString withoutEdition(const QString &title)
+{
+    static const QRegularExpression re(
+        QStringLiteral("[\\s:,\\x{2013}\\x{2014}-]+(?:(?:game of the year|goty|complete|ultimate|digital|deluxe|gold|premium"
+                       "|collector'?s|standard)\\s+)+edition\\s*$"),
+        QRegularExpression::CaseInsensitiveOption);
+    const QString base = QString(title).remove(re).trimmed();
+    return base.isEmpty() ? title : base;
 }
 
 QString trackerQuery(const QString &title, const QString &year, const QString &type)

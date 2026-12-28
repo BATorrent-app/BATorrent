@@ -319,8 +319,8 @@ void QmlSearchBridge::searchSourcesForWork(const QString &title, const QString &
 
     if (isGame) {
         auto &gsm = GameSourceManager::instance();
-        if (gsm.gameCount() > 0) appendGameRows(gsm.search(title));
-        else if (!gsm.sources().isEmpty()) { m_pendingGameQuery = title; ++m_pendingSources; gsm.refresh(); }
+        if (gsm.gameCount() > 0) appendGameRows(gsm.search(SearchBridgeUtil::withoutEdition(title)));
+        else if (!gsm.sources().isEmpty()) { m_pendingGameQuery = SearchBridgeUtil::withoutEdition(title); ++m_pendingSources; gsm.refresh(); }
     }
     // A work is released under different names per language, and the uploader
     // picks one: a Portuguese dub is "Shang-Chi e a Lenda dos Dez Anéis", the
@@ -337,7 +337,8 @@ void QmlSearchBridge::searchSourcesForWork(const QString &title, const QString &
     // would multiply requests per provider, and on a private tracker that is
     // how an account gets banned.
     m_activeTitles.clear();
-    huntUnder(SearchBridgeUtil::huntTitles({}, { title, originalTitle }), year, type);
+    huntUnder(SearchBridgeUtil::huntTitles({}, { title, originalTitle,
+                                                 isGame ? SearchBridgeUtil::withoutEdition(title) : QString() }), year, type);
     m_huntTmdbId = isGame ? 0 : m_workTmdbId;
     m_detailsPending = m_huntTmdbId > 0 && m_discovery;
     if (m_detailsPending) {

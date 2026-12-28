@@ -79,6 +79,8 @@ void QmlSearchBridge::appendGameRows(const QList<GameDownload> &games)
         m["fromCatalog"] = true;
         m["uploadDate"] = g.uploadDate;
         m["hasUri"] = !g.magnet.isEmpty() || !g.httpUrl.isEmpty();
+        m["fullName"] = g.title;   // version, edition and extras, which `name` leaves out
+        if (m_isGameSearch) m["notGame"] = GameReleasePick::otherThing(g.title, isKnownGroup(m["releaseGroup"].toString()));
         fillMediaAttrs(m, g.title);
         fillTrust(m, g.title);
         m_results << m;
@@ -98,6 +100,8 @@ void QmlSearchBridge::appendTorrentRows(const QList<TorrentSearchResult> &result
     const bool groupEpisodes = m_titleSources && m_workType == QLatin1String("series");
     QSet<QString> seen = currentResultKeys();
     QSet<QString> news;
+    QHash<QString, QPair<int, int>> said;   // seeds others gave for a torrent already listed
+    QHash<QString, qint64> saidSize;         // and its size, which a third of the catalog's FitGirls lack
     for (const auto &r : sorted) {
         QString ih = r.infoHash.toLower();
         if (ih.size() != 40)
@@ -105,7 +109,13 @@ void QmlSearchBridge::appendTorrentRows(const QList<TorrentSearchResult> &result
         if (hear(ih, r.languages.isEmpty() ? r.name : r.name + QLatin1Char('\n') + r.languages, QString()))
             news.insert(ih);
         const QString key = SearchBridgeUtil::resultDedupeKey(r.magnet, r.name, static_cast<qlonglong>(r.size));
-        if (seen.contains(key)) continue;
+        if (seen.contains(key)) {
+            if (m_isGameSearch && !ih.isEmpty()) {
+                said.insert(ih, qMax(said.value(ih), qMakePair(r.seeders, r.leechers)));
+                if (r.size > 0) saidSize.insert(ih, qint64(r.size));
+            }
+            continue;
+        }
         seen.insert(key);
         QVariantMap m;
         // The Pirate Bay's rows carry it too, and may come before the title's own
@@ -131,12 +141,22 @@ void QmlSearchBridge::appendTorrentRows(const QList<TorrentSearchResult> &result
         m["uploadDate"] = QString();
         m["hasUri"] = !r.magnet.isEmpty();
         fillMediaAttrs(m, r.name, hintsFor(m));
+        if (m_isGameSearch) m["notGame"] = GameReleasePick::otherThing(r.name, isKnownGroup(m["releaseGroup"].toString()));
         fillTrust(m, r.name);
         m_results << m;
         m_resultMagnets << r.magnet;
         m_resultHttp << QString();          // torrent rows download via magnet
         m_resultTitles << QString();        // torrent rows have no game cover hint
     }
+    for (QVariant &v : m_results) {
+        QVariantMap m = v.toMap();
+        const qint64 size = saidSize.value(m.value(QStringLiteral("coverHash")).toString());
+        if (size <= 0 || m.value(QStringLiteral("sizeBytes")).toLongLong() > 0) continue;
+        m["sizeBytes"] = size;
+        m["sizeStr"] = formatSize(size);
+        v = m;
+    }
+    applySeedHits(said, true);
     if (!news.isEmpty()) readAudioAgain(news);
     mergeCatalogSwarms();
     notifyResults("indexer rows");
@@ -188,13 +208,13 @@ qint64 QmlSearchBridge::parseSizeToBytes(const QString &s)
     return static_cast<qint64>(v * mul + 0.5);
 }
 
-void QmlSearchBridge::applySeedHits(const QHash<QString, QPair<int, int>> &byHash)
+void QmlSearchBridge::applySeedHits(const QHash<QString, QPair<int, int>> &byHash, bool everyRow)
 {
     if (byHash.isEmpty()) return;
     bool changed = false;
     for (int i = 0; i < m_results.size(); ++i) {
         QVariantMap m = m_results[i].toMap();
-        if (!m.value(QStringLiteral("fromCatalog")).toBool()) continue;
+        if (!everyRow && !m.value(QStringLiteral("fromCatalog")).toBool()) continue;
         QString h = m.value(QStringLiteral("coverHash")).toString().toLower();
         if (h.size() != 40 && i < m_resultMagnets.size())
             h = infoHashFromMagnet(m_resultMagnets[i]);
