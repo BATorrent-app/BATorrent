@@ -2,15 +2,17 @@
 // Copyright (c) 2024-2026 Mateus Cruz
 // See LICENSE file for details
 
-// A film's page, addon by addon: what each one answered, in its order and in
-// its own words. Nothing here reads those words. Every addon writes its rows
-// its own way, and each one is set up (language, quality, order) on its page.
+// A film's page, addon by addon: what each one answered, in its own words.
+// The rows in the app's language and preferred quality come first, so nobody
+// has to set an addon up for that; the rest of the order is the addon's.
 
 #include "bridges/search/qmlsearchbridge.h"
 #include "bridges/search/qmlsearchbridge_util.h"
 #include "services/discovery/addonmanager.h"
+#include "services/metadata/releasepick.h"
 
 #include <QSet>
+#include <QSettings>
 
 bool QmlSearchBridge::onFilmPage() const
 {
@@ -41,8 +43,13 @@ void QmlSearchBridge::wireFilmAddons()
             // the picker above the list already says whose rows these are
             QString label = s.label.simplified();
             if (label.startsWith(s.addonName, Qt::CaseInsensitive)) label = label.mid(s.addonName.size()).trimmed();
-            it->rows << QVariantMap{ { "hash", hash }, { "label", label }, { "text", s.title.trimmed() },
-                                     { "sizeBytes", s.size } };
+            QVariantMap row{ { "hash", hash }, { "label", label }, { "text", s.title.trimmed() },
+                             { "sizeBytes", s.size }, { "seeders", s.seeders },
+                             { "coverHash", hash }, { "fromAddon", true } };
+            AudioMode::Hints hints = hintsFor(row);
+            hints.more = s.title;
+            fillMediaAttrs(row, label + QLatin1Char(' ') + s.title.trimmed().section(QLatin1Char('\n'), 0, 0), hints);
+            it->rows << row;
         }
         emit filmAddonsChanged();
     });
@@ -77,7 +84,29 @@ QVariantList QmlSearchBridge::filmAddons() const
     return out;
 }
 
-QVariantList QmlSearchBridge::filmAddonRows(const QString &url) const { return m_filmAddons.value(url).rows; }
+QVariantList QmlSearchBridge::filmAddonRows(const QString &url) const
+{
+    const QVariantList rows = m_filmAddons.value(url).rows;
+    QList<ReleasePick::Candidate> cands;
+    cands.reserve(rows.size());
+    for (const QVariant &v : rows) {
+        const QVariantMap m = v.toMap();
+        // filmed in a cinema: whatever it says of its quality, it is not that
+        const bool cam = m.value(QStringLiteral("source")).toString() == QLatin1String("CAM");
+        ReleasePick::Candidate c;
+        c.quality = cam ? QString() : m.value(QStringLiteral("quality")).toString();
+        c.audioRank = SearchBridgeUtil::audioRank(m);
+        c.seeders = m.value(QStringLiteral("seeders")).toInt();
+        cands << c;
+    }
+    const QSettings s(QStringLiteral("BATorrent"), QStringLiteral("BATorrent"));
+    QVariantList out;
+    out.reserve(rows.size());
+    for (int i : ReleasePick::arrange(cands, SearchBridgeUtil::preferredQuality(),
+                                      s.value(QStringLiteral("preferNativeLang"), true).toBool()))
+        out << rows.at(i);
+    return out;
+}
 
 int QmlSearchBridge::indexOfHash(const QString &hash) const
 {

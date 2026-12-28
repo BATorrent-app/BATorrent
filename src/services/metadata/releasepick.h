@@ -32,6 +32,12 @@ struct Candidate {
 int best(const QList<Candidate> &cands, const QString &preferredQuality,
          qint64 maxSizeBytes, bool preferNative = true);
 
+// The same preferences over a whole list that already has an order of its own:
+// what plays in the user's language first, then their quality, and inside each
+// of those groups the order given. What is known to have nobody sharing goes
+// last (seeders < 0 is "not said", which is not that). Returns the indexes.
+QList<int> arrange(const QList<Candidate> &cands, const QString &preferredQuality, bool preferNative = true);
+
 }
 
 #endif

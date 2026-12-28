@@ -27,7 +27,7 @@
   "addon_copy_link": "Bağlantısını kopyala",
   "addon_show_first": "İlk sırada göster",
   "addon_switch_off": "Kapat",
-  "addon_manage": "Eklentileri yönet…",
+  "addon_cfg_outside": "Yapılandır, eklentinin sitesini tarayıcıda açar.",
   "addon_cfg_waiting": "%1 eklentisini tarayıcıda ayarla, verdiği kurulum bağlantısını kopyala ve buraya dön.",
   "addon_cfg_ready": "Panoda yeni bir %1 bağlantısı var.",
   "addon_cfg_use": "Bu bağlantıyı kullan",

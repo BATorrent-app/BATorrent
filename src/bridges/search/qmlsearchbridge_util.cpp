@@ -3,6 +3,8 @@
 // See LICENSE file for details
 
 #include "bridges/search/qmlsearchbridge_util.h"
+
+#include <QSettings>
 #include "services/metadata/releasegroup.h"
 
 #include <libtorrent/magnet_uri.hpp>
@@ -121,6 +123,21 @@ QStringList huntTitles(const QStringList &searched, const QStringList &candidate
         picked << t;
     }
     return picked;
+}
+
+int audioRank(const QVariantMap &row)
+{
+    const QString mode = row.value(QStringLiteral("audioMode")).toString();
+    return mode == QLatin1String("dub") ? 3 : mode == QLatin1String("maybe") ? 2 : mode == QLatin1String("sub") ? 1 : 0;
+}
+
+QString preferredQuality()
+{
+    // the setting is the index of the Settings select
+    static const char *qualities[] = { "Auto", "1080p", "720p", "4K" };
+    const int i = QSettings(QStringLiteral("BATorrent"), QStringLiteral("BATorrent"))
+                      .value(QStringLiteral("preferredQuality"), 1).toInt();
+    return QString::fromLatin1(i >= 0 && i < 4 ? qualities[i] : "1080p");
 }
 
 } // namespace SearchBridgeUtil

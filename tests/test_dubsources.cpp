@@ -328,15 +328,16 @@ TEST_CASE("A dub with no torrent name takes the film's", "[dubsources]")
     CHECK(bridge.results().first().toMap().value("audioMode").toString() == "dub");
 }
 
-// Three ways of writing a row, none of them read: a film's page keeps each
-// addon's words, order and place, and tells a torrent from what is not one.
+// Three ways of writing a row: a film's page keeps each addon's words and place,
+// and tells a torrent from what is not one.
 TEST_CASE("A film's page keeps each addon's answer as it came", "[dubsources]")
 {
     Server srv;
     only(srv, { "one", "two", "keyed", "down" }, {});
     srv.pages.insert("one/stream", { QByteArray("{\"streams\":[{\"name\":\"one\\n4k\",\"title\":\"B\\n3 seeds\",\"infoHash\":\"") + kHash2
         + "\"},{\"name\":\"one\\n1080p\",\"title\":\"A\\n105 seeds\",\"infoHash\":\"" + kHash
-        + "\"},{\"name\":\"one\\n1080p\",\"title\":\"A, another file\",\"infoHash\":\"" + kHash + "\"}]}" });
+        + "\"},{\"name\":\"one\\n1080p\",\"title\":\"A, another file\",\"infoHash\":\"" + kHash
+        + "\"},{\"name\":\"one\\n720p\",\"title\":\"C DUBLADO\\n1 seeds\",\"infoHash\":\"cccccccccccccccccccccccccccccccccccccccc\"}]}" });
     srv.pages.insert("two/stream", { QByteArray("{\"streams\":[{\"name\":\"[P2P] x\",\"description\":\"A.mkv\\n1 GiB\",\"infoHash\":\"") + kHash
         + "\"},{\"name\":\"rd\",\"url\":\"https://debrid.example/f.mkv\"}]}" });
     srv.pages.insert("keyed/stream", { "{\"streams\":[{\"name\":\"k\",\"description\":\"Set me up first\",\"externalUrl\":\"https://k\"}]}" });
@@ -356,9 +357,11 @@ TEST_CASE("A film's page keeps each addon's answer as it came", "[dubsources]")
     const auto of = [&](int i, const char *k) { return a.at(i).toMap().value(k); };
     REQUIRE(a.size() == 4);
     const QVariantList one = bridge.filmAddonRows(of(0, "url").toString());
-    REQUIRE(one.size() == 2);                                       // a torrent once, not per file
-    CHECK(one.at(0).toMap().value("text").toString() == "B\n3 seeds");   // its order, not by seeds
-    CHECK(one.at(0).toMap().value("label").toString() == "4k");
+    REQUIRE(one.size() == 3);                                       // a torrent once, not per file
+    // set up by nobody: the app's language first, then 1080p before 4K
+    CHECK(one.at(0).toMap().value("text").toString() == "C DUBLADO\n1 seeds");
+    CHECK(one.at(1).toMap().value("text").toString() == "A\n105 seeds");
+    CHECK(one.at(2).toMap().value("label").toString() == "4k");
     const QVariantMap two = bridge.filmAddonRows(of(1, "url").toString()).value(0).toMap();
     CHECK(two.value("text").toString() == "A.mkv\n1 GiB");
     CHECK(two.value("label").toString() == "[P2P] x");

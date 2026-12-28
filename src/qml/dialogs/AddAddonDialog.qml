@@ -18,7 +18,7 @@ BatDialog {
     footHint: errorText.length > 0 ? errorText : (i18n.language, i18n.t("addon_trust_warn"))
 
     property string errorText: ""
-    readonly property var addonsApi: typeof addons !== "undefined" ? addons : null
+    property var addonsApi: typeof addons !== "undefined" ? addons : null
 
     Connections {
         target: dlg.addonsApi
@@ -26,82 +26,9 @@ BatDialog {
         function onError(message) { dlg.errorText = message }
     }
 
-    // 1. eyebrow + title + sub
+    // 1. what is installed: this is what the window is opened for
     ColumnLayout {
-        Layout.fillWidth: true
-        spacing: Theme.sp1
-        Eyebrow { text: (i18n.language, i18n.t("addon_eyebrow2")); red: true }
-        Text {
-            text: (i18n.language, i18n.t("addon_heading2"))
-            color: Theme.t1
-            font.pixelSize: 19
-            font.weight: Font.DemiBold
-            font.letterSpacing: -0.3
-            font.family: Theme.fontSans
-        }
-        Text {
-            Layout.fillWidth: true
-            Layout.maximumWidth: 460
-            wrapMode: Text.WordWrap
-            text: (i18n.language, i18n.t("addon_intro"))
-            color: Theme.t3
-            font.pixelSize: 12
-            font.family: Theme.fontSans
-        }
-        Text {
-            Layout.fillWidth: true
-            Layout.maximumWidth: 460
-            wrapMode: Text.WordWrap
-            text: (i18n.language, i18n.t("addon_keys_note"))
-            color: Theme.t4
-            font.pixelSize: 11
-            font.family: Theme.fontSans
-        }
-        Text {
-            Layout.fillWidth: true
-            Layout.maximumWidth: 460
-            wrapMode: Text.WordWrap
-            text: (i18n.language, i18n.t("addon_oob_note"))
-            color: Theme.t4
-            font.pixelSize: 11
-            font.family: Theme.fontSans
-        }
-    }
-
-    // 2. install via manifest URL
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 7
-        Text { text: (i18n.language, i18n.t("addon_manifest_url")); color: Theme.t3; font.pixelSize: 11; font.weight: Font.DemiBold; font.family: Theme.fontSans }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.sp2
-            TFld {
-                id: urlFld
-                Layout.fillWidth: true
-                mono: true
-                placeholder: "https://addon.exemplo.com/manifest.json"
-                onEdited: function(t) { dlg.installUrl(t) }
-            }
-            BtnFlat { primary: true; text: (i18n.language, i18n.t("addon_install_btn")); onClicked: dlg.installUrl(urlFld.text) }
-        }
-    }
-
-    function installUrl(u) {
-        var url = (u || "").trim()
-        if (url.length === 0 || !dlg.addonsApi) return
-        dlg.errorText = ""
-        dlg.addonsApi.addAddon(url)
-        urlFld.text = ""
-    }
-
-    AddonConfigBar {
-        Layout.fillWidth: true
-        api: dlg.addonsApi
-    }
-
-    // 3. installed addons
-    ColumnLayout {
+        objectName: "installed"
         Layout.fillWidth: true
         spacing: Theme.sp2
         Text {
@@ -188,9 +115,51 @@ BatDialog {
                 }
             }
         }
+        Text {
+            Layout.fillWidth: true
+            visible: !!dlg.addonsApi && dlg.addonsApi.installed.length > 0
+            wrapMode: Text.WordWrap
+            text: (i18n.language, i18n.t("addon_cfg_outside"))
+            color: Theme.t4
+            font.pixelSize: 11
+            font.family: Theme.fontSans
+        }
     }
 
-    // 4. suggested (from bridge)
+    AddonConfigBar {
+        Layout.fillWidth: true
+        api: dlg.addonsApi
+    }
+
+    // 2. install from a link
+    ColumnLayout {
+        objectName: "fromLink"
+        Layout.fillWidth: true
+        spacing: 7
+        Text { text: (i18n.language, i18n.t("addon_manifest_url")); color: Theme.t3; font.pixelSize: 11; font.weight: Font.DemiBold; font.family: Theme.fontSans }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.sp2
+            TFld {
+                id: urlFld
+                Layout.fillWidth: true
+                mono: true
+                placeholder: "https://addon.exemplo.com/manifest.json"
+                onEdited: function(t) { dlg.installUrl(t) }
+            }
+            BtnFlat { primary: true; text: (i18n.language, i18n.t("addon_install_btn")); onClicked: dlg.installUrl(urlFld.text) }
+        }
+    }
+
+    function installUrl(u) {
+        var url = (u || "").trim()
+        if (url.length === 0 || !dlg.addonsApi) return
+        dlg.errorText = ""
+        dlg.addonsApi.addAddon(url)
+        urlFld.text = ""
+    }
+
+    // 3. suggested (from bridge)
     ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.sp2
@@ -199,6 +168,22 @@ BatDialog {
             color: Theme.t4
             font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 0.8
             font.family: Theme.fontSans; font.capitalization: Font.AllUppercase
+        }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: (i18n.language, i18n.t("addon_keys_note"))
+            color: Theme.t4
+            font.pixelSize: 11
+            font.family: Theme.fontSans
+        }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            text: (i18n.language, i18n.t("addon_oob_note"))
+            color: Theme.t4
+            font.pixelSize: 11
+            font.family: Theme.fontSans
         }
 
         Rectangle {
@@ -310,7 +295,7 @@ BatDialog {
         }
     }
 
-    // 5. auto-trackers + torrent search
+    // 4. auto-trackers + torrent search
     ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.sp2

@@ -1335,6 +1335,21 @@ TEST_CASE("ReleasePick: native language wins over higher quality (viewer default
     REQUIRE(ReleasePick::best(c, "1080p", 0, false) == 0);  // quality-first mode → 4K
 }
 
+TEST_CASE("ReleasePick: a list leads with the user's language and quality", "[release]") {
+    const QList<Candidate> c = {
+        {"4K",    false, 0, 143, 0},   // 0
+        {"720p",  false, 3, 40,  0},   // 1 dubbed
+        {"1080p", false, 0, 90,  0},   // 2
+        {"1080p", false, 3, 0,   0},   // 3 dubbed, and nobody shares it
+        {"1080p", false, 3, -1,  0},   // 4 dubbed, seeds not said
+        {"1080p", false, 0, 95,  0},   // 5 the addon put it after 2: it stays there
+        {"",      false, 0, 500, 0},   // 6 no quality known
+    };
+    CHECK(ReleasePick::arrange(c, "1080p") == QList<int>{4, 1, 2, 5, 0, 6, 3});
+    CHECK(ReleasePick::arrange(c, "4K", false) == QList<int>{0, 2, 4, 5, 1, 6, 3});
+    CHECK(ReleasePick::arrange({}, "1080p").isEmpty());
+}
+
 TEST_CASE("ReleasePick: dubbed beats subtitled when preferNative", "[release]") {
     QList<Candidate> c = {
         {"1080p", true, 1, 50, 8 * GB_},   // sub

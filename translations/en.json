@@ -27,7 +27,7 @@
   "addon_copy_link": "Copy its link",
   "addon_show_first": "Show first",
   "addon_switch_off": "Switch off",
-  "addon_manage": "Manage addons…",
+  "addon_cfg_outside": "Configure opens the addon's own site in your browser.",
   "addon_cfg_waiting": "Set up %1 in the browser, then copy the install link it gives you and come back here.",
   "addon_cfg_ready": "There is a new %1 link on the clipboard.",
   "addon_cfg_use": "Use this link",

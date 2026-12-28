@@ -30,4 +30,9 @@ QStringList huntTitles(const QStringList &searched, const QStringList &candidate
 // release names leave out, and a film's year after them.
 QString trackerQuery(const QString &title, const QString &year, const QString &type);
 
+// How far a row is in the user's language, as ReleasePick::Candidate counts it.
+int audioRank(const QVariantMap &row);
+// The quality set in Settings, 1080p until it is: "Auto" | "1080p" | "720p" | "4K".
+QString preferredQuality();
+
 } // namespace SearchBridgeUtil

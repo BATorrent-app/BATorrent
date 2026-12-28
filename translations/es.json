@@ -27,7 +27,7 @@
   "addon_copy_link": "Copiar el enlace",
   "addon_show_first": "Mostrar primero",
   "addon_switch_off": "Desactivar",
-  "addon_manage": "Gestionar addons…",
+  "addon_cfg_outside": "Configurar abre el sitio del complemento en el navegador.",
   "addon_cfg_waiting": "Configura %1 en el navegador, copia el enlace de instalación que te dé y vuelve aquí.",
   "addon_cfg_ready": "Hay un enlace nuevo de %1 en el portapapeles.",
   "addon_cfg_use": "Usar este enlace",

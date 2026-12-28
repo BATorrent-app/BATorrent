@@ -27,7 +27,7 @@
   "addon_copy_link": "リンクをコピー",
   "addon_show_first": "先頭に表示",
   "addon_switch_off": "オフにする",
-  "addon_manage": "アドオンを管理…",
+  "addon_cfg_outside": "「設定」を押すと、アドオンのサイトがブラウザで開きます。",
   "addon_cfg_waiting": "ブラウザで %1 を設定し、表示されたインストールリンクをコピーしてここに戻ってください。",
   "addon_cfg_ready": "%1 の新しいリンクがクリップボードにあります。",
   "addon_cfg_use": "このリンクを使う",

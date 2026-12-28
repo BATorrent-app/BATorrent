@@ -27,7 +27,7 @@
   "addon_copy_link": "复制链接",
   "addon_show_first": "优先显示",
   "addon_switch_off": "关闭",
-  "addon_manage": "管理插件…",
+  "addon_cfg_outside": "“配置”会在浏览器中打开该插件的网站。",
   "addon_cfg_waiting": "请在浏览器中设置 %1，复制它生成的安装链接，然后回到这里。",
   "addon_cfg_ready": "剪贴板中有新的 %1 链接。",
   "addon_cfg_use": "使用此链接",

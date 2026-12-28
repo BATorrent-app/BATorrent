@@ -88,6 +88,15 @@ Item {
             verify(!findChild(r[0], "counts").visible)
             verify(!findChild(r[0], "more").visible)
         }
+        function test_onlyAnAddonThatNeedsItOffersToBeSetUp() {
+            verify(!findChild(make(a("a")), "setUp").visible)
+            verify(!findChild(make(a("none")), "setUp").visible)       // it has nothing, which is not that
+            var l = make(a("keyed", { count: 0, others: 1, says: "Set me up" })), url = ""
+            l.configureRequested.connect(function (u) { url = u })
+            verify(findChild(l, "setUp").visible)
+            findChild(l, "setUp").clicked()
+            compare(url, "keyed")
+        }
         function test_aLongRowIsShortAndWholeOnHover() {
             var words = "A.Release.Name." + "x".repeat(200) + "\n" + "GB / PT / ".repeat(40)
             var lists = apiStub.lists

@@ -110,10 +110,7 @@ int QmlSearchBridge::pickBestResult() const
     for (int i = 0; i < m_results.size(); ++i) {
         const QVariantMap m = m_results.at(i).toMap();
         const bool skip = !listed[i] || (anySingle && m.value(QStringLiteral("inPack")).toBool());
-        const QString mode = m.value(QStringLiteral("audioMode")).toString();
-        const int audioRank = mode == QLatin1String("dub") ? 3
-                            : mode == QLatin1String("maybe") ? 2
-                            : mode == QLatin1String("sub") ? 1 : 0;
+        const int audioRank = SearchBridgeUtil::audioRank(m);
         cands.append({ m.value(QStringLiteral("quality")).toString(),
                        m.value(QStringLiteral("native")).toBool() || audioRank > 0,
                        audioRank,
@@ -121,10 +118,7 @@ int QmlSearchBridge::pickBestResult() const
                        m.value(QStringLiteral("sizeBytes")).toLongLong() });
     }
     const QSettings s(QStringLiteral("BATorrent"), QStringLiteral("BATorrent"));
-    // select index → quality token (matches the SettingsWindow "Reprodução" options)
-    static const char *qmap[] = { "Auto", "1080p", "720p", "4K" };
-    const int qi = s.value(QStringLiteral("preferredQuality"), 1).toInt();
-    const QString prefQ = QString::fromLatin1((qi >= 0 && qi < 4) ? qmap[qi] : "1080p");
+    const QString prefQ = SearchBridgeUtil::preferredQuality();
     const qint64 maxBytes = s.value(QStringLiteral("preferMaxSize"), 0).toLongLong() * 1024 * 1024;
     const bool preferNative = s.value(QStringLiteral("preferNativeLang"), true).toBool();
     return ReleasePick::best(cands, prefQ, maxBytes, preferNative);

@@ -34,11 +34,12 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
 - **An episode's releases, in your language first,** then in the quality you
   prefer (1080p unless you change it). Each row says which addon and site it
   came from, and a release that never opened goes to the bottom and says so.
-- **A film's page lists each addon on its own**, in the addon's order and words;
-  Torrentio leads with the most seeded until you set it up yourself.
-  **Configure** works for every addon that has
-  a settings page: set language, quality or order there, copy the link it
-  gives you, and BATorrent offers to use it.
+- **A film's page lists each addon on its own**, in the addon's words, with
+  nothing to set up: releases in the app's language come first, then those in
+  your quality (1080p unless you change it in Settings).
+- **Addons, one click from the list.** The window opens on the ones you have,
+  to switch off, remove or configure. An addon with a settings page opens it in
+  the browser, and BATorrent offers to use the link you copy there.
 - **Find tells you what is dubbed.** With the app in another language than
   English, each release names its audio: in yours, maybe in yours, subtitled,
   or no sign of it. Those in yours come first, one switch hides the rest,

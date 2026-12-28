@@ -108,6 +108,18 @@ Item {
             apiStub.workCollection = [{ title: "Two", type: "movie" }]
             verify(tiles.visible)
         }
+        function test_theAddonsAreOneClickAway() {
+            apiStub.filmAddons = [{ url: "a", name: "A", state: "done", count: 2, others: 0, says: "" }]
+            var p = createTemporaryObject(comp, root), asked = 0
+            var count = function () { asked++ }
+            svStub.addonsRequested.connect(count)
+            var btn = findChild(p, "openAddons")
+            verify(btn && btn.visible)
+            btn.clicked()
+            svStub.addonsRequested.disconnect(count)
+            apiStub.filmAddons = []
+            compare(asked, 1)
+        }
         function test_theArtFillsThePageBehindThePanel() {
             var p = createTemporaryObject(comp, root)
             var art = findChild(p, "art"), sharp = findChild(p, "sharpArt")

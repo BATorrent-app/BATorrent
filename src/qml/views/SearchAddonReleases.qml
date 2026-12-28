@@ -14,6 +14,7 @@ ColumnLayout {
     required property var sv
     required property var logic
     property var addon: null        // one of api.filmAddons
+    signal configureRequested(string url)
 
     readonly property var rows: addon && sv.api ? sv.api.filmAddonRows(addon.url) : []
 
@@ -64,6 +65,7 @@ ColumnLayout {
         WheelScroller { flick: view }
 
         Text {
+            id: nothing
             objectName: "nothing"
             anchors.horizontalCenter: parent.horizontalCenter
             y: 40
@@ -76,6 +78,15 @@ ColumnLayout {
             color: Theme.stageT4
             font.pixelSize: 13
             font.family: Theme.fontSans
+        }
+        // It answered, and not with torrents: most often that it has to be set up.
+        BtnFlat {
+            objectName: "setUp"
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: nothing.y + nothing.height + 16
+            visible: nothing.visible && !!list.addon && list.addon.others > 0
+            text: (i18n.language, i18n.t("addon_configure_btn"))
+            onClicked: list.configureRequested(list.addon.url)
         }
 
         delegate: AddonStreamRow {

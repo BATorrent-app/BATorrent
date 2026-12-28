@@ -11,7 +11,6 @@ BatMenu {
     property var api                // the `addons` bridge
     property string url
     property bool first: false      // already the first of the list
-    signal manageRequested()
     signal allRequested()
 
     implicitWidth: 230
@@ -37,10 +36,6 @@ BatMenu {
     BatMenuItem {
         text: (i18n.language, i18n.t("addon_switch_off"))
         onTriggered: menu.api.switchOff(menu.url)
-    }
-    BatMenuItem {
-        text: (i18n.language, i18n.t("addon_manage"))
-        onTriggered: menu.manageRequested()
     }
     BatMenuSep {}
     BatMenuItem {

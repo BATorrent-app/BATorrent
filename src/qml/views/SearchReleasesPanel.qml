@@ -108,15 +108,13 @@ ColumnLayout {
             }
         }
         StageBtn {
-            id: setUp
-            objectName: "setUpAddon"
-            visible: panel.addon !== null && panel.addonsApi !== null
-            text: (i18n.language, i18n.t("addon_configure_btn"))
-            onClicked: panel.addonsApi.configure(panel.addon.url)
+            objectName: "openAddons"
+            text: (i18n.language, i18n.t("addon_heading"))
+            onClicked: panel.sv.addonsRequested()
         }
         StageBtn {
             id: more
-            visible: setUp.visible
+            visible: panel.addon !== null && panel.addonsApi !== null
             icon: "qrc:/icons/ellipsis.svg"
             onClicked: addonMenu.popup(more, 0, more.height + 4)
         }
@@ -126,7 +124,6 @@ ColumnLayout {
         api: panel.addonsApi
         url: panel.addon ? panel.addon.url : ""
         first: panel.addonList.length > 0 && panel.addonList[0].url === url
-        onManageRequested: panel.sv.addonsRequested()
         onAllRequested: panel.sv.showAdvanced = true
     }
     AddonConfigBar {
@@ -186,6 +183,7 @@ ColumnLayout {
         sv: panel.sv
         logic: panel.logic
         addon: panel.addon
+        onConfigureRequested: function (url) { panel.addonsApi.configure(url) }
     }
     SearchReleaseList {
         id: list

@@ -27,7 +27,7 @@
   "addon_copy_link": "Kopiuj link",
   "addon_show_first": "Pokaż jako pierwszy",
   "addon_switch_off": "Wyłącz",
-  "addon_manage": "Zarządzaj dodatkami…",
+  "addon_cfg_outside": "Skonfiguruj otwiera stronę dodatku w przeglądarce.",
   "addon_cfg_waiting": "Skonfiguruj %1 w przeglądarce, skopiuj link instalacyjny i wróć tutaj.",
   "addon_cfg_ready": "W schowku jest nowy link dodatku %1.",
   "addon_cfg_use": "Użyj tego linku",

@@ -27,7 +27,7 @@
   "addon_copy_link": "Link kopieren",
   "addon_show_first": "Zuerst anzeigen",
   "addon_switch_off": "Ausschalten",
-  "addon_manage": "Addons verwalten…",
+  "addon_cfg_outside": "Konfigurieren öffnet die Website der Erweiterung im Browser.",
   "addon_cfg_waiting": "Richte %1 im Browser ein, kopiere den Installationslink und komm hierher zurück.",
   "addon_cfg_ready": "In der Zwischenablage liegt ein neuer Link von %1.",
   "addon_cfg_use": "Diesen Link verwenden",

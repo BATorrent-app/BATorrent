@@ -4,6 +4,8 @@
 
 #include "services/metadata/releasepick.h"
 
+#include <algorithm>
+
 namespace {
 
 // Desirability order of quality tiers given a preference: the preferred tier
@@ -66,6 +68,21 @@ int best(const QList<Candidate> &cands, const QString &preferredQuality,
         if (better) { bestIdx = i; bestQ = q; bestAudio = audio; bestSeeds = c.seeders; }
     }
     return bestIdx;
+}
+
+QList<int> arrange(const QList<Candidate> &cands, const QString &preferredQuality, bool preferNative)
+{
+    const QStringList order = preferenceOrder(preferredQuality);
+    QList<int> out;
+    out.reserve(cands.size());
+    for (int i = 0; i < cands.size(); ++i) out << i;
+    std::stable_sort(out.begin(), out.end(), [&](int a, int b) {
+        const Candidate &x = cands[a], &y = cands[b];
+        if ((x.seeders == 0) != (y.seeders == 0)) return y.seeders == 0;
+        if (preferNative && x.audioRank != y.audioRank) return x.audioRank > y.audioRank;
+        return qualityScore(x.quality, order) > qualityScore(y.quality, order);
+    });
+    return out;
 }
 
 }
