@@ -5,7 +5,6 @@
   "overlays/AppDropOverlay.qml": 1,
   "overlays/GetWatchOverlay.qml": 1,
   "overlays/RefreshFlash.qml": 1,
-  "overlays/Splash.qml": 2,
   "overlays/TourOverlay.qml": 2,
   "player/PlayerChrome.qml": 2,
   "player/PlayerEndCard.qml": 2,
