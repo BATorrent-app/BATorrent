@@ -2,8 +2,9 @@
 // Copyright (c) 2024-2026 Mateus Cruz
 // See LICENSE file for details
 
-// A card of dark frosted glass over a title's art: the art behind it, blurred
-// until only its colour is left, so the card takes the tone of each title.
+// The side of a title's art that carries a list: the art loses focus and
+// darkens towards the edge of the page, so the list has a quiet ground in the
+// title's own colours and no box begins anywhere.
 import QtQuick
 import QtQuick.Effects
 import "../theme"
@@ -13,11 +14,22 @@ Item {
     property string artUrl
     property real artWidth: width       // the art's own box, which starts at the parent's corner
     property real artHeight: height
-    property real veil: 0.6
-    readonly property real radius: Theme.rad(16)
+    property real veil: 0.66
+    property real feather: 240          // how far it takes to come in, from the left
 
-    // what shows until the art is here, or where effects are not drawn
-    Rectangle { anchors.fill: parent; radius: glass.radius; color: Theme.stagePanel }
+    // alpha along the way in: slow at both ends, so neither shows as a line
+    component Ramp: Gradient {
+        id: ramp
+        property color ink: "white"
+        readonly property real end: glass.width > 0 ? Math.min(1, glass.feather / glass.width) : 1
+        function at(a) { return Qt.rgba(ink.r, ink.g, ink.b, ink.a * a) }
+        orientation: Gradient.Horizontal
+        GradientStop { position: 0; color: ramp.at(0) }
+        GradientStop { position: ramp.end * 0.25; color: ramp.at(0.16) }
+        GradientStop { position: ramp.end * 0.5; color: ramp.at(0.5) }
+        GradientStop { position: ramp.end * 0.75; color: ramp.at(0.84) }
+        GradientStop { position: ramp.end; color: ramp.at(1) }
+    }
 
     Item {
         id: behind
@@ -42,11 +54,12 @@ Item {
     Rectangle {
         id: shape
         anchors.fill: parent
-        radius: glass.radius
         visible: false
         layer.enabled: true
+        gradient: Ramp {}
     }
     MultiEffect {
+        objectName: "frost"
         anchors.fill: parent
         source: behind
         blurEnabled: true
@@ -57,16 +70,15 @@ Item {
         autoPaddingEnabled: false
         maskEnabled: true
         maskSource: shape
-        maskThresholdMin: 0.5
+        maskThresholdMin: 0.5       // with a spread of 1: the mask as it is, 0 to 1
         maskSpreadAtMin: 1
         opacity: small.status === Image.Ready ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durSlower } }
     }
+    // also what the list stands on until the art is here
     Rectangle {
+        objectName: "shade"
         anchors.fill: parent
-        radius: glass.radius
-        color: Theme.stageWash(glass.veil)
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.09)
+        gradient: Ramp { ink: Theme.stageWash(glass.veil) }
     }
 }

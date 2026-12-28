@@ -28,7 +28,7 @@ Item {
     property alias below: belowHost.data      // under the credits
     property bool hasBelow: false
     property real artVeil: 0.6
-    property real panelVeil: 0.66
+    property real panelVeil: 0.72
 
     readonly property real panelX: width - panelWidth
     // The fade is drawn for a 1440px window; scaled so it always finishes
@@ -195,12 +195,10 @@ Item {
     }
 
     StageGlass {
-        id: glass
         objectName: "panelBack"
-        x: stage.width - width - 16
-        y: 16
-        width: stage.panelWidth - 24
-        height: parent.height - 32
+        x: stage.panelX - 180
+        width: stage.width - x
+        height: parent.height
         artUrl: stage.artUrl
         artWidth: stage.width
         artHeight: stage.height
@@ -208,8 +206,10 @@ Item {
     }
     Item {
         id: panelHost
-        anchors.fill: glass
-        anchors.margins: 12
-        anchors.topMargin: 16
+        objectName: "panelHost"
+        x: stage.panelX + 20
+        y: 28
+        width: stage.panelWidth - 48
+        height: parent.height - 28
     }
 }

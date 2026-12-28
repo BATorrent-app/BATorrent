@@ -114,9 +114,12 @@ Item {
             compare(art.width, p.width)
             compare(sharp.width, p.width)
             var back = findChild(p, "panelBack")
-            verify(back.x >= p.panelX && back.x + back.width < p.width)   // a card, clear of every edge
-            verify(back.y > 0 && back.y + back.height < p.height)
-            verify(back.radius > 0)
+            compare(back.x + back.width, p.width)      // to every edge: no box
+            compare(back.height, p.height)
+            var stops = findChild(back, "shade").gradient.stops
+            compare(stops[0].color.a, 0)               // and it starts from nothing
+            fuzzyCompare(stops[4].color.a, p.panelVeil, 0.01)
+            verify(back.x + stops[4].position * back.width <= findChild(p, "panelHost").x + 48)
             // the small copy first, the original over it; nobody else has one
             p.artUrl = "http://127.0.0.1:1/image.tmdb.org/t/p/w1280/a.jpg"
             compare(String(sharp.source), "http://127.0.0.1:1/image.tmdb.org/t/p/original/a.jpg")
