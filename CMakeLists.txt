@@ -38,7 +38,7 @@ qt_add_resources(RESOURCES src/resources.qrc src/webui/webuiresources.qrc)
 
 # Windows: embed icon in exe via .rc file
 if(WIN32)
-    set(WIN_RC src/app.rc)
+    set(WIN_RC "${CMAKE_BINARY_DIR}/rc/BATorrent.rc")   # written below, once the version is known
 endif()
 
 # macOS: bundle the app icon (black bg + white logo) into Contents/Resources
@@ -53,6 +53,8 @@ add_executable(BATorrent WIN32 MACOSX_BUNDLE
     src/main.cpp
     src/app/enginechild.cpp
     src/app/mediachild.cpp
+    src/app/mediaprocess.cpp
+    src/app/crashreports.cpp
     src/app/singleinstance.cpp
     src/app/macfileopen.cpp
     src/app/boothealth.cpp
@@ -103,6 +105,7 @@ add_executable(BATorrent WIN32 MACOSX_BUNDLE
     src/ipc/ipcengine.cpp
     src/ipc/mediaframe.cpp
     src/ipc/mediahost.cpp
+    src/ipc/playerprogram.cpp
     src/ipc/sharedsegment.cpp
     src/ipc/mediasandbox.cpp
     src/ipc/remotesource.cpp
@@ -260,6 +263,11 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/BatVersion.cmake)
 bat_version_from_tag(BAT_APP_VERSION "${PROJECT_VERSION}" "$ENV{GITHUB_REF_TYPE}" "$ENV{GITHUB_REF_NAME}")
 message(STATUS "BATorrent version: ${BAT_APP_VERSION}")
 target_compile_definitions(BATorrent PRIVATE APP_VERSION="${BAT_APP_VERSION}")
+if(WIN32)
+    set(RC_NAME "BATorrent")
+    set(RC_FILE "BATorrent.exe")
+    configure_file(cmake/program.rc.in "${WIN_RC}" @ONLY)
+endif()
 target_include_directories(BATorrent PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 # The in-app VPN (tools/batwg, WireGuard in its own process over a local
@@ -383,18 +391,54 @@ if(WIN32)
     target_link_libraries(BATorrent PRIVATE shell32 ole32 dwmapi psapi dbghelp)
     # userenv: AppContainer profiles for the sandboxed media child
     target_sources(BATorrent PRIVATE src/ipc/appcontainer_win.cpp)
-    target_link_libraries(BATorrent PRIVATE userenv)
+    target_link_libraries(BATorrent PRIVATE userenv version)
+
+    # The video decoder's process, as a program of its own (src/app/playermain.cpp).
+    set(RC_NAME "BATorrent Player")
+    set(RC_FILE "BATorrentPlayer.exe")
+    configure_file(cmake/program.rc.in "${CMAKE_BINARY_DIR}/rc/BATorrentPlayer.rc" @ONLY)
+    add_executable(BATorrentPlayer WIN32
+        src/app/playermain.cpp
+        src/app/mediaprocess.cpp
+        src/app/crashreports.cpp
+        src/ipc/mediahost.cpp
+        src/ipc/mediaframe.cpp
+        src/ipc/mediafeed.cpp
+        src/ipc/mediachannel.cpp
+        src/ipc/mediasandbox.cpp
+        src/ipc/remotesource.cpp
+        src/ipc/sharedsegment.cpp
+        src/services/platform/appendfile.cpp
+        src/services/platform/logger.cpp
+        "${CMAKE_BINARY_DIR}/rc/BATorrentPlayer.rc")
+    target_include_directories(BATorrentPlayer PRIVATE src)
+    target_compile_definitions(BATorrentPlayer PRIVATE
+        APP_VERSION="${BAT_APP_VERSION}" _WIN32_WINNT=0x0601 NOMINMAX)
+    target_link_libraries(BATorrentPlayer PRIVATE Qt6::Core Qt6::Gui Qt6::Network Qt6::Multimedia)
+    add_dependencies(BATorrent BATorrentPlayer)
+    if(BAT_SENTRY)
+        target_link_libraries(BATorrentPlayer PRIVATE sentry::sentry)
+        target_compile_definitions(BATorrentPlayer PRIVATE BAT_HAVE_SENTRY)
+        if(DEFINED ENV{BAT_SENTRY_DSN})
+            target_compile_definitions(BATorrentPlayer PRIVATE BAT_SENTRY_DSN="$ENV{BAT_SENTRY_DSN}")
+        endif()
+        if(DEFINED ENV{BAT_SENTRY_HANDLER})
+            target_compile_definitions(BATorrentPlayer PRIVATE BAT_SENTRY_HANDLER="$ENV{BAT_SENTRY_HANDLER}")
+        endif()
+    endif()
 
     # Emit a PDB even in Release so Store / Partner Center crash dumps symbolicate.
     # Without symbols every Store crash is reported as "unknown" (we had 314/322
     # like that). /OPT:REF,ICF restore the size optimisations that /DEBUG disables,
     # so the shipped binary is unchanged in behaviour/size: only a .pdb is added.
     if(MSVC)
-        target_compile_options(BATorrent PRIVATE $<$<NOT:$<CONFIG:Debug>>:/Zi>)
-        target_link_options(BATorrent PRIVATE
-            $<$<NOT:$<CONFIG:Debug>>:/DEBUG>
-            $<$<NOT:$<CONFIG:Debug>>:/OPT:REF>
-            $<$<NOT:$<CONFIG:Debug>>:/OPT:ICF>)
+        foreach(program BATorrent BATorrentPlayer)
+            target_compile_options(${program} PRIVATE $<$<NOT:$<CONFIG:Debug>>:/Zi>)
+            target_link_options(${program} PRIVATE
+                $<$<NOT:$<CONFIG:Debug>>:/DEBUG>
+                $<$<NOT:$<CONFIG:Debug>>:/OPT:REF>
+                $<$<NOT:$<CONFIG:Debug>>:/OPT:ICF>)
+        endforeach()
     endif()
 endif()
 

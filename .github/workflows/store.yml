@@ -97,7 +97,7 @@ jobs:
           $version = "${{ github.event.inputs.version }}"
 
           mkdir msix-layout
-          Copy-Item build/Release/BATorrent.exe msix-layout/
+          Copy-Item build/Release/BATorrent.exe, build/Release/BATorrentPlayer.exe msix-layout/
           windeployqt --qmldir src/qml --compiler-runtime msix-layout/BATorrent.exe
 
           $qtBin = Split-Path (Get-Command windeployqt).Source
@@ -167,7 +167,7 @@ jobs:
           # An .appxsym is just a zip of the PDBs. Upload this to Partner Center
           # (submission → Packages, or Analytics → Health → symbols) so Store crash
           # dumps symbolicate instead of showing up as "unknown".
-          Compress-Archive -Path build/Release/BATorrent.pdb -DestinationPath BATorrent.appxsym -Force
+          Compress-Archive -Path build/Release/BATorrent.pdb, build/Release/BATorrentPlayer.pdb -DestinationPath BATorrent.appxsym -Force
 
       - name: Upload MSIX
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -278,8 +278,8 @@ void Updater::launchUpdaterScript(const QString &newFilePath)
             // installer's Restart Manager sees BATorrent.exe alive and pops the
             // native "files in use / close these programs" dialog.
             out << "  $deadline = (Get-Date).AddSeconds(10)\r\n";
-            out << "  while ((Get-Process -Name BATorrent -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }\r\n";
-            out << "  Get-Process -Name BATorrent -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\r\n";
+            out << "  while ((Get-Process -Name BATorrent,BATorrentPlayer -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }\r\n";
+            out << "  Get-Process -Name BATorrent,BATorrentPlayer -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\r\n";
             out << "  Start-Sleep -Milliseconds 700\r\n";
             // Fully silent; drop /CLOSEAPPLICATIONS + /RESTARTAPPLICATIONS (those
             // invoke the Restart Manager UI) since the process is already gone.
@@ -314,8 +314,8 @@ void Updater::launchUpdaterScript(const QString &newFilePath)
         // still locked) on a slow shutdown (reported by a user: had to fully
         // kill the background process by hand before a paste/DnD fix "took").
         out << "$deadline = (Get-Date).AddSeconds(10)\r\n";
-        out << "while ((Get-Process -Name BATorrent -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }\r\n";
-        out << "Get-Process -Name BATorrent -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\r\n";
+        out << "while ((Get-Process -Name BATorrent,BATorrentPlayer -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }\r\n";
+        out << "Get-Process -Name BATorrent,BATorrentPlayer -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\r\n";
         out << "Start-Sleep -Milliseconds 700\r\n";
         out << "try {\r\n";
         out << "  Copy-Item -LiteralPath '"

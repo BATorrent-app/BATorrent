@@ -74,6 +74,7 @@ set(COMMON_SOURCES
     ${CMAKE_SOURCE_DIR}/src/ipc/remotesource.cpp
     ${CMAKE_SOURCE_DIR}/src/ipc/mediafeed.cpp
     ${CMAKE_SOURCE_DIR}/src/ipc/mediachannel.cpp
+    ${CMAKE_SOURCE_DIR}/src/ipc/playerprogram.cpp
     ${CMAKE_SOURCE_DIR}/src/bridges/isolatedmediaplayer.cpp
     ${CMAKE_SOURCE_DIR}/src/services/security/archivescan.cpp
     ${CMAKE_SOURCE_DIR}/src/services/security/archiveextractor.cpp
@@ -213,7 +214,7 @@ set(COMMON_LIBS
     ZLIB::ZLIB
 )
 if(WIN32)
-    list(APPEND COMMON_LIBS shell32 ole32 userenv)   # shell ops via the bridge deps; AppContainer
+    list(APPEND COMMON_LIBS shell32 ole32 userenv version)   # shell ops via the bridge deps; AppContainer
     list(APPEND COMMON_LIBS dwmapi psapi dbghelp iphlpapi)   # the rest of the app's Win32 set
     list(APPEND COMMON_SOURCES ${CMAKE_SOURCE_DIR}/src/ipc/appcontainer_win.cpp)
 endif()
@@ -441,6 +442,7 @@ bat_add_test(test_vpnmanager test_vpnmanager.cpp)
 bat_add_test(test_vpnwiring test_vpnwiring.cpp)
 bat_add_test(test_alttap test_alttap.cpp)
 bat_add_test(test_waitingfetch test_waitingfetch.cpp)
+bat_add_test(test_playerprogram test_playerprogram.cpp)
 bat_add_test(test_hiddengraphics test_hiddengraphics.cpp)
 target_link_libraries(test_hiddengraphics PRIVATE Qt6::Quick)
 bat_add_test(test_proxycontroller test_proxycontroller.cpp)
@@ -467,10 +469,11 @@ if(Qt6Quick_FOUND AND Qt6QuickTest_FOUND)
         ${CMAKE_SOURCE_DIR}/src/ipc/mediaframe.cpp
         ${CMAKE_SOURCE_DIR}/src/ipc/sharedsegment.cpp
         ${CMAKE_SOURCE_DIR}/src/ipc/mediafeed.cpp
-        ${CMAKE_SOURCE_DIR}/src/ipc/mediachannel.cpp)
+        ${CMAKE_SOURCE_DIR}/src/ipc/mediachannel.cpp
+        ${CMAKE_SOURCE_DIR}/src/ipc/playerprogram.cpp)
     if(WIN32)
         target_sources(test_qml PRIVATE ${CMAKE_SOURCE_DIR}/src/ipc/appcontainer_win.cpp)
-        target_link_libraries(test_qml PRIVATE userenv)
+        target_link_libraries(test_qml PRIVATE userenv version)
     endif()
     target_compile_definitions(test_qml PRIVATE
         QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")

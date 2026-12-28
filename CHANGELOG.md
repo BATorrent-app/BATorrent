@@ -111,6 +111,8 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
   of anything else.
 - Lists stop when the mouse wheel stops, with no glide after it.
 - A direct download's menu offers only what applies to a link.
+- **On Windows, the video player has a name of its own in Task Manager,**
+  BATorrent Player, so you can see how much memory is the video playing.
 
 ### Fixed
 - **Nothing downloaded on some Windows machines.** The app picks its own port,

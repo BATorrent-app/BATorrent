@@ -34,7 +34,7 @@ ShowLanguageDialog=no
 PrivilegesRequired=lowest
 ChangesAssociations=yes
 CloseApplications=force
-CloseApplicationsFilter=BATorrent.exe
+CloseApplicationsFilter=BATorrent.exe,BATorrentPlayer.exe
 RestartApplications=yes
 ArchitecturesInstallIn64BitMode=x64compatible
 ; No license page: its RichEdit memo + accept/decline radios are Windows control
@@ -134,7 +134,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
 begin
-  Exec('taskkill.exe', '/f /im BATorrent.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/f /im BATorrent.exe /im BATorrentPlayer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   // Small delay so Windows releases file handles after process death.
   Sleep(500);
   Result := '';

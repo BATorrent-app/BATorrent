@@ -7,6 +7,7 @@
 #include "ipc/mediachannel.h"
 #include "ipc/mediafeed.h"
 #include "ipc/mediaframe.h"
+#include "ipc/playerprogram.h"
 #include "services/subtitles/asstext.h"
 
 #include <QCoreApplication>
@@ -245,7 +246,8 @@ bool IsolatedMediaPlayer::ensureChild()
         qWarning() << "[media] decoder exited" << code << (status == QProcess::CrashExit ? "(crash)" : "");
         onChildLost();
     });
-    m_proc->start(QCoreApplication::applicationFilePath(), { QStringLiteral("--media"), m_serverName });
+    m_proc->start(PlayerProgram::path(QCoreApplication::applicationFilePath(), QCoreApplication::applicationVersion()),
+                  { QStringLiteral("--media"), m_serverName });
     if (!m_proc->waitForStarted(5000)) {
         qWarning() << "[media] decoder did not start:" << m_proc->errorString();
         teardown();

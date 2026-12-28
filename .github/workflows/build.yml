@@ -371,7 +371,7 @@ jobs:
         shell: pwsh
         run: |
           mkdir release
-          Copy-Item build/Release/BATorrent.exe release/
+          Copy-Item build/Release/BATorrent.exe, build/Release/BATorrentPlayer.exe release/
           windeployqt --qmldir src/qml --compiler-runtime release/BATorrent.exe
           # windeployqt copies the ffmpeg media *plugin* but NOT the ffmpeg DLLs
           # it links against (av*/sw* live in Qt's bin). Without them the plugin
@@ -554,6 +554,7 @@ jobs:
           # Recursive glob: the fork PDB path varies with the MSVC layout.
           path: |
             build/Release/BATorrent.pdb
+            build/Release/BATorrentPlayer.pdb
             build/third_party/libtorrent/**/torrent-rasterbar.pdb
 
       - name: Upload debug symbols to Sentry

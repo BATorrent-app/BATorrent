@@ -4,10 +4,8 @@
 
 #include "app/mediachild.h"
 
-#include "app/appruntime.h"
+#include "app/mediaprocess.h"
 #include "bridges/isolatedmediaplayer.h"
-#include "ipc/mediahost.h"
-#include "services/platform/logger.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -58,21 +56,12 @@ bool tryRun(int argc, char *argv[], int *exitCode)
             QCoreApplication mapp(argc, argv);
             mapp.setOrganizationName("BATorrent");
             mapp.setApplicationName("BATorrent");
+            mapp.setApplicationVersion(APP_VERSION);
             *exitCode = selfTest(QString::fromLocal8Bit(argv[i + 1]));
             return true;
         }
         if (std::strcmp(argv[i], "--media") != 0 || i + 1 >= argc) continue;
-        QCoreApplication mapp(argc, argv);
-        mapp.setOrganizationName("BATorrent");
-        mapp.setApplicationName("BATorrent");
-        mapp.setApplicationVersion(APP_VERSION);
-        Logger::instance().init(false);   // the app's process owns the session markers
-#ifdef BAT_HAVE_SENTRY
-        AppRuntime::initSentry(QStringLiteral("media"));
-#endif
-        MediaHost host(QString::fromLocal8Bit(argv[i + 1]),
-                       !qEnvironmentVariableIsSet("BAT_MEDIA_NO_SANDBOX"));
-        *exitCode = host.start() ? mapp.exec() : 1;
+        *exitCode = runMediaProcess(argc, argv, argv[i + 1]);
         return true;
     }
     return false;

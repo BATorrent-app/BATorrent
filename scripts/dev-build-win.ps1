@@ -55,7 +55,7 @@ foreach ($k in 'BAT_TMDB_KEY', 'BAT_IGDB_ID', 'BAT_STEAM_KEY', 'BAT_SUBDL_KEY') 
     Write-Host ("{0,-14} {1}" -f $k, $state)
 }
 
-# app.rc wants the .ico; CI makes it with ImageMagick, Pillow does the same here.
+# The programs' version resource wants the .ico; CI makes it with ImageMagick, Pillow does the same here.
 $ico = Join-Path $Root 'src\images\logo1.ico'
 if (-not (Test-Path $ico)) {
     python -c "from PIL import Image; Image.open(r'$Root\src\images\logo1.png').convert('RGBA').save(r'$ico', sizes=[(256,256),(64,64),(48,48),(32,32),(16,16)])"
