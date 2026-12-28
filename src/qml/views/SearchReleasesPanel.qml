@@ -2,9 +2,8 @@
 // Copyright (c) 2024-2026 Mateus Cruz
 // See LICENSE file for details
 
-// A film's or a game's releases, beside its art. A film's are ordered by who
-// is sharing them; a game's by build, because the newest patch is the one
-// worth having. A game also says up front whether the disk can take it.
+// A film's or a game's releases, beside its art. A game leads with the one
+// release to take, and says up front whether the disk can take it.
 import QtQuick
 import QtQuick.Layouts
 import "../theme"
@@ -18,16 +17,16 @@ ColumnLayout {
 
     spacing: 0
 
-    property string sortKey: isGame ? "newest" : "recommended"
+    property string sortKey: "recommended"
     readonly property var rows: {
         if (!sv.api || !visible) return []   // a series' page has its own lists
         var api = sv.api
         var qsets = api.queryWordSets()
         return logic.onTitle(sv.results, function (n) { return api.relevanceMulti(n, qsets) })
     }
-    readonly property var sortOptions: (isGame ? [{ value: "newest", label: (i18n.language, i18n.t("find_newest_first")) }]
-                                               : [{ value: "recommended", label: (i18n.language, i18n.t("find_recommended_first")) }])
-        .concat([{ value: "seeds", label: (i18n.language, i18n.t("find_most_seeded")) },
+    readonly property var sortOptions: [{ value: "recommended", label: (i18n.language, i18n.t("find_recommended_first")) }]
+        .concat(isGame ? [{ value: "newest", label: (i18n.language, i18n.t("find_newest_first")) }] : [],
+                [{ value: "seeds", label: (i18n.language, i18n.t("find_most_seeded")) },
                  { value: "size_desc", label: (i18n.language, i18n.t("find_largest_first")) },
                  { value: "size_asc", label: (i18n.language, i18n.t("find_smallest_first")) }])
     // the addon whose list shows, and its rows; null when every source is together
@@ -35,7 +34,7 @@ ColumnLayout {
     readonly property var addonRows: addon ? sv.api.filmAddonRows(addon.url) : null
 
     // Size of the release the list leads with: the one most people will take.
-    readonly property double need: list.shown.length > 0 ? (list.shown[0].sizeBytes || 0) : 0
+    readonly property double need: list.lead ? (list.lead.sizeBytes || 0) : 0
     readonly property var volume: (typeof session !== "undefined" && session.diskVolumes
                                    && session.diskVolumes.length > 0) ? session.diskVolumes[0] : null
 
@@ -75,7 +74,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Text {
                 Layout.fillWidth: true
-                text: (i18n.language, i18n.t("find_needs")).arg(list.shown.length > 0 ? list.shown[0].sizeStr : "")
+                text: (i18n.language, i18n.t("find_needs")).arg(list.lead ? list.lead.sizeStr : "")
                 color: Theme.stageMuted
                 font.pixelSize: 12; font.family: Theme.fontSans; font.features: Theme.tnum
             }

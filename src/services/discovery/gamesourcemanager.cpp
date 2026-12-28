@@ -95,9 +95,49 @@ QString GameSourceManager::cleanGameTitle(const QString &title)
         QRegularExpression::CaseInsensitiveOption);
     const auto m = cut.match(out);
     if (m.hasMatch()) out.truncate(m.capturedStart());
-    out.remove(QRegularExpression(QStringLiteral("[\\s\\-.]+$")));   // collapse trailing separators
+    out.remove(QRegularExpression(QStringLiteral("[\\s\\-.,\\x{2013}]+$")));   // collapse trailing separators
     out = out.trimmed();
     return out.isEmpty() ? title.trimmed() : out;   // never return empty
+}
+
+QList<GameDownload> GameSourceManager::parseRepackPosts(const QByteArray &json)
+{
+    static const QRegularExpression entity(QStringLiteral("&#(\\d+);"));
+    static const QRegularExpression magnetRe(QStringLiteral("magnet:\\?[^\"'<>\\s]+"));
+    static const QRegularExpression hashRe(QStringLiteral("btih:([0-9A-Fa-f]{40})"));
+    static const QRegularExpression tags(QStringLiteral("<[^>]*>"));
+    static const QRegularExpression sizeRe(
+        QStringLiteral("Repack Size:?\\s*(?:from\\s*)?(?:[\\d.]+\\s*[~/]\\s*)*([\\d.]+)\\s*([GM]B)"));
+    const auto plain = [](QString s) {
+        for (auto m = entity.match(s); m.hasMatch(); m = entity.match(s, m.capturedStart() + 1))
+            s.replace(m.capturedStart(), m.capturedLength(), QChar(ushort(m.captured(1).toUInt())));
+        return s.replace(QStringLiteral("&nbsp;"), QStringLiteral(" ")).replace(QStringLiteral("&amp;"), QStringLiteral("&"));
+    };
+    QList<GameDownload> out;
+    QSet<QString> seen;
+    for (const QJsonValue &v : QJsonDocument::fromJson(json).array()) {
+        const QJsonObject o = v.toObject();
+        const QString title = plain(o.value(QStringLiteral("title")).toObject().value(QStringLiteral("rendered")).toString()).trimmed();
+        const QString body = plain(o.value(QStringLiteral("content")).toObject().value(QStringLiteral("rendered")).toString());
+        if (title.isEmpty()) continue;
+        const auto size = sizeRe.match(QString(body).remove(tags));
+        auto it = magnetRe.globalMatch(body);
+        while (it.hasNext()) {
+            const QString magnet = it.next().captured(0);
+            const QString hash = hashRe.match(magnet).captured(1).toLower();
+            if (hash.isEmpty() || seen.contains(hash)) continue;
+            seen.insert(hash);
+            GameDownload g;
+            g.title = title + QStringLiteral(" [FitGirl Repack]");
+            g.cleanTitle = cleanGameTitle(title);
+            g.magnet = magnet;
+            g.uploadDate = o.value(QStringLiteral("date")).toString();
+            g.source = QStringLiteral("FitGirl");
+            if (size.hasMatch()) g.fileSize = size.captured(1) + QLatin1Char(' ') + size.captured(2);
+            out.append(g);
+        }
+    }
+    return out;
 }
 
 int GameSourceManager::indexCatalog(const QString &sourceName, const QByteArray &json)

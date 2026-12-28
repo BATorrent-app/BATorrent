@@ -146,3 +146,37 @@ TEST_CASE("a known group's release beats an unknown one with a version number", 
     Candidate noLink{false, "", "", 99, false, true};
     REQUIRE(GameReleasePick::compareCandidates(unknownWithVersion, noLink) > 0);
 }
+
+// The Witcher 3's list led with files nobody had, on the word of a site that
+// said thousands of seeds.
+TEST_CASE("the pick has people sharing it, and prefers the group's own torrent", "[gamerelease]") {
+    const auto game = [](const char *version, int live, bool official) {
+        Candidate c{ official, version, "", 0, true, true };
+        c.live = live;
+        c.official = official;
+        return c;
+    };
+    const Candidate own = game("5.00b", 255, true), newer = game("5.01c", 20, false);
+    CHECK(best({ newer, own }) == 1);
+    CHECK(best({ game("5.02", 0, true), newer }) == 1);          // nobody shares it
+    CHECK(best({ game("5.00b", 2, true), newer }) == 1);         // too few to count on
+    CHECK(best({ game("5.00b", 2, true) }) == 0);                // but better than nothing
+    CHECK(best({ game("5.00b", 0, true) }) == -1);
+    CHECK(best({ newer, game("5.00b", -1, true) }) == 1);        // trackers silent: judged by the rest
+    Candidate another = game("9.0", 900, true);
+    another.otherName = true;
+    CHECK(best({ another, newer }) == 1);
+}
+
+TEST_CASE("a release that names another game is told apart", "[gamerelease]") {
+    using GameReleasePick::namesAnother;
+    const QStringList knight{ "hollow", "knight" }, vegas{ "fallout", "new", "vegas" }, witcher{ "witcher", "wild", "hunt", "3" };
+    CHECK(namesAnother("Hollow Knight: Silksong, v1.1.33339 + Bonus OST [FitGirl Repack]", knight));
+    CHECK(namesAnother("Fallout 3 + Fallout New Vegas [KaOs Repack]", vegas));
+    CHECK(namesAnother("Tale of Two Wastelands Fallout New Vegas", vegas));
+    CHECK_FALSE(namesAnother("Hollow.Knight.v1.5.78-GOG", knight));
+    CHECK_FALSE(namesAnother("Fallout: New Vegas \u2013 Ultimate Edition \u2013 v1.4.0.525 GOG", vegas));
+    CHECK_FALSE(namesAnother("The Witcher 3: Wild Hunt \u2013 Remastered, v5.00b (Steam/GOG) + All DLCs", witcher));
+    CHECK_FALSE(namesAnother("[DL] The Witcher 3 Wild Hunt GOTY [P] [RUS]", witcher));
+    CHECK_FALSE(namesAnother("Metaphor: ReFantazio \u2013 Atlus 35th Digital Anniversary Edition, v1.0.13.0", { "metaphor", "refantazio" }));
+}

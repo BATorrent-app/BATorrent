@@ -42,25 +42,69 @@ TestCase {
                                                  rel({ name: "new-fg", version: "1.0.3", seedsN: 842 }) ]),
                                   "newest", cmp)
         compare(rows.map(function (r) { return r.name }), ["new-fg", "new-dodi", "old"])
-        // the pick leads, and what cannot be the game ends every order
-        var all = logic.tagged([ rel({ name: "crack", version: "9.0", seedsN: 999, sizeBytes: 1 }),
-                                 rel({ name: "new", version: "1.0.3", seedsN: 5, sizeBytes: 900 }),
-                                 rel({ name: "pick", version: "1.0.0", seedsN: 9, sizeBytes: 800 }) ])
-        compare(logic.sortRows(all, "newest", cmp, 2, 100).map(function (r) { return r.name }), ["pick", "new", "crack"])
-        compare(logic.sortRows(all, "size_asc", cmp, 2, 100).map(function (r) { return r.name }), ["pick", "new", "crack"])
     }
 
-    function test_whatIsNotTheGameGoesLastAndSaysWhy() {
-        var tr = function (k) { return k }
-        var rows = logic.tagged([ rel({ name: "ost", notGame: "extra", seedsN: 900 }),
-                                  rel({ name: "nsp", notGame: "console", seedsN: 800 }),
-                                  rel({ name: "Game", fullName: "Game, v1.3B + Bonus OST", notGame: "", seedsN: 5 }) ])
-        compare(logic.sortRows(rows, "seeds", null, -1, 0).map(function (r) { return r.name }), ["Game", "ost", "nsp"])
-        compare(logic.gameGlance(rows[0], {}, tr).tag, "find_not_the_game")
-        compare(logic.gameGlance(rows[1], { best: true }, tr).tag, "find_not_for_pc")
-        verify(logic.gameGlance(rows[1], {}, tr).warn)
-        compare(logic.gameGlance(rows[2], { best: true }, tr).tag, "find_best_pick")
-        compare(logic.gameGlance(rows[2], {}, tr).name, "Game, v1.3B + Bonus OST")
+    function cmpVersion(a, b) { return a === b ? 0 : (a > b ? 1 : -1) }
+    function split(rows, more) {
+        var o = { order: rows.map(function (r) { return r._idx }), floor: 10, onlyKnown: true, fits: false, free: -1,
+                  key: "recommended", compare: cmpVersion, known: function (g) { return g === "FitGirl" || g === "DODI" } }
+        for (var k in more || {}) o[k] = more[k]
+        var g = logic.gameSplit(rows, o)
+        var names = function (l) { return l.map(function (r) { return r.name }) }
+        return { pick: g.pick ? g.pick.name : "", newer: g.newer ? g.newer.name : "", others: names(g.others),
+                 hidden: names(g.hidden), hasOthers: g.hasOthers }
+    }
+
+    function test_aGameHasOnePickAndHidesWhatNobodyShares() {
+        var rows = logic.tagged([ rel({ name: "stranger", version: "2.0", seedsN: 40, live: 40 }),
+                                  rel({ name: "own", releaseGroup: "FitGirl", version: "1.3B", live: 197 }),
+                                  rel({ name: "dodi", releaseGroup: "DODI", live: 13, sizeBytes: 90 }),
+                                  rel({ name: "fake", releaseGroup: "FitGirl", version: "9", seedsN: 6000, live: 0 }),
+                                  rel({ name: "crack", live: 50, sizeBytes: 1 }),
+                                  rel({ name: "ost", notGame: "extra", live: 50 }) ])
+        compare(split(rows), { pick: "own", newer: "stranger", others: ["dodi"], hidden: ["fake", "crack", "ost"], hasOthers: true })
+        compare(split(rows, { onlyKnown: false }).others, ["stranger", "dodi"])
+        compare(split(rows, { onlyKnown: false, order: [2, 1, 0] }).others, ["own", "stranger"])
+        compare(split(rows, { fits: true, free: 50 }).others, [])
+        // no known group with anyone on it: nothing recommended, everything shown
+        var none = split([rows[0], rows[3]])
+        compare([none.pick, none.others, none.hasOthers], ["", ["stranger"], false])
+        // the only known one names another game: not a pick
+        compare(split([rows[1]], { order: [] }).pick, "")
+        // nobody asked the trackers: what a site says stands, and nothing is hidden for it
+        compare(split(logic.tagged([ rel({ name: "a", releaseGroup: "DODI", seedsN: 0 }) ])).pick, "a")
+        // a build number is not a newer version
+        compare(split(logic.tagged([ rel({ name: "a", releaseGroup: "DODI", version: "1.4" }),
+                                     rel({ name: "b", version: "1703" }) ])).newer, "")
+    }
+
+    function test_thePickSaysWhy() {
+        function tr(k) { return k }
+        var own = rel({ releaseGroup: "FitGirl", version: "1.3B", official: true, live: 197 })
+        function why(r, newer) { return logic.pickGlance(r, newer, tr).why.map(function (w) { return (w.good ? "+" : "-") + w.text }) }
+        compare(why(own, null), ["+find_why_official", "+find_why_newest", "+find_why_checked"])
+        compare(why(own, rel({ version: "2" }))[1], "-find_why_newer")
+        compare(why(rel({ releaseGroup: "DODI", live: 2 }), null), ["+find_why_known", "-find_note_no_version", "-find_why_few"])
+        var silent = logic.pickGlance(rel({ releaseGroup: "DODI", seedsN: 9 }), null, tr)
+        compare([silent.checked, silent.why[2].text], [false, "find_why_unchecked"])
+    }
+
+    function test_theOthersSayHowTheyDiffer() {
+        function tr(k) { return k }
+        var pick = rel({ version: "1.3" })
+        function note(o) { return logic.versionNote(rel(o), pick, cmpVersion, tr) }
+        compare(note({}), "find_note_no_version")
+        compare(note({ version: "1.4" }), "find_note_newer")
+        compare(note({ version: "1.3" }), "find_note_same")
+        compare(note({ version: "1.0" }), "find_note_older")
+        compare(note({ version: "1.0", uploadDate: "2022-10-23" }), "find_note_older_year")
+        compare(note({ version: "1.0", fullName: "Game + Switch Emulators" }), "find_note_emulator")
+        compare(note({ version: "1703" }), "")
+        compare(logic.gameGlance(rel({ version: "1.4" }), { pick: pick, compare: cmpVersion }, tr).more, "find_note_newer")
+        compare(logic.gameGlance(rel({ notGame: "extra" }), {}, tr).tag, "find_not_the_game")
+        compare(logic.gameGlance(rel({ notGame: "console" }), {}, tr).tag, "find_not_for_pc")
+        verify(logic.gameGlance(rel({ notGame: "console" }), {}, tr).warn)
+        compare(logic.gameGlance(rel({ name: "x", fullName: "Game, v1.3B" }), {}, tr).name, "Game, v1.3B")
     }
 
     function test_filtersNarrowWhatTheListShows() {
@@ -79,22 +123,6 @@ TestCase {
         var c = logic.qualityCounts([ rel({ quality: "1080p" }), rel({ quality: "4K" }),
                                       rel({ quality: "1080p" }), rel({ quality: "" }) ])
         compare(c, [ { value: "", count: 4 }, { value: "4K", count: 1 }, { value: "1080p", count: 2 } ])
-    }
-
-    // A game's chips are its release groups: known ones first, the unnamed last.
-    function test_groupChipsCountWhoMadeEachRelease() {
-        var rows = [rel({ name: "a", releaseGroup: "RUNE" }), rel({ name: "b", releaseGroup: "KaOs" }),
-                    rel({ name: "c", releaseGroup: "FitGirl" }), rel({ name: "d", releaseGroup: "FitGirl" }),
-                    rel({ name: "e" })]
-        function known(g) { return g === "FitGirl" || g === "RUNE" }
-        var chips = logic.groupCounts(rows, known, "Other")
-        compare(chips.map(function (c) { return c.value }), ["", "FitGirl", "RUNE", "KaOs", "?"])
-        compare(chips[0].count, 5)
-        compare(chips[1].count, 2)
-        compare(chips[4].label, "Other")
-        var picked = logic.applyFilters(rows, { quality: "FitGirl", isGame: true }).map(function (r) { return r.name })
-        compare(picked, ["c", "d"])
-        compare(logic.applyFilters(rows, { quality: "?", isGame: true }).length, 1)
     }
 
     function test_metaLineNamesSourceAndLanguage() {
@@ -269,11 +297,8 @@ TestCase {
     }
 
     function test_bigLabelAndPreference() {
-        compare(logic.bigLabel(rel({ quality: "4K" }), false), "4K")
-        compare(logic.bigLabel(rel({ quality: "1080p", source: "CAM" }), false), "CAM")
-        // A game's pill is who released it; the version moved to the meta line.
-        compare(logic.bigLabel(rel({ version: "1.0.3", releaseGroup: "FitGirl" }), true), "FitGirl")
-        compare(logic.bigLabel(rel({ version: "1.0.3" }), true), "?")
+        compare(logic.bigLabel(rel({ quality: "4K" })), "4K")
+        compare(logic.bigLabel(rel({ quality: "1080p", source: "CAM" })), "CAM")
         compare(logic.preferredQuality(3), "4K")
         compare(logic.preferredQuality(0), "1080p")
     }

@@ -26,35 +26,10 @@ QtObject {
 
     function isCam(r) { return (r.source || "") === "CAM" }
 
-    // The pill at the head of a row. For a game it is who released it, the
-    // thing people choose a game torrent by; "?" when the name doesn't say.
-    function bigLabel(r, isGame) {
-        if (isGame) return groupKey(r)
+    // The pill at the head of a row.
+    function bigLabel(r) {
         if (isCam(r)) return "CAM"
         return r.quality || "—"
-    }
-    function groupKey(r) { return (r.releaseGroup || "").length > 0 ? r.releaseGroup : "?" }
-
-    // The group chips: every group present with its count, the ones people
-    // know first (most releases first), then the rest, then the unnamed ones.
-    // known: the bridge's isKnownGroup, passed in so this stays plain JS.
-    function groupCounts(rows, known, unknownLabel) {
-        var counts = ({})
-        for (var i = 0; i < rows.length; i++) {
-            var g = groupKey(rows[i])
-            counts[g] = (counts[g] || 0) + 1
-        }
-        var named = Object.keys(counts).filter(function (g) { return g !== "?" })
-        named.sort(function (a, b) {
-            var ka = known(a) ? 0 : 1, kb = known(b) ? 0 : 1
-            if (ka !== kb) return ka - kb
-            if (counts[a] !== counts[b]) return counts[b] - counts[a]
-            return a.localeCompare(b)
-        })
-        var out = [{ value: "", count: rows.length }]
-        for (var j = 0; j < named.length; j++) out.push({ value: named[j], count: counts[named[j]] })
-        if (counts["?"]) out.push({ value: "?", label: unknownLabel, count: counts["?"] })
-        return out
     }
 
     function tagged(results) {
@@ -221,19 +196,81 @@ QtObject {
     }
 
     // A game's release in the same row: who made it where a film says its
-    // resolution, that being what a game torrent is chosen by.
+    // resolution, that being what a game torrent is chosen by. pick: the release
+    // the page recommends, which this one says how it differs from.
     function gameGlance(r, o, tr) {
-        var seeds = r.seedsN || 0
         var version = (r.version || "").length > 0 ? "v" + r.version : ""
-        var other = r.notGame === "console" ? tr("find_not_for_pc") : r.notGame === "extra" ? tr("find_not_the_game") : ""
-        var tag = other.length > 0 ? other : o.small ? tr("find_too_small") : (r.trustWhy || "").length > 0 ? tr(r.trustWhy)
-                : o.best ? tr("find_best_pick") : ""
-        var more = metaLine(r, tr, "")
+        var tag = r.notGame === "console" ? tr("find_not_for_pc") : r.notGame === "extra" ? tr("find_not_the_game")
+                : o.small ? tr("find_too_small") : (r.trustWhy || "").length > 0 ? tr(r.trustWhy) : ""
+        var more = [o.pick && tag.length === 0 ? versionNote(r, o.pick, o.compare, tr) : "", metaLine(r, tr, "")]
+                       .filter(function (s) { return s.length > 0 }).join("  ·  ")
         var name = r.fullName || r.name || ""
         return { quality: r.releaseGroup || "", kind: version, name: name,
-                 seeds: seeds, seedsText: seedsText(r, tr), size: r.sizeStr || "", more: more,
-                 tag: tag, warn: tag.length > 0 && (other.length > 0 || o.small || (r.trustWhy || "").length > 0),
+                 seeds: r.seedsN || 0, seedsText: seedsText(r, tr), size: r.sizeStr || "", more: more,
+                 tag: tag, warn: tag.length > 0,
                  full: [name, [version, more].filter(function (s) { return s.length > 0 }).join("  ·  ")].join("\n") }
+    }
+
+    // A version two releases can be compared by. "1703" is somebody's build
+    // number, and would beat every 1.4.
+    function plainVersion(r) { return /^\d{4,}$/.test(r.version || "") ? "" : (r.version || "") }
+
+    function versionNote(r, pick, compare, tr) {
+        if (/\bemulators?\b/i.test(r.fullName || r.name || "")) return tr("find_note_emulator")
+        if ((r.version || "").length === 0) return tr("find_note_no_version")
+        var mine = plainVersion(r), its = plainVersion(pick)
+        if (mine.length === 0 || its.length === 0) return ""
+        var c = compare(mine, its)
+        if (c > 0) return tr("find_note_newer")
+        if (c === 0) return tr("find_note_same")
+        var year = String(r.uploadDate || "").substring(0, 4)
+        return year.length === 4 ? tr("find_note_older_year").arg(year) : tr("find_note_older")
+    }
+
+    // Nobody shares it: the trackers just said so, or, unasked, it never opened here.
+    function nobodyShares(r) { return r.live !== undefined ? r.live === 0 : r.deadBefore === true }
+
+    // A game's list in the parts its page shows: the release to take, the
+    // others, and what nobody should.
+    // o: { order (bridge.gameOrder), floor, known, onlyKnown, fits, free, key, compare }
+    function gameSplit(rows, o) {
+        var place = ({}), i
+        for (i = 0; i < o.order.length; i++) place[o.order[i]] = i
+        var rank = function (r) { return place[r._idx] === undefined ? o.order.length + r._idx : place[r._idx] }
+        var hidden = [], fair = []
+        for (i = 0; i < rows.length; i++) {
+            var r = rows[i]
+            if (o.fits && o.free >= 0 && (r.sizeBytes || 0) > o.free) continue
+            if (tooSmall(r, o.floor) || (r.notGame || "").length > 0 || nobodyShares(r)) hidden.push(r)
+            else fair.push(r)
+        }
+        fair.sort(function (a, b) { return rank(a) - rank(b) })
+        var trusted = fair.filter(function (r) { return o.known(r.releaseGroup || "") })
+        // a row out of the order names some other game
+        var pick = trusted.length > 0 && place[trusted[0]._idx] !== undefined ? trusted[0] : null
+        var others = (o.onlyKnown && trusted.length > 0 ? trusted : fair).filter(function (r) { return r !== pick })
+        var newer = null
+        if (pick && plainVersion(pick).length > 0)
+            for (i = 0; i < fair.length; i++)
+                if (place[fair[i]._idx] !== undefined && plainVersion(fair[i]).length > 0
+                    && o.compare(plainVersion(fair[i]), plainVersion(newer || pick)) > 0) newer = fair[i]
+        return { pick: pick, newer: newer, hidden: hidden, hasOthers: trusted.length > 0 && trusted.length < fair.length,
+                 others: o.key === "recommended" ? others : sortRows(others, o.key, o.compare, -1) }
+    }
+
+    // The recommended release and why, one reason a line.
+    function pickGlance(r, newer, tr) {
+        var checked = r.live !== undefined
+        var why = [{ good: true, text: r.official === true ? tr("find_why_official") : tr("find_why_known").arg(r.releaseGroup) }]
+        if ((r.version || "").length === 0) why.push({ good: false, text: tr("find_note_no_version") })
+        else if (newer) why.push({ good: false, text: tr("find_why_newer").arg(newer.releaseGroup || newer.provider || "?").arg(newer.version) })
+        else if (plainVersion(r).length > 0) why.push({ good: true, text: tr("find_why_newest") })
+        if (!checked) why.push({ good: false, text: tr("find_why_unchecked") })
+        else why.push(r.live < 5 ? { good: false, text: tr("find_why_few") } : { good: true, text: tr("find_why_checked") })
+        return { title: (r.version || "").length > 0 ? tr("find_pick_title").arg(r.releaseGroup).arg(r.version) : r.releaseGroup,
+                 checked: checked, size: r.sizeStr || "", name: r.fullName || r.name || "", why: why,
+                 people: !checked ? ((r.seedsN || 0) > 0 ? seedsText(r, tr) : "")
+                         : r.live === 1 ? tr("find_people_1") : tr("find_people").arg(r.live) }
     }
 
     // What an addon's empty list says.
@@ -266,17 +303,9 @@ QtObject {
         return { text: tr("find_rel_no_sign").arg(lang), tone: "none" }
     }
 
-    // floor: sizes under it are not the game itself (bridge.gameSizeFloor);
-    // those, and what is not the game for a PC, go last whatever the order asked for.
+    // floor: sizes under it are not the game itself (bridge.gameSizeFloor)
     function tooSmall(r, floor) { return (r.sizeBytes || 0) > 0 && r.sizeBytes < (floor || 0) }
-    function sortRows(rows, key, compareVersions, bestIdx, floor) {
-        if (floor >= 0) {
-            var aside = function (r) { return tooSmall(r, floor) || (r.notGame || "").length > 0 }
-            var last = rows.filter(aside)
-            if (last.length > 0)
-                return sortRows(rows.filter(function (r) { return !aside(r) }), key, compareVersions, bestIdx)
-                       .concat(sortRows(last, key, compareVersions, bestIdx))
-        }
+    function sortRows(rows, key, compareVersions, bestIdx) {
         var out = rows.slice()
         if (!key) return out
         if (key === "recommended")
@@ -303,8 +332,7 @@ QtObject {
     // f: { quality, hideCam, onlyDub, fits, free } — free < 0 when unknown.
     function applyFilters(rows, f) {
         return rows.filter(function (r) {
-            // For a game the chips are release groups, for the rest qualities.
-            if (f.quality && (f.isGame ? groupKey(r) : r.quality) !== f.quality) return false
+            if (f.quality && r.quality !== f.quality) return false
             if (f.hideCam && isCam(r)) return false
             if (f.onlyDub && r.audioMode !== "dub") return false
             if (f.fits && f.free >= 0 && (r.sizeBytes || 0) > f.free) return false

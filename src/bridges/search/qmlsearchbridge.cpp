@@ -202,6 +202,8 @@ void QmlSearchBridge::rawAggregateSearch(const QString &q, int categoryCode)
 {
     AddonManager::instance().dropSearches();
     m_heard.clear();
+    ++m_seedEnrichGen;
+    setCheckingSeeds(false);
     m_results.clear();
     m_resultMagnets.clear();
     m_resultTitles.clear();
@@ -307,6 +309,7 @@ bool QmlSearchBridge::singleTitleView() const { return m_titleSources || m_mode 
 bool QmlSearchBridge::searching() const { return m_searching; }
 QString QmlSearchBridge::statusText() const { return m_status; }
 
+void QmlSearchBridge::setCheckingSeeds(bool on) { if (m_checkingSeeds == on) return; m_checkingSeeds = on; emit checkingSeedsChanged(); }
 void QmlSearchBridge::setSearching(bool on) { if (m_searching == on) return; m_searching = on; emit searchingChanged(); }
 void QmlSearchBridge::setStatus(const QString &s) { if (m_status == s) return; m_status = s; emit statusChanged(); }
 void QmlSearchBridge::setMode(const QString &m) { if (m_mode == m) return; m_mode = m; emit modeChanged(); }

@@ -24,23 +24,36 @@ ColumnLayout {
     property bool hideCam: true
     property bool onlyDub: false
     property bool fits: false
-    function reset() { quality = ""; hideCam = true; onlyDub = false; fits = false }
+    property bool onlyKnown: true      // a game's: only groups people know
+    property bool showHidden: false
+    function reset() { quality = ""; hideCam = true; onlyDub = false; fits = false; onlyKnown = true }
 
     // The language dubs are looked for in, "" when that is no question here.
     readonly property string dubTag: !isGame && sv.api ? (sv.api.dubTag || "") : ""
 
     spacing: 0
 
-    readonly property var shown: logic.sortRows(
-        logic.applyFilters(rows, { quality: quality, isGame: isGame, hideCam: hideCam, onlyDub: onlyDub,
-                                   fits: fits, free: sv.saveFree }),
-        sortKey, sv.api ? function (a, b) { return sv.api.compareBuildVersions(a, b) } : null, bestIdx, floor)
+    // results is read so the order follows a new batch of releases
+    readonly property var game: isGame && sv.api && sv.results.length >= 0
+        ? logic.gameSplit(rows, { order: sv.api.gameOrder(), floor: floor, known: knownGroup, onlyKnown: onlyKnown,
+                                  fits: fits, free: sv.saveFree, key: sortKey, compare: compareVersions }) : null
+    // nothing is recommended before everyone answered and the seeds were counted
+    readonly property bool looking: !!sv.api && (sv.api.searching === true || sv.api.checkingSeeds === true)
+    readonly property var pick: game && !looking ? game.pick : null
+    function showTop() { view.contentY = view.originY - view.topMargin }
+    readonly property var lead: pick ? pick : shown.length > 0 ? shown[0] : null
+
+    readonly property var shown: game ? (game.pick && looking ? [game.pick] : []).concat(game.others)
+        : logic.sortRows(logic.applyFilters(rows, { quality: quality, hideCam: hideCam, onlyDub: onlyDub,
+                                                    fits: fits, free: sv.saveFree }),
+                         sortKey, sv.api ? compareVersions : null, bestIdx)
     readonly property real floor: isGame && sv.api
         ? sv.api.gameSizeFloor(rows.map(function (r) { return r.sizeBytes || 0 })) : 0
     // results is read so the pick follows a new batch of releases
-    readonly property int bestIdx: sv.api && sv.results.length >= 0 ? sv.api.bestResultIndex() : -1
+    readonly property int bestIdx: !isGame && sv.api && sv.results.length >= 0 ? sv.api.bestResultIndex() : -1
 
     function tr(k) { return i18n.t(k) }
+    function compareVersions(a, b) { return sv.api.compareBuildVersions(a, b) }
     function knownGroup(g) { return !!sv.api && sv.api.isKnownGroup(g) }
 
     StageFilterBar {
@@ -48,12 +61,11 @@ ColumnLayout {
         Layout.leftMargin: 8
         Layout.rightMargin: 8
         Layout.bottomMargin: 10
-        // A game's releases are told apart by who made them, not by a resolution:
-        // a dozen names, so a menu and not a strip that runs out of the window.
-        asMenu: list.isGame
-        qualities: list.isGame
-                   ? list.logic.groupCounts(list.rows, list.knownGroup, (i18n.language, i18n.t("find_group_unknown")))
-                   : list.logic.qualityCounts(list.rows)
+        // a game's releases are told apart by who made them, not by a resolution
+        qualities: list.isGame ? [] : list.logic.qualityCounts(list.rows)
+        showKnown: list.game !== null && list.game.hasOthers
+        onlyKnown: list.onlyKnown
+        onKnownToggled: list.onlyKnown = !list.onlyKnown
         quality: list.quality
         showCam: list.logic.hasCam(list.rows)
         hideCam: list.hideCam
@@ -96,6 +108,7 @@ ColumnLayout {
 
     ListView {
         id: view
+        objectName: "releaseView"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
@@ -103,13 +116,15 @@ ColumnLayout {
         topMargin: 6
         bottomMargin: 20
         boundsBehavior: Flickable.StopAtBounds
-        model: list.shown
+        model: !list.game || list.game.hidden.length === 0 ? list.shown
+               : list.shown.concat([{ mark: true }], list.showHidden ? list.game.hidden : [])
+        header: list.isGame ? gameHead : null
         WheelScroller { flick: view }
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 40
-            visible: view.count === 0
+            visible: list.shown.length === 0 && list.pick === null && (!list.isGame || list.rows.length === 0 || list.fits)
             horizontalAlignment: Text.AlignHCenter
             text: list.sv.api && list.sv.api.searching
                   ? (i18n.language, i18n.t("search_searching2"))
@@ -130,17 +145,82 @@ ColumnLayout {
 
     Component {
         id: gameRow
-        AddonStreamRow {
+        Loader {
+            id: cell
             required property var modelData
             width: ListView.view.width
-            leadWidth: 96
-            leadSize: 14
-            said: (i18n.language, list.logic.gameGlance(modelData, {
-                      best: modelData._idx === list.bestIdx, small: list.logic.tooSmall(modelData, list.floor) }, list.tr))
-            added: list.sv.wasAdded(modelData)
-            canWatch: false
-            onAddRequested: if (list.sv.api) list.sv.api.activateResult(modelData._idx)
-            onOpenRequested: list.sv.openDetail(modelData)
+            sourceComponent: modelData.mark === true ? hiddenLine : oneGame
+            Component {
+                id: oneGame
+                AddonStreamRow {
+                    leadWidth: 96
+                    leadSize: 14
+                    said: (i18n.language, list.logic.gameGlance(cell.modelData, {
+                              pick: list.pick, compare: list.compareVersions,
+                              small: list.logic.tooSmall(cell.modelData, list.floor) }, list.tr))
+                    added: list.sv.wasAdded(cell.modelData)
+                    canWatch: false
+                    onAddRequested: if (list.sv.api) list.sv.api.activateResult(cell.modelData._idx)
+                    onOpenRequested: list.sv.openDetail(cell.modelData)
+                }
+            }
+            Component {
+                id: hiddenLine
+                Item {
+                    objectName: "hiddenLine"
+                    implicitHeight: hiddenText.implicitHeight + 24
+                    IconImg {
+                        x: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        rotation: list.showHidden ? 0 : -90
+                        src: "qrc:/icons/chevron.svg"; tint: Theme.stageMuted; s: 12
+                    }
+                    Text {
+                        id: hiddenText
+                        x: 28
+                        width: parent.width - 36
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: (i18n.language, i18n.t("find_hidden")).arg(list.game ? list.game.hidden.length : 0)
+                        wrapMode: Text.WordWrap
+                        color: hiddenMa.containsMouse ? Theme.stageT1 : Theme.stageMuted
+                        font.pixelSize: 12
+                        font.family: Theme.fontSans
+                    }
+                    MouseArea {
+                        id: hiddenMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: list.showHidden = !list.showHidden
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: gameHead
+        Column {
+            width: ListView.view.width
+            // the list keeps its place when the card grows, which cut the card's top off
+            onHeightChanged: if (view.contentY < 0) Qt.callLater(list.showTop)
+            SearchGamePick {
+                width: parent.width
+                said: list.pick ? (i18n.language, list.logic.pickGlance(list.pick, list.game.newer, list.tr)) : null
+                notice: list.rows.length === 0 ? ""
+                        : (i18n.language, i18n.t(list.looking ? "find_pick_looking" : "find_pick_none"))
+                added: list.pick !== null && list.sv.wasAdded(list.pick)
+                onAddRequested: list.sv.api.activateResult(list.pick._idx)
+                onOpenRequested: list.sv.openDetail(list.pick)
+            }
+            Text {
+                visible: list.pick !== null && list.shown.length > 0
+                x: 8
+                height: implicitHeight + 8
+                text: (i18n.language, i18n.t("find_other_options"))
+                color: Theme.stageMuted
+                font.pixelSize: 12; font.weight: Font.DemiBold
+                font.family: Theme.fontSans
+            }
         }
     }
     Component {
@@ -151,7 +231,7 @@ ColumnLayout {
             width: ListView.view.width
             dubText: dub && dub.tone !== "none" ? dub.text : ""
             dubTone: dub ? dub.tone : ""
-            pill: list.logic.bigLabel(modelData, false)
+            pill: list.logic.bigLabel(modelData)
             pillWidth: 56
             pillTone: list.logic.isCam(modelData) ? "cam" : (modelData.quality === "4K" ? "hi" : "")
             raw: modelData.name || ""

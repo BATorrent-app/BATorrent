@@ -52,6 +52,14 @@
 #include "webui/streamserver.h"
 #include <QNetworkProxy>
 #include <QTcpSocket>
+#include <QTcpServer>
+#include <QUdpSocket>
+#include <QNetworkDatagram>
+#include <QScopeGuard>
+#include <QTest>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include "httptestserver.h"
 #include "bridges/qmlupdaterbridge.h"
 #include "services/downloads/httpdownloadmanager.h"
@@ -167,6 +175,7 @@ static QApplication &app()
         auto *inst = new QApplication(s_argc, s_argv);
         // "all" searches also query the torrent providers over the network.
         nointernet::install();
+        QmlSearchBridge::gameNet() = {};   // UDP goes around the proxy
         return inst;
     }();
     return *a;
@@ -1588,6 +1597,105 @@ TEST_CASE("Search bridge: a game's edition page finds the game and not the fakes
     CHECK(seedsOf(more.infoHash) == 288);
     emit AddonManager::instance().torrentSearchResults({ result(goty + "by Someone", 16, 3, qint64(16) << 30) });
     CHECK(seedsOf(more.infoHash) == 288);
+}
+
+// Persona 5 Royal's page: a torrent the site calls 6000 seeds has nobody, and the
+// one from FitGirl's own site is known by its hash. Both are asked before the
+// page recommends anything.
+TEST_CASE("Search bridge: a game's seeds are counted and FitGirl's own torrent is known", "[bridge][search]")
+{
+    app();
+    const QString own = QString(40, QLatin1Char('a')), fake = QString(40, QLatin1Char('b')), old = QString(40, QLatin1Char('c'));
+
+    // The suite's proxy cannot carry UDP, not even to this machine.
+    struct Udp : QNetworkProxyFactory {
+        QList<QNetworkProxy> queryProxy(const QNetworkProxyQuery &q) override
+        {
+            return { q.queryType() == QNetworkProxyQuery::UdpSocket ? QNetworkProxy(QNetworkProxy::NoProxy)
+                                                                    : QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", 1) };
+        }
+    };
+    QNetworkProxyFactory::setApplicationProxyFactory(new Udp);
+    const auto restore = qScopeGuard([] { QmlSearchBridge::gameNet() = {}; nointernet::install(); });
+
+    // a tracker (BEP 15) with 197 on hers and nobody on the rest
+    QUdpSocket tracker;
+    REQUIRE(tracker.bind(QHostAddress::LocalHost, 0));
+    QObject::connect(&tracker, &QUdpSocket::readyRead, &tracker, [&] {
+        while (tracker.hasPendingDatagrams()) {
+            const QNetworkDatagram d = tracker.receiveDatagram();
+            const QByteArray q = d.data();
+            QByteArray a = q.mid(8, 8);   // action, transaction
+            if (q.size() == 16) a += QByteArray(8, 'x');
+            else for (int i = 16; i + 20 <= q.size(); i += 20) {
+                const int seeds = q.mid(i, 20).toHex() == own.toLatin1() ? 197 : 0;
+                a += QByteArray(3, '\0') + char(seeds) + QByteArray(8, '\0');
+            }
+            tracker.writeDatagram(d.makeReply(a));
+        }
+    });
+    QTcpServer site;
+    REQUIRE(site.listen(QHostAddress::LocalHost));
+    QString asked;
+    QObject::connect(&site, &QTcpServer::newConnection, &site, [&] {
+        QTcpSocket *s = site.nextPendingConnection();
+        QObject::connect(s, &QTcpSocket::readyRead, s, [&asked, s, own, old] {
+            asked = QString::fromLatin1(s->readAll().split(' ').value(1));
+            const auto post = [](const QString &title, const QString &date, const QString &hash) {
+                return QJsonObject{ { "date", date }, { "title", QJsonObject{ { "rendered", title } } },
+                                    { "content", QJsonObject{ { "rendered", "Repack Size: from 16 GB <a href=\"magnet:?xt=urn:btih:" + hash + "\">" } } } };
+            };
+            const QByteArray body = QJsonDocument(QJsonArray{ post("Mask Heist 5 Royal, v1.3B", "2025-12-20", own),
+                                                              post("Mask Heist 5 Royal, v1.0.0", "2022-10-23", old),
+                                                              post("Another Thing", "2026-01-01", QString(40, 'd')) }).toJson();
+            s->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+            s->disconnectFromHost();
+        });
+    });
+    QmlSearchBridge::gameNet() = { QStringLiteral("http://127.0.0.1:%1").arg(site.serverPort()),
+                                   { QStringLiteral("127.0.0.1:%1").arg(tracker.localPort()) } };
+
+    SessionManager session;
+    QmlSearchBridge bridge(&session);
+    bridge.openTitle({ { "title", "Mask Heist 5 Royal" }, { "type", "game" } });
+    const auto said = [](const QString &name, const QString &hash, int seeds) {
+        TorrentSearchResult t;
+        t.name = name; t.infoHash = hash; t.magnet = "magnet:?xt=urn:btih:" + hash;
+        t.seeders = seeds; t.size = qint64(19) << 30;
+        return t;
+    };
+    emit AddonManager::instance().torrentSearchResults({ said("Mask Heist 5 Royal v9.9 [FitGirl]", fake, 6000),
+                                                         said("Mask Heist 5 Royal", own, 3) });
+    auto unsized = said("Mask Heist 5 Royal by Someone", old, 3);
+    unsized.size = 0;
+    emit AddonManager::instance().torrentSearchResults({ unsized });
+    const auto row = [&](const QString &hash) {
+        for (const QVariant &v : bridge.results())
+            if (v.toMap().value("coverHash").toString() == hash) return v.toMap();
+        return QVariantMap();
+    };
+    REQUIRE(QTest::qWaitFor([&] { return row(own).contains("live"); }, 45000));
+    CHECK(asked.contains("search=Mask"));
+    CHECK(row(own).value("live").toInt() == 197);
+    CHECK(row(own).value("seedsN").toInt() == 197);
+    CHECK(row(own).value("official").toBool());
+    CHECK(row(own).value("version").toString() == "1.3B");
+    CHECK(row(own).value("sizeBytes").toLongLong() == qint64(19) << 30);   // the torrent's, not the post's "from 16 GB"
+    CHECK(row(fake).value("seedsN").toInt() == 0);                         // whatever the site said
+    CHECK(row(old).value("uploadDate").toString() == "2022-10-23");
+    CHECK(row(old).value("sizeStr").toString() == "16 GB");                // no indexer said it, the site does
+    CHECK(row(QString(40, 'd')).isEmpty());
+    CHECK_FALSE(bridge.checkingSeeds());
+    const QVariantMap best = bridge.results().at(bridge.bestResultIndex()).toMap();
+    CHECK(best.value("coverHash").toString() == own);
+    CHECK(bridge.results().at(bridge.gameOrder().first().toInt()).toMap().value("coverHash").toString() == own);
+
+    // a site that answers late does not raise what was counted
+    emit AddonManager::instance().torrentSearchResults({ said("Mask Heist 5 Royal", fake, 9000) });
+    CHECK(row(fake).value("seedsN").toInt() == 0);
+    // nor does another name for the torrent take its version away
+    emit AddonManager::instance().torrentSearchResults({ said("Mask Heist 5 Royal MULTI Dual Audio", own, 3) });
+    CHECK(row(own).value("version").toString() == "1.3B");
 }
 
 TEST_CASE("Search util: huntTitles adds the names not searched yet", "[bridge][search]")

@@ -62,7 +62,9 @@ GameReleasePick::Candidate gameCandFromRow(const QVariantMap &m, bool hasUri)
              hasUri,
              ReleaseGroup::isKnown(m.value(QStringLiteral("releaseGroup")).toString()),
              m.value(QStringLiteral("sizeBytes")).toLongLong(),
-             !m.value(QStringLiteral("notGame")).toString().isEmpty() };
+             !m.value(QStringLiteral("notGame")).toString().isEmpty(),
+             m.value(QStringLiteral("live"), m.value(QStringLiteral("deadBefore")).toBool() ? 0 : -1).toInt(),
+             m.value(QStringLiteral("official")).toBool() };
 }
 
 QVariantMap titleRowFromWork(const QVariantMap &w)

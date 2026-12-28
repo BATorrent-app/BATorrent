@@ -69,16 +69,43 @@ int QmlSearchBridge::relevanceMulti(const QString &name, const QVariantList &set
     return SearchRanker::bestRelevance(name, ws);
 }
 
+QList<GameReleasePick::Candidate> QmlSearchBridge::gameCandidates() const
+{
+    QStringList words;
+    for (const QVariant &set : queryWordSets()) words << set.toStringList();
+    QList<GameReleasePick::Candidate> cands;
+    cands.reserve(m_results.size());
+    for (int i = 0; i < m_results.size(); ++i) {
+        const bool hasUri = (i < m_resultMagnets.size() && !m_resultMagnets[i].isEmpty())
+                         || (i < m_resultHttp.size() && !m_resultHttp[i].isEmpty());
+        const QVariantMap row = m_results[i].toMap();
+        GameReleasePick::Candidate c = SearchBridgeUtil::gameCandFromRow(row, hasUri);
+        const QString full = row.value(QStringLiteral("fullName")).toString();
+        c.otherName = GameReleasePick::namesAnother(full.isEmpty() ? row.value(QStringLiteral("name")).toString() : full, words);
+        cands.append(c);
+    }
+    return cands;
+}
+
+QVariantList QmlSearchBridge::gameOrder() const
+{
+    const QList<GameReleasePick::Candidate> cands = gameCandidates();
+    const QVariantList sets = queryWordSets();
+    QList<int> idx;
+    for (int i = 0; i < cands.size(); ++i)
+        if (!cands[i].otherName && relevanceMulti(m_results[i].toMap().value(QStringLiteral("name")).toString(), sets) >= 100) idx << i;
+    std::stable_sort(idx.begin(), idx.end(), [&cands](int a, int b) {
+        return GameReleasePick::compareCandidates(cands[a], cands[b]) > 0;
+    });
+    QVariantList out;
+    for (int i : idx) out << i;
+    return out;
+}
+
 int QmlSearchBridge::pickBestResult() const
 {
     if (m_isGameSearch || m_workType == QLatin1String("game")) {
-        QList<GameReleasePick::Candidate> cands;
-        cands.reserve(m_results.size());
-        for (int i = 0; i < m_results.size(); ++i) {
-            const bool hasUri = (i < m_resultMagnets.size() && !m_resultMagnets[i].isEmpty())
-                             || (i < m_resultHttp.size() && !m_resultHttp[i].isEmpty());
-            cands.append(SearchBridgeUtil::gameCandFromRow(m_results[i].toMap(), hasUri));
-        }
+        const QList<GameReleasePick::Candidate> cands = gameCandidates();
         // The page only lists what names the whole title: last year's game, with
         // a known group and a higher version, is no pick for this one.
         const QVariantList sets = queryWordSets();

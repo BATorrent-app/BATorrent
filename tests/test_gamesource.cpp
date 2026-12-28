@@ -130,3 +130,20 @@ TEST_CASE("search ignores the punctuation a catalog leaves out", "[gamesource]")
     CHECK(gsm.search("Marksman Knight: Silkbell").size() == 2);
     CHECK(gsm.search("marksmans knight silkbell").size() == 1);
 }
+
+TEST_CASE("the repack site's posts give one torrent per hash, with its version and date", "[gamesource]") {
+    const auto found = GameSourceManager::parseRepackPosts(R"([
+        {"date":"2025-12-20T10:00:00","title":{"rendered":"Persona 5 Royal &#8211; v1.3B + Bonus OST"},
+         "content":{"rendered":"<p>Repack Size: <strong>from 16 GB [Selective Download]</strong></p><a href=\"magnet:?xt=urn:btih:59832403AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&#038;dn=p5\">m</a> <a href=\"magnet:?xt=urn:btih:59832403aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\">again</a>"}},
+        {"date":"2022-10-23T10:00:00","title":{"rendered":"Persona 5 Royal"},
+         "content":{"rendered":"Repack Size: 7.6~8.4 GB <a href='magnet:?xt=urn:btih:c1f470ccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'>m</a>"}},
+        {"date":"2026-10-01T10:00:00","title":{"rendered":"Updates Digest"},"content":{"rendered":"none"}}])");
+    REQUIRE(found.size() == 2);
+    CHECK(found[0].title == QStringLiteral("Persona 5 Royal \u2013 v1.3B + Bonus OST [FitGirl Repack]"));
+    CHECK(found[0].cleanTitle == QStringLiteral("Persona 5 Royal"));
+    CHECK(found[0].magnet.endsWith(QStringLiteral("&dn=p5")));
+    CHECK(found[0].fileSize == QStringLiteral("16 GB"));
+    CHECK(found[1].fileSize == QStringLiteral("8.4 GB"));
+    CHECK(found[1].uploadDate.startsWith(QStringLiteral("2022")));
+    CHECK(GameSourceManager::parseRepackPosts("<html>down</html>").isEmpty());
+}

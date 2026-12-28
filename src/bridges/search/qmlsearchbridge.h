@@ -7,6 +7,7 @@
 
 #include "services/discovery/cinemeta.h"
 #include "services/metadata/audiomode.h"
+#include "services/metadata/gamereleasepick.h"
 #include "bridges/bridgecommon.h"
 
 class HttpDownloadManager;
@@ -25,6 +26,8 @@ class QmlSearchBridge : public QObject
     Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY modeChanged) // sources view reachable from a title/catalog
     Q_PROPERTY(bool singleTitleView READ singleTitleView NOTIFY modeChanged) // list is one picked title → drop per-row covers
     Q_PROPERTY(bool searching READ searching NOTIFY searchingChanged)
+    // the trackers are being asked who shares a game's releases
+    Q_PROPERTY(bool checkingSeeds READ checkingSeeds NOTIFY checkingSeedsChanged)
     Q_PROPERTY(QString statusText READ statusText NOTIFY statusChanged)
     // a title search that failed instead of finding nothing: "offline" or "catalog" ("" otherwise)
     Q_PROPERTY(QString failure READ failure NOTIFY statusChanged)
@@ -164,6 +167,12 @@ public:
     Q_INVOKABLE QVariantList queryWordSets() const;                   // one word list per searched title
     Q_INVOKABLE int relevanceMulti(const QString &name, const QVariantList &sets) const;
     Q_INVOKABLE double gameSizeFloor(const QVariantList &sizes) const;   // under it, not the game
+    // The rows of a picked game's list that name it, by index, best first.
+    Q_INVOKABLE QVariantList gameOrder() const;
+    // Where a game's page looks besides the indexers; a test points them at itself.
+    struct GameNet { QString repackSite; QStringList trackers; };
+    static GameNet &gameNet();
+    bool checkingSeeds() const { return m_checkingSeeds; }
     Q_INVOKABLE int bestResultIndex() const { return pickBestResult(); }   // best release in the current list, or -1
     // A group from the known table (FitGirl, RUNE…), not just any name tail.
     Q_INVOKABLE bool isKnownGroup(const QString &group) const;
@@ -213,6 +222,7 @@ signals:
     void resultsChanged();
     void modeChanged();
     void searchingChanged();
+    void checkingSeedsChanged();
     void statusChanged();
     void workChanged();
     void workStillsChanged();
@@ -256,6 +266,14 @@ private:
     void requestCatalogSeedEnrichment();
     // hash → (seeds, leech); a row keeps the higher count. Catalog rows only, unless everyRow.
     void applySeedHits(const QHash<QString, QPair<int, int>> &byHash, bool everyRow = false);
+    // A game's rows: what the trackers count now takes the place of what a site
+    // says. "live" on a row is that count; a row without it was not checked.
+    void checkGameSeeds();
+    void applyLiveSeeds(const QHash<QString, QPair<int, int>> &counted);
+    void setCheckingSeeds(bool on);
+    void askRepackSite(const QString &title);
+    void addRepackPosts(const QList<GameDownload> &posts);
+    QList<GameReleasePick::Candidate> gameCandidates() const;
     static QString infoHashFromMagnet(const QString &magnet);
     static qint64 parseSizeToBytes(const QString &s);
     static QString detectReleaseGroup(const QString &name);
@@ -423,6 +441,7 @@ private:
     QString m_streamHintTitle;          // parent catalog title for a Stremio stream add
     int m_streamHintType = -1;          // its ContentType (Movie/Series) as int
     QVariantList m_catalogResultsSnapshot;
+    bool m_checkingSeeds = false;
     int m_seedEnrichGen = 0;              // invalidate in-flight BitSearch seed lookups
 };
 

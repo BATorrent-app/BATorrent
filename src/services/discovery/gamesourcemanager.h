@@ -55,6 +55,11 @@ public:
     // Strip repacker / version / language tags so the title matches IGDB.
     static QString cleanGameTitle(const QString &title);
 
+    // The torrents in a page of FitGirl's site posts (WordPress's own JSON): one
+    // per hash, with the post's title and date. What is found there by its hash
+    // is hers whatever an indexer calls it.
+    static QList<GameDownload> parseRepackPosts(const QByteArray &json);
+
 signals:
     void refreshed(int gameCount);
     void sourceError(const QString &name, const QString &error);

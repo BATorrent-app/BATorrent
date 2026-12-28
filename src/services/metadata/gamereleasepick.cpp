@@ -4,7 +4,10 @@
 
 #include "services/metadata/gamereleasepick.h"
 
+#include "services/metadata/searchranker.h"
+
 #include <QRegularExpression>
+#include <QSet>
 #include <algorithm>
 
 namespace GameReleasePick {
@@ -56,11 +59,37 @@ QString otherThing(const QString &title, bool knownGroup)
     if (head.contains(console) && !head.contains(pc)) return QStringLiteral("console");
 
     static const QRegularExpression extra(
-        QStringLiteral("\\b(?:soundtrack|OST|FLAC|MP3|art ?book|game guide)\\b"
+        QStringLiteral("\\b(?:soundtrack|OST|FLAC|MP3|art ?book|game guide|patch from)\\b"
                        "|\\x{30B5}\\x{30A6}\\x{30F3}\\x{30C9}\\x{30C8}\\x{30E9}\\x{30C3}\\x{30AF}"),
         QRegularExpression::CaseInsensitiveOption);
     if (!knownGroup && head.contains(extra)) return QStringLiteral("extra");
     return {};
+}
+
+bool namesAnother(const QString &release, const QStringList &words)
+{
+    static const QRegularExpression lead(QStringLiteral("^\\s*(?:[\\[(][^\\])]*[\\])]\\s*)+"));
+    static const QRegularExpression end(
+        QStringLiteral("[\\[(+&|]|\\b(?:by|repack|build)\\b|\\bv\\.?\\d|-\\w+$"), QRegularExpression::CaseInsensitiveOption);
+    static const QSet<QString> same = {
+        QStringLiteral("game"), QStringLiteral("year"), QStringLiteral("goty"), QStringLiteral("edition"),
+        QStringLiteral("complete"), QStringLiteral("ultimate"), QStringLiteral("definitive"), QStringLiteral("digital"),
+        QStringLiteral("deluxe"), QStringLiteral("gold"), QStringLiteral("premium"), QStringLiteral("special"),
+        QStringLiteral("standard"), QStringLiteral("collector"), QStringLiteral("collectors"), QStringLiteral("enhanced"),
+        QStringLiteral("anniversary"), QStringLiteral("legendary"), QStringLiteral("remastered"), QStringLiteral("remake"),
+        QStringLiteral("s"), QStringLiteral("pc"), QStringLiteral("windows"), QStringLiteral("win"), QStringLiteral("gog"),
+        QStringLiteral("steam"), QStringLiteral("setup"), QStringLiteral("dlc"), QStringLiteral("dlcs"),
+    };
+    static const QRegularExpression number(QStringLiteral("^(?:19|20)\\d\\d$|^multi\\d*$"));
+    QString head = release;
+    static const QRegularExpression edition(QStringLiteral("[-:\\x{2013}][^-:\\x{2013}]*\\bedition\\b"),
+                                            QRegularExpression::CaseInsensitiveOption);
+    head.remove(lead).remove(edition).replace(QLatin1Char('_'), QLatin1Char(' ')).replace(QLatin1Char('.'), QLatin1Char(' '));
+    const qsizetype cut = head.indexOf(end);
+    if (cut > 0) head.truncate(cut);
+    for (const QString &w : SearchRanker::significantWords(head))
+        if (!words.contains(w) && !same.contains(w) && !w.contains(number)) return true;
+    return false;
 }
 
 int compareVersions(const QString &a, const QString &b)
@@ -90,6 +119,20 @@ int compareCandidates(const Candidate &a, const Candidate &b)
 
     if (a.notGame != b.notGame)
         return a.notGame ? -1 : 1;
+
+    // A name with another game in it, then a swarm that may not finish: neither
+    // a group nor a version makes up for those.
+    if ((a.live == 0) != (b.live == 0))
+        return a.live == 0 ? -1 : 1;
+    if (a.otherName != b.otherName)
+        return a.otherName ? -1 : 1;
+    const auto weak = [](const Candidate &c) { return c.live >= 0 && c.live < kFewLive; };
+    if (weak(a) != weak(b))
+        return weak(a) ? -1 : 1;
+
+    // The group's own torrent beats a newer number in someone else's name.
+    if (a.official != b.official)
+        return a.official ? 1 : -1;
 
     if (a.knownGroup != b.knownGroup)
         return a.knownGroup ? 1 : -1;
@@ -128,7 +171,7 @@ int best(const QList<Candidate> &cands)
     const qint64 floor = sizeFloor(sizes);
     int bestIdx = -1;
     for (int i = 0; i < cands.size(); ++i) {
-        if (!cands[i].hasUri || cands[i].notGame) continue;
+        if (!cands[i].hasUri || cands[i].notGame || cands[i].live == 0) continue;
         if (cands[i].sizeBytes > 0 && cands[i].sizeBytes < floor) continue;
         if (bestIdx < 0 || compareCandidates(cands[i], cands[bestIdx]) > 0)
             bestIdx = i;

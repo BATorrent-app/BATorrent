@@ -21,7 +21,12 @@ Item {
         property var silentSources: []
         property string dubTag: "PT-BR"
         function bestResultIndex() { return -1 }
-        function isKnownGroup(g) { return false }
+        property bool checkingSeeds: false
+        property var order: []
+        property var got: []
+        function gameOrder() { return order }
+        function activateResult(i) { got = got.concat([i]) }
+        function isKnownGroup(g) { return g === "FitGirl" }
         function compareBuildVersions(a, b) { return 0 }
         function gameSizeFloor(sizes) { return Math.max.apply(null, sizes) / 50 }
     }
@@ -98,16 +103,56 @@ Item {
             apiStub.sourcesSettled = true
         }
 
-        function test_aGameSaysWhoMadeItAndWhatIsTooSmall() {
+        function test_aGameLeadsWithOnePick() {
+            apiStub.order = [2, 1, 0]
+            apiStub.got = []
             var l = make([ row("crack", "original", { releaseGroup: "P2P", sizeBytes: 100, version: "1.2" }),
                            row("game", "original", { releaseGroup: "", sizeStr: "60 GB" }),
-                           row("repack", "original", { releaseGroup: "FitGirl", sizeStr: "61 GB" }) ], { isGame: true })
-            compare(l.shown[2].name, "crack")
+                           row("repack", "original", { releaseGroup: "FitGirl", sizeStr: "61 GB", official: true, live: 12 }) ], { isGame: true })
+            verify(findChild(l, "pickCard").visible)
+            compare(findChild(l, "pickTitle").text, "FitGirl")
+            compare(l.lead.name, "repack")
+            compare(l.shown.length, 0)
+            verify(findChild(l, "knownToggle").visible)
+            mouseClick(findChild(l, "pickGet"))
+            compare(apiStub.got, [2])
+            l.onlyKnown = false
+            waitForRendering(l)
+            compare(l.shown.map(function (r) { return r.name }), ["game"])
             compare(findChild(l, "quality").visible, false)            // no group: nothing, not a "?"
-            var said = logicStub.gameGlance(l.shown[2], { small: true, best: false }, function (k) { return k })
-            compare([said.quality, said.kind, said.tag, said.warn], ["P2P", "v1.2", "find_too_small", true])
-            verify(findChild(l, "groupMenu").visible)
-            verify(findChild(l, "groupMenu").width <= l.width)
+            // the crack is a line until asked for
+            compare(findChild(l, "tag").visible, false)
+            mouseClick(findChild(l, "hiddenLine"))
+            verify(l.showHidden)
+        }
+        function test_noPickWhileTheSeedsAreCounted() {
+            apiStub.order = [0]
+            apiStub.checkingSeeds = true
+            var l = make([ row("repack", "original", { releaseGroup: "FitGirl", live: 12 }) ], { isGame: true })
+            verify(!findChild(l, "pickCard").visible)
+            compare(findChild(l, "pickNotice").text, "find_pick_looking")
+            compare(l.shown.length, 1)
+            apiStub.checkingSeeds = false
+            verify(findChild(l, "pickCard").visible)
+            compare(l.shown.length, 0)
+        }
+        // the card grew after the list was placed, and its top was cut off
+        function test_thePickStartsInSight() {
+            var rows = []
+            for (var i = 0; i < 9; i++)
+                rows.push(row("repack " + i, "original", { releaseGroup: "FitGirl", live: 90 - i, official: true, version: "1." + i }))
+            apiStub.order = rows.map(function (r, at) { return at })
+            var l = make(rows, { isGame: true })
+            wait(100)
+            compare(findChild(l, "pickCard").mapToItem(findChild(l, "releaseView"), 0, 0).y, 12)
+        }
+        function test_aGameWithNobodyToTrustSaysSo() {
+            apiStub.order = [0]
+            var l = make([ row("game", "original", { releaseGroup: "Someone", live: 90 }) ], { isGame: true })
+            verify(!findChild(l, "pickCard").visible)
+            compare(findChild(l, "pickNotice").text, "find_pick_none")
+            compare(l.shown.length, 1)
+            verify(!findChild(l, "knownToggle").visible)
         }
         function test_aGameIsNotAskedAboutDubs() {
             var l = make([ row("game", "original") ], { isGame: true })

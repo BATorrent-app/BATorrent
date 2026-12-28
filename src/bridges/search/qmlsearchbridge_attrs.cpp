@@ -88,7 +88,8 @@ void QmlSearchBridge::readAudioAgain(const QSet<QString> &hashes)
         if (!hashes.isEmpty() && !hashes.contains(m.value(QStringLiteral("coverHash")).toString())) continue;
         const QString imdb = m.value(QStringLiteral("imdbId")).toString();
         if (!imdb.isEmpty()) m[QStringLiteral("byId")] = imdb == m_workImdbId;
-        fillMediaAttrs(m, m.value(QStringLiteral("name")).toString(), hintsFor(m));
+        const QString full = m.value(QStringLiteral("fullName")).toString();   // a game's, with its version
+        fillMediaAttrs(m, full.isEmpty() ? m.value(QStringLiteral("name")).toString() : full, hintsFor(m));
         v = m;
     }
 }

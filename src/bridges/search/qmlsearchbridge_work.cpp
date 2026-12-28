@@ -291,6 +291,8 @@ void QmlSearchBridge::searchSourcesForWork(const QString &title, const QString &
 {
     AddonManager::instance().dropSearches();
     m_heard.clear();
+    ++m_seedEnrichGen;
+    setCheckingSeeds(false);
     m_silentSources.clear();
     m_addonAnswers.clear();
     m_episodeIds.clear();
@@ -339,6 +341,7 @@ void QmlSearchBridge::searchSourcesForWork(const QString &title, const QString &
     m_activeTitles.clear();
     huntUnder(SearchBridgeUtil::huntTitles({}, { title, originalTitle,
                                                  isGame ? SearchBridgeUtil::withoutEdition(title) : QString() }), year, type);
+    if (isGame) askRepackSite(SearchBridgeUtil::withoutEdition(title));
     m_huntTmdbId = isGame ? 0 : m_workTmdbId;
     m_detailsPending = m_huntTmdbId > 0 && m_discovery;
     if (m_detailsPending) {

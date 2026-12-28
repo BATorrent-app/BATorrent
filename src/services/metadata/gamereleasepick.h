@@ -24,7 +24,18 @@ struct Candidate {
     bool knownGroup = false;
     qint64 sizeBytes = 0;   // 0 = not said
     bool notGame = false;   // see otherThing
+    int live = -1;          // seeds the trackers just counted; -1 = they were not asked, or did not answer
+    bool official = false;  // the torrent on the group's own site, by its hash
+    bool otherName = false; // see namesAnother
 };
+
+// Fewer than this, counted just now, is a download that may never end.
+constexpr int kFewLive = 5;
+
+// Whether a release's name says more than the game's: "Hollow Knight Silksong"
+// on Hollow Knight's page, "Fallout 3 … New Vegas" on New Vegas's. Editions,
+// years and what comes after the version do not count. words: the game's own.
+bool namesAnother(const QString &release, const QStringList &words);
 
 // Parse a game build version out of a release title ("v3.2.2", "3.2.2", "v1.3B").
 QString parseVersion(const QString &title);
@@ -47,7 +58,8 @@ QString otherThing(const QString &title, bool knownGroup);
 // 0 (no floor) with fewer than three sizes to go by.
 qint64 sizeFloor(QList<qint64> sizes);
 
-// Index of the best candidate, or -1 if none is usable. Nothing under the floor.
+// Index of the best candidate, or -1 if none is usable. Nothing under the floor,
+// and nothing the trackers say nobody shares.
 int best(const QList<Candidate> &cands);
 
 }

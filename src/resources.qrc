@@ -264,6 +264,7 @@
 <file>../src/qml/views/SearchRecents.qml</file>
 <file>../src/qml/views/FindTitleLogic.qml</file>
 <file>../src/qml/views/SearchReleaseList.qml</file>
+<file>../src/qml/views/SearchGamePick.qml</file>
 <file>../src/qml/views/SearchAddonReleases.qml</file>
 <file>../src/qml/views/SearchReleasesPanel.qml</file>
 <file>../src/qml/views/SearchEpisodesPanel.qml</file>

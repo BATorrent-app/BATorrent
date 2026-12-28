@@ -10,9 +10,10 @@ import "../theme"
 
 Flow {
     id: bar
-    property var qualities: []      // [{ value, count, label? }], value "" = all: qualities, or a game's release groups
+    property var qualities: []      // [{ value, count }], value "" = all
     property string quality: ""
-    property bool asMenu: false     // too many to lay out in a row
+    property bool showKnown: false
+    property bool onlyKnown: true   // a game's: only the groups people know
     property bool showCam: false
     property bool hideCam: true
     property bool showDub: false
@@ -21,25 +22,15 @@ Flow {
     property bool showFits: true
     property bool fits: false
     signal qualityPicked(string value)
+    signal knownToggled()
     signal camToggled()
     signal dubToggled()
     signal fitsToggled()
 
     spacing: 6
 
-    StageSelect {
-        objectName: "groupMenu"
-        visible: bar.asMenu && bar.qualities.length > 2
-        width: Math.min(implicitWidth, bar.width)
-        options: bar.qualities.map(function (q) {
-            return { value: q.value, label: (q.value === "" ? (i18n.language, i18n.t("find_all")) : (q.label || q.value))
-                                            + "  ·  " + q.count }
-        })
-        value: bar.quality
-        onPicked: function (v) { bar.qualityPicked(v) }
-    }
     Rectangle {
-        visible: !bar.asMenu && bar.qualities.length > 2
+        visible: bar.qualities.length > 2
         width: seg.width + 4
         height: 30
         radius: Theme.rad(15)
@@ -68,7 +59,7 @@ Flow {
                         Text {
                             id: chipLabel
                             text: chip.modelData.value === "" ? (i18n.language, i18n.t("find_all"))
-                                  : (chip.modelData.label || chip.modelData.value)
+                                  : chip.modelData.value
                             color: chip.on ? Theme.accentText : Theme.stageT2
                             font.pixelSize: 12
                             font.weight: chip.on ? Font.DemiBold : Font.Medium
@@ -136,6 +127,13 @@ Flow {
         }
     }
 
+    Toggle {
+        objectName: "knownToggle"
+        visible: bar.showKnown
+        label: (i18n.language, i18n.t("find_only_known"))
+        on: bar.onlyKnown
+        onToggled: bar.knownToggled()
+    }
     Toggle {
         visible: bar.showCam
         label: (i18n.language, i18n.t("find_hide_cam"))

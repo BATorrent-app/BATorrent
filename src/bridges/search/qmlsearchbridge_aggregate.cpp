@@ -22,6 +22,7 @@
 #include "services/integrations/rssmanager.h"
 #include "services/discovery/addonmanager.h"
 #include "services/discovery/trackerscrape.h"
+#include "torrent/magnettrackers.h"
 #include "services/platform/utils.h"
 #include "services/platform/contentlanguage.h"
 #include "services/platform/translator.h"
@@ -39,8 +40,11 @@
 #include <QSettings>
 #include <QStorageInfo>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QSet>
+#include <QTimer>
 #include <algorithm>
+#include <memory>
 
 QSet<QString> QmlSearchBridge::currentResultKeys() const
 {
@@ -79,6 +83,7 @@ void QmlSearchBridge::appendGameRows(const QList<GameDownload> &games)
         m["fromCatalog"] = true;
         m["uploadDate"] = g.uploadDate;
         m["hasUri"] = !g.magnet.isEmpty() || !g.httpUrl.isEmpty();
+        m["official"] = m["releaseGroup"].toString() == QLatin1String("FitGirl");   // the catalog's come from her feed
         m["fullName"] = g.title;   // version, edition and extras, which `name` leaves out
         if (m_isGameSearch) m["notGame"] = GameReleasePick::otherThing(g.title, isKnownGroup(m["releaseGroup"].toString()));
         fillMediaAttrs(m, g.title);
@@ -151,7 +156,9 @@ void QmlSearchBridge::appendTorrentRows(const QList<TorrentSearchResult> &result
     for (QVariant &v : m_results) {
         QVariantMap m = v.toMap();
         const qint64 size = saidSize.value(m.value(QStringLiteral("coverHash")).toString());
-        if (size <= 0 || m.value(QStringLiteral("sizeBytes")).toLongLong() > 0) continue;
+        if (size <= 0 || (m.value(QStringLiteral("sizeBytes")).toLongLong() > 0 && !m.value(QStringLiteral("sizeGuess")).toBool()))
+            continue;
+        m["sizeGuess"] = false;
         m["sizeBytes"] = size;
         m["sizeStr"] = formatSize(size);
         v = m;
@@ -165,11 +172,12 @@ void QmlSearchBridge::appendTorrentRows(const QList<TorrentSearchResult> &result
 void QmlSearchBridge::finishAggregateSource()
 {
     if (--m_pendingSources > 0) return;
-    setSearching(false);
     mergeCatalogSwarms();
     setStatus(tr_("search_results_n").arg(m_results.size()));
     requestCatalogSeedEnrichment();
-    if (m_gwActive) gwResolve();
+    checkGameSeeds();   // before the search is over, so the page never shows a pick in between
+    setSearching(false);
+    if (m_gwActive && !m_checkingSeeds) gwResolve();
 }
 
 QString QmlSearchBridge::infoHashFromMagnet(const QString &magnet)
@@ -220,7 +228,8 @@ void QmlSearchBridge::applySeedHits(const QHash<QString, QPair<int, int>> &byHas
             h = infoHashFromMagnet(m_resultMagnets[i]);
         if (!byHash.contains(h)) continue;
         const auto hit = byHash.value(h);
-        if (hit.first <= m.value(QStringLiteral("seedsN")).toInt()) continue;
+        // a count from the trackers is not raised by what a site says
+        if (m.contains(QStringLiteral("live")) || hit.first <= m.value(QStringLiteral("seedsN")).toInt()) continue;
         m[QStringLiteral("seedsN")] = hit.first;
         m[QStringLiteral("seeds")] = QString::number(hit.first);
         m[QStringLiteral("leech")] = QString::number(hit.second);
@@ -293,6 +302,135 @@ void QmlSearchBridge::mergeCatalogSwarms()
         if (i < m_resultTitles.size()) m_resultTitles.removeAt(i);
     }
     emit resultsChanged();
+}
+
+QmlSearchBridge::GameNet &QmlSearchBridge::gameNet()
+{
+    static GameNet net = [] {
+        GameNet n{ QStringLiteral("https://fitgirl-repacks.site"), {} };
+        for (const std::string &t : bat::publicTrackers()) {
+            const QUrl u(QString::fromStdString(t));
+            n.trackers << u.host() + QLatin1Char(':') + QString::number(u.port());
+        }
+        return n;
+    }();
+    return net;
+}
+
+void QmlSearchBridge::askRepackSite(const QString &title)
+{
+    if (gameNet().repackSite.isEmpty()) return;
+    QUrl url(gameNet().repackSite + QStringLiteral("/wp-json/wp/v2/posts"));
+    QUrlQuery q;
+    q.addQueryItem(QStringLiteral("search"), SearchBridgeUtil::trackerQuery(title, QString(), QStringLiteral("game")));
+    q.addQueryItem(QStringLiteral("orderby"), QStringLiteral("relevance"));
+    q.addQueryItem(QStringLiteral("per_page"), QStringLiteral("5"));
+    q.addQueryItem(QStringLiteral("_fields"), QStringLiteral("date,title,content"));
+    url.setQuery(q);
+    QNetworkRequest req(url);
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Mozilla/5.0"));
+    req.setTransferTimeout(8000);
+    ++m_pendingSources;
+    const int gen = m_seedEnrichGen;
+    auto *nam = new QNetworkAccessManager(this);
+    QNetworkReply *reply = nam->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, nam, gen] {
+        nam->deleteLater();   // and the reply with it
+        if (gen != m_seedEnrichGen) return;   // another title is open
+        if (m_mode == QLatin1String("all") && reply->error() == QNetworkReply::NoError)
+            addRepackPosts(GameSourceManager::parseRepackPosts(reply->readAll()));
+        finishAggregateSource();
+    });
+}
+
+void QmlSearchBridge::addRepackPosts(const QList<GameDownload> &posts)
+{
+    const QVariantList sets = queryWordSets();
+    QList<GameDownload> fresh;
+    for (const GameDownload &g : posts) {
+        if (relevanceMulti(g.title, sets) < 100) continue;
+        const QString hash = infoHashFromMagnet(g.magnet);
+        bool listed = false;
+        for (QVariant &v : m_results) {
+            QVariantMap m = v.toMap();
+            if (m.value(QStringLiteral("coverHash")).toString() != hash) continue;
+            listed = true;
+            m["official"] = true;
+            m["fullName"] = g.title;
+            m["version"] = GameReleasePick::parseVersion(g.title);
+            m["uploadDate"] = g.uploadDate;
+            m["releaseGroup"] = detectReleaseGroup(g.title);
+            m["notGame"] = GameReleasePick::otherThing(g.title, true);
+            if (m.value(QStringLiteral("sizeBytes")).toLongLong() <= 0) {   // the catalog often leaves it out
+                m["sizeBytes"] = parseSizeToBytes(g.fileSize);
+                m["sizeStr"] = g.fileSize;
+                m["sizeGuess"] = true;
+            }
+            v = m;
+        }
+        if (!listed) fresh << g;
+    }
+    appendGameRows(fresh);   // tells the page, with none to add too
+    QSet<QString> added;
+    for (const GameDownload &g : fresh) added << infoHashFromMagnet(g.magnet);
+    for (QVariant &v : m_results) {
+        QVariantMap m = v.toMap();
+        if (!added.contains(m.value(QStringLiteral("coverHash")).toString())) continue;
+        m["sizeGuess"] = true;   // the post says "from 16 GB"; an indexer has the torrent's own
+        v = m;
+    }
+}
+
+void QmlSearchBridge::checkGameSeeds()
+{
+    if (!m_isGameSearch || !m_titleSources || gameNet().trackers.isEmpty()) return;
+    QHash<QString, QStringList> ask;
+    for (int i = 0; i < m_results.size() && i < m_resultMagnets.size() && ask.size() < 300; ++i) {
+        const QString h = infoHashFromMagnet(m_resultMagnets[i]);
+        if (h.size() != 40) continue;
+        QStringList trackers = gameNet().trackers + TrackerScrape::udpTrackers(m_resultMagnets[i]);
+        trackers.removeDuplicates();
+        ask.insert(h, trackers);
+    }
+    if (ask.isEmpty()) return;
+    setCheckingSeeds(true);
+    const int gen = m_seedEnrichGen;
+    auto counted = std::make_shared<QHash<QString, QPair<int, int>>>();
+    const auto settle = [this, gen, counted] {
+        if (gen != m_seedEnrichGen) return;
+        applyLiveSeeds(*counted);
+        const bool first = m_checkingSeeds;
+        setCheckingSeeds(false);
+        if (first && m_gwActive) gwResolve();
+    };
+    auto *scraper = new TrackerScraper(this);
+    connect(scraper, &TrackerScraper::counts, this, [counted](const QHash<QString, QPair<int, int>> &hits) {
+        for (auto it = hits.cbegin(); it != hits.cend(); ++it)
+            counted->insert(it.key(), qMax(counted->value(it.key()), it.value()));
+    });
+    connect(scraper, &TrackerScraper::finished, this, settle);
+    connect(scraper, &TrackerScraper::finished, scraper, &QObject::deleteLater);
+    // One dead tracker takes six seconds to give up on; the others have answered.
+    QTimer::singleShot(3000, scraper, settle);
+    scraper->scrape(ask);
+}
+
+void QmlSearchBridge::applyLiveSeeds(const QHash<QString, QPair<int, int>> &counted)
+{
+    bool changed = false;
+    for (QVariant &v : m_results) {
+        QVariantMap m = v.toMap();
+        const auto it = counted.constFind(m.value(QStringLiteral("coverHash")).toString());
+        if (it == counted.cend() || m.value(QStringLiteral("live"), -1).toInt() == it->first) continue;
+        m["live"] = it->first;
+        m["seedsN"] = it->first;
+        m["seeds"] = QString::number(it->first);
+        m["leech"] = QString::number(it->second);
+        m["hasSeeds"] = it->first > 0;
+        v = m;
+        changed = true;
+    }
+    if (changed) emit resultsChanged();
 }
 
 void QmlSearchBridge::requestCatalogSeedEnrichment()
