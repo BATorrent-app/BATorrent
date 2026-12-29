@@ -117,6 +117,20 @@ Item {
             fuzzyCompare(cross.right - cross.o.inkInset, w - m, 0.5)
         }
 
+        // Linux measures text in fractions of a pixel, and the layout gives a
+        // button whole ones: it ended 0.8 px short of the margin there.
+        function test_aFractionalLabelStillEndsOnTheMargin() {
+            var d = opened()
+            var got = findChild(d.card, "gotIt"), tell = findChild(d.card, "tellMe")
+            for (var f of [0.17, 0.5, 0.83]) {
+                got.implicitWidth = 97 + f
+                tell.implicitWidth = 120 + f
+                waitForRendering(d.card)
+                compare(box(d, "gotIt").right, d.card.width - d.margin, "label " + f)
+                compare(box(d, "tellMe").right, d.letterWidth - d.margin, "label " + f)
+            }
+        }
+
         // The date ran past the letter's column.
         function test_aSmallWindowKeepsTheMargins() {
             root.width = 900

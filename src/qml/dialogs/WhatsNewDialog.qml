@@ -564,6 +564,7 @@ ModalShell {
             id: tellMe
             objectName: "tellMe"
             Layout.preferredHeight: 36
+            Layout.preferredWidth: Math.ceil(implicitWidth)
             text: (i18n.language, i18n.t("wn_tell_me")) + "  ↗"
             onClicked: Qt.openUrlExternally(dlg.feedbackUrl)
         }
@@ -594,7 +595,7 @@ ModalShell {
             id: gotIt
             objectName: "gotIt"
             Layout.preferredHeight: 36
-            Layout.preferredWidth: implicitWidth + 12
+            Layout.preferredWidth: Math.ceil(implicitWidth) + 12   // whole pixels, or it ends short of the margin
             primary: true
             text: (i18n.language, i18n.t("wn_got_it"))
             onClicked: { dlg.close(); dlg.done() }
