@@ -34,7 +34,7 @@ QString QmlSessionBridge::episodeCode(const QString &fileName, int season, int e
     return QString();
 }
 
-QVariantList QmlSessionBridge::movieLibrary() const
+QVariantList QmlSessionBridge::movieItems(const QSet<QString> *only) const
 {
     static const QStringList videoExts = {".mp4",".mkv",".avi",".mov",".wmv",".flv",".webm",".m4v",".ts"};
     auto stripBt = [](const QString &p){ return p.endsWith(QStringLiteral(".!bt")) ? p.chopped(4) : p; };
@@ -47,6 +47,8 @@ QVariantList QmlSessionBridge::movieLibrary() const
     QVariantList out;
     const int n = m_session->torrentCount();
     for (int row = 0; row < n; ++row) {
+        const QString hash = m_session->torrentHashAt(row);
+        if (hash.isEmpty() || (only && !only->contains(hash))) continue;
         if (isGameTorrent(row)) continue;                // a game's bundled .mp4 isn't a movie
         auto files = m_session->filesAt(row);
         struct Vid { int idx; QString name; int season; int episode; float progress; };
@@ -61,7 +63,7 @@ QVariantList QmlSessionBridge::movieLibrary() const
                     break;
                 }
         }
-        const int bestIdx = videoToPlay(row);             // where "continue" goes on
+        const int bestIdx = videoToPlay(hash, files);     // where "continue" goes on
         if (bestIdx < 0) continue;                       // no video file
 
         const TorrentInfo info = m_session->torrentAt(row);
@@ -69,9 +71,6 @@ QVariantList QmlSessionBridge::movieLibrary() const
         const qint64 done = qint64(double(fprog) * files[bestIdx].size);
         const bool watchable = info.completed || fprog >= 0.02f || done > 5 * 1024 * 1024;
         if (!watchable) continue;                        // not enough buffered to start
-
-        const QString hash = m_session->torrentHashAt(row);
-        if (hash.isEmpty()) continue;
 
         // Order episodes by season then episode (loose files first stay by index),
         // and flag each as watched from its resume record.

@@ -74,10 +74,18 @@ QVariantMap SessionManager::streamFileStats(int torrentIndex, int fileIndex) con
     if (!ti || fileIndex < 0 || fileIndex >= ti->num_files()) return out;
 
     const qint64 fileSize = ti->files().file_size(lt::file_index_t(fileIndex));
+    // One question for all the pieces. have_piece() stops this thread on
+    // libtorrent's for each, and a film has a thousand of them.
+    const lt::torrent_status st = h.status(lt::torrent_handle::query_pieces);
+    QBitArray have(st.pieces.size());
+    for (int i = 0; i < have.size(); ++i)
+        if (st.pieces[lt::piece_index_t(i)]) have.setBit(i);
     std::vector<std::int64_t> fp;
     h.file_progress(fp, lt::torrent_handle::piece_granularity);
     const qint64 done = (fileIndex < static_cast<int>(fp.size())) ? fp[fileIndex] : 0;
-    const qint64 buffered = streamContiguousAvailableBytes(torrentIndex, fileIndex, 0, fileSize);
+    const qint64 buffered = StreamGate::contiguousRun(have, ti->piece_length(),
+                                                      ti->files().file_offset(lt::file_index_t(fileIndex)),
+                                                      fileSize, 0, fileSize);
 
     // How much of the start the player needs has arrived, partial pieces
     // included: whole pieces count in full, a piece still downloading counts
@@ -98,7 +106,7 @@ QVariantMap SessionManager::streamFileStats(int torrentIndex, int fileIndex) con
             // only the part of the piece that lies inside the file's start
             const qint64 inHead = std::min(pEnd, headEnd) - std::max(pStart, fileOffset);
             if (inHead <= 0) continue;
-            if (h.have_piece(lt::piece_index_t(p))) { got += inHead; continue; }
+            if (p < have.size() && have.testBit(p)) { got += inHead; continue; }
             for (const auto &pp : queue) {
                 if (int(static_cast<int>(pp.piece_index)) != p) continue;
                 int finished = 0;

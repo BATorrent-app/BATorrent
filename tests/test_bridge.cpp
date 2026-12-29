@@ -66,6 +66,8 @@
 #include "services/downloads/httpdownload.h"
 #include "services/downloads/httpmergeengine.h"
 #include <QClipboard>
+#include <QUuid>
+#include <limits>
 #include <QGuiApplication>
 
 namespace lt = libtorrent;
@@ -2353,6 +2355,108 @@ TEST_CASE("the whole file takes its name back from an unfinished copy", "[sessio
     session.addTorrent(torrentPath, tmp.path());
     REQUIRE(pumpUntil([&] { return session.torrentCount() == row + 1; }));
     REQUIRE(pumpUntil([&] { return !QFile::exists(bt) && QFileInfo(plain).size() == 400; }));
+    session.removeTorrent(row, false);
+}
+
+// Rebuilt every few seconds while a film plays: it asked the engine for the
+// files of every torrent, and the window stood still for up to 250 ms.
+TEST_CASE("Session bridge: the resume list only reads torrents left in the middle", "[bridge][playback]")
+{
+    app();
+    class Counting : public SessionManager
+    {
+    public:
+        std::vector<FileInfo> filesAt(int i) const override { ++asked[i]; return SessionManager::filesAt(i); }
+        mutable QHash<int, int> asked;
+    };
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    Counting session;
+    MetadataResolver resolver;
+    QmlSessionBridge bridge(&session, &resolver);
+    const int base = session.torrentCount();
+    for (const char *tag : { "rone", "rtwo", "rthree" }) {
+        const QString torrent = makeVideoFixtureTorrent(tmp.path(), QString::fromLatin1(tag));
+        const QString in = tmp.path() + "/bat_video_" + tag;   // whole, under the name a download has
+        for (const char *name : { "/Show.S01E01.mkv", "/sample.txt" })
+            REQUIRE(QFile::rename(in + name, in + name + ".!bt"));
+        session.addTorrent(torrent, tmp.path());
+    }
+    REQUIRE(pumpUntil([&] { return session.torrentCount() == base + 3; }));
+    REQUIRE(pumpUntil([&] { return session.torrentAt(base + 1).progress >= 1.0f; }));
+    const QString hash = session.torrentHashAt(base + 1);
+    int video = -1;
+    const auto files = session.filesAt(base + 1);
+    for (int i = 0; i < int(files.size()); ++i)
+        if (files[size_t(i)].path.contains(QLatin1String("S01E01"))) video = i;
+    REQUIRE(video >= 0);
+    const QString key = QStringLiteral("resume_%1_%2").arg(hash).arg(video);
+    QSettings().setValue(key, 313792);
+    QSettings().setValue(key + QStringLiteral("_dur"), 1000000);
+
+    auto listed = [&] {
+        for (const QVariant &v : bridge.resumeItems())
+            if (v.toMap().value(QStringLiteral("infoHash")).toString() == hash) return true;
+        return false;
+    };
+    bridge.resumeItems();
+    session.asked.clear();
+    REQUIRE(pumpUntil(listed, 10000));
+    CHECK(session.asked.value(base) == 0);
+    CHECK(session.asked.value(base + 2) == 0);
+    bridge.clearResume(hash, video);
+    for (int i = 2; i >= 0; --i) session.removeTorrent(base + i, false);
+}
+
+// The player asks this every second. One question per piece held the engine,
+// and the window with it, for 30 ms on a film of a thousand pieces.
+TEST_CASE("streamFileStats does not ask for each piece in turn", "[session][stream]")
+{
+    app();
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    constexpr int kPieces = 3000, kPiece = 16 * 1024;
+    const QString dir = tmp.path() + "/bat_pieces";
+    REQUIRE(QDir().mkpath(dir));
+    {
+        QFile f(dir + "/Film.mkv");
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write(QUuid::createUuid().toRfc4122());
+        REQUIRE(f.resize(qint64(kPieces) * kPiece));
+    }
+    lt::file_storage fs;
+    lt::add_files(fs, dir.toStdString());
+    lt::create_torrent ct(fs, kPiece, lt::create_torrent::v1_only);
+    lt::set_piece_hashes(ct, tmp.path().toStdString());
+    std::vector<char> buf;
+    lt::bencode(std::back_inserter(buf), ct.generate());
+    const QString torrent = tmp.filePath("pieces.torrent");
+    {
+        QFile f(torrent);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write(buf.data(), qsizetype(buf.size()));
+    }
+    REQUIRE(QFile::rename(dir + "/Film.mkv", dir + "/Film.mkv.!bt"));
+    SessionManager session;
+    const int row = session.torrentCount();
+    session.addTorrent(torrent, tmp.path());
+    REQUIRE(pumpUntil([&] { return session.torrentCount() == row + 1; }));
+    REQUIRE(pumpUntil([&] { return session.torrentAt(row).progress >= 1.0f; }, 30000));
+
+    auto best = [](auto work) {   // the least of a few runs: a busy machine only adds
+        qint64 least = std::numeric_limits<qint64>::max();
+        for (int i = 0; i < 5; ++i) { QElapsedTimer t; t.start(); work(); least = std::min(least, t.nsecsElapsed()); }
+        return least;
+    };
+    QVariantMap stats;
+    const qint64 all = best([&] { stats = session.streamFileStats(row, 0); });
+    const qint64 fifth = best([&] {   // the price of asking for a fifth of them one by one
+        for (int i = 0; i < kPieces / 5; ++i) session.streamContiguousAvailableBytes(row, 0, qint64(i) * kPiece, 1);
+    });
+    CHECK(all < fifth);
+    CHECK(stats.value("buffered").toDouble() == 1.0);
+    CHECK(stats.value("progress").toDouble() == 1.0);
+    CHECK(stats.value("headReceived").toLongLong() == 3 * 1024 * 1024);
     session.removeTorrent(row, false);
 }
 

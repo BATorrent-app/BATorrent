@@ -57,7 +57,7 @@ static QString keptName(const QString &hash)
     return QSettings().value(keptKey(hash) + QStringLiteral("/name")).toString();
 }
 
-QVariantList QmlSessionBridge::gameLibrary() const
+QVariantList QmlSessionBridge::gameItems(bool playedOnly) const
 {
     QVariantList out;
     QSet<QString> present;
@@ -66,6 +66,7 @@ QVariantList QmlSessionBridge::gameLibrary() const
         const TorrentInfo info = m_session->torrentAt(row);
         const QString hash = m_session->torrentHashAt(row);
         if (hash.isEmpty()) continue;
+        if (playedOnly && m_playLog->summary(hash).lastPlayedMs <= 0) continue;
 
         bool isGame = false;
         QString poster, title, description;
@@ -153,6 +154,7 @@ QVariantList QmlSessionBridge::gameLibrary() const
     s.endGroup();
     for (const QString &hash : kept) {
         if (present.contains(hash)) continue;
+        if (playedOnly && m_playLog->summary(hash).lastPlayedMs <= 0) continue;
         const QString exe = gameExe(hash);
         if (exe.isEmpty() || !QFileInfo::exists(exe)) continue;
         const QString name = keptName(hash);
@@ -554,12 +556,16 @@ void QmlSessionBridge::noticeOutsideLaunches(qint64 nowMs)
         folderOf.insert(hash, folder);
     }
     if (folderOf.isEmpty()) return;
+    QStringList watched = folderOf.values();
+    watched.sort();
+    m_seenProcesses.begin(watched);
 
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap == INVALID_HANDLE_VALUE) return;
     PROCESSENTRY32W pe = {};
     pe.dwSize = sizeof(pe);
     for (BOOL ok = Process32FirstW(snap, &pe); ok && !folderOf.isEmpty(); ok = Process32NextW(snap, &pe)) {
+        if (!m_seenProcesses.isNew(pe.th32ProcessID, QString::fromWCharArray(pe.szExeFile))) continue;
         const QString path = imageOf(pe.th32ProcessID);
         if (path.isEmpty() || GameExeDetect::neverTheGame(QFileInfo(path).fileName().toLower())) continue;
         for (auto it = folderOf.begin(); it != folderOf.end(); ++it) {
@@ -572,6 +578,7 @@ void QmlSessionBridge::noticeOutsideLaunches(qint64 nowMs)
         }
     }
     CloseHandle(snap);
+    m_seenProcesses.end();
 #else
     Q_UNUSED(nowMs);
 #endif

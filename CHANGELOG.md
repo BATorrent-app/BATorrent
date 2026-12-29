@@ -131,6 +131,8 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
   file, so with episode 1 half seen it could start episode 2 and download it.
 - Skipping forward or back in a video could freeze the picture for good while
   the player went on.
+- Films no longer skip a few frames every few seconds while the app is working.
+- Heavy 4K files, with frames past 4 MB, did not open in the player.
 - A video that finished downloading while it played was copied whole just to be
   renamed (Windows), and closing the app halfway left a cut copy beside it.
 - The screen no longer turns off in the middle of a video (Windows).

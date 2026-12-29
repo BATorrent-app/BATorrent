@@ -5,6 +5,8 @@
 #ifndef QMLSESSIONBRIDGE_H
 #define QMLSESSIONBRIDGE_H
 
+#include "services/games/seenprocesses.h"
+#include "torrent/types.h"
 #include "bridges/bridgecommon.h"
 #include "services/integrations/gameinstall.h"
 
@@ -291,7 +293,7 @@ public:
     // HUB (movies): the library of watchable video torrents (completed or with
     // enough buffered to start), each with its best video file, cover, download
     // progress and resume/watched position.
-    Q_INVOKABLE QVariantList movieLibrary() const;
+    Q_INVOKABLE QVariantList movieLibrary() const { return movieItems(nullptr); }
     // The page a torrent has: {kind: "game"} or {kind: "movie"|"series", title,
     // year, type, tmdbId, poster}; {} when it is neither (nothing to open but the file).
     Q_INVOKABLE QVariantMap torrentPage(const QString &infoHash) const;
@@ -355,7 +357,7 @@ public:
     Q_INVOKABLE void toggleWatchlist(const QVariantMap &item);   // {title,type,poster,year}
     // HUB (games): minimal: list game torrents (cover/progress) and launch them
     // via a user-set executable (no auto-detection yet: improved gradually).
-    Q_INVOKABLE QVariantList gameLibrary() const;
+    Q_INVOKABLE QVariantList gameLibrary() const { return gameItems(false); }
     Q_INVOKABLE QString gameExe(const QString &infoHash) const;        // saved exe path, "" if unset
     Q_INVOKABLE QVariantList gameActivity(const QString &infoHash, int days = 14) const;   // secs per day, today last
     // Answers on achievementsReady. The appid comes from the game's files, else
@@ -657,6 +659,7 @@ private:
     bool m_runningRestored = false;          // games still running from before this start, picked up once
     qint64 m_runningSavedMs = 0;             // last "seen alive" write to settings
     qint64 m_outsideScanMs = 0;              // last look for games started outside the app
+    SeenProcesses m_seenProcesses;           // the ones that look already ruled out
     void persistRunningGame(const QString &hash, qint64 nowMs);
     void restoreRunningGames();
     QHash<QString, int> m_gameInstallState;  // infoHash → transient GameInstallState overlay
@@ -684,6 +687,11 @@ private:
     QHash<QString, QVariantMap> m_uninstallCache;   // infoHash → gameUninstaller(), walked once
     // resumeItems(): the last list, rebuilt outside any binding (see the getter)
     void rebuildResumeItems();
+    // The libraries, or only what the resume list can show: it is rebuilt while
+    // a film plays, and asking for every torrent's files held the window.
+    QVariantList movieItems(const QSet<QString> *only) const;
+    QVariantList gameItems(bool playedOnly) const;
+    int videoToPlay(const QString &infoHash, const std::vector<FileInfo> &files) const;
     mutable QVariantList m_resumeItems;
     mutable qint64 m_resumeBuiltAt = 0;
     mutable bool m_resumeQueued = false;

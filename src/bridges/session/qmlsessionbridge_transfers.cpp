@@ -159,7 +159,16 @@ void QmlSessionBridge::rebuildResumeItems()
         return h > 0 ? QStringLiteral("%1h %2m").arg(h).arg(m) : QStringLiteral("%1m").arg(m);
     };
     QVector<QPair<qint64, QVariantMap>> rows;   // (recency ms, item)
-    for (const QVariant &v : movieLibrary()) {
+    QSet<QString> started;   // torrents with a video left in the middle
+    {
+        const QSettings s;
+        for (const QString &key : s.childKeys()) {   // resume_<hash>_<file>, and _dur/_at/_watched beside it
+            const QStringList part = key.split(QLatin1Char('_'));
+            if (part.size() == 3 && part.first() == QLatin1String("resume") && s.value(key).toLongLong() > 0)
+                started.insert(part.at(1));
+        }
+    }
+    for (const QVariant &v : movieItems(&started)) {
         const QVariantMap mv = v.toMap();
         if (mv.value(QStringLiteral("resumeMs")).toLongLong() <= 0) continue;
         const double pct = mv.value(QStringLiteral("watchedPct")).toDouble();
@@ -182,7 +191,7 @@ void QmlSessionBridge::rebuildResumeItems()
         }
         rows.append({ mv.value(QStringLiteral("resumeAt")).toLongLong(), o });
     }
-    for (const QVariant &v : gameLibrary()) {
+    for (const QVariant &v : gameItems(true)) {
         const QVariantMap g = v.toMap();
         if (g.value(QStringLiteral("lastPlayed")).toLongLong() <= 0) continue;
         QVariantMap o;

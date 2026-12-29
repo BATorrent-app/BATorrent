@@ -103,9 +103,13 @@ int QmlSessionBridge::bestVideoFile(int row) const
 int QmlSessionBridge::videoToPlay(int row) const
 {
     if (row < 0 || row >= m_session->torrentCount()) return -1;
+    return videoToPlay(m_session->torrentHashAt(row), m_session->filesAt(row));
+}
+
+int QmlSessionBridge::videoToPlay(const QString &infoHash, const std::vector<FileInfo> &files) const
+{
     static const QStringList videoExts = {".mp4",".mkv",".avi",".mov",".wmv",".flv",".webm",".m4v",".ts"};
-    const auto files = m_session->filesAt(row);
-    const QString pre = QStringLiteral("resume_%1_").arg(m_session->torrentHashAt(row));
+    const QString pre = QStringLiteral("resume_%1_").arg(infoHash);
     QSettings s;
     QList<WatchedVideo> videos;
     for (int i = 0; i < int(files.size()); ++i) {

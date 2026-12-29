@@ -24,6 +24,12 @@ Item {
     property bool aheadShown: false
     property bool starved: false
 
+    // All of it is on disk: nothing left to ask, and each answer keeps the
+    // window waiting on the engine while a film is on.
+    property bool complete: false
+    onInfoHashChanged: complete = false
+    onFileIndexChanged: complete = false
+
     readonly property bool stillDownloading: ((streamStats && streamStats.progress) || 0) < 0.999
     // From the playback position, not the start: after a seek the start may
     // never have been fetched, and what matters is the run ahead of here.
@@ -47,12 +53,18 @@ Item {
 
     Timer {
         interval: 1000; repeat: true
-        running: root.windowVisible && typeof session !== "undefined"
+        running: root.windowVisible && !root.complete && typeof session !== "undefined"
         triggeredOnStart: true
         onTriggered: {
             const d = root.mediaPlayer ? root.mediaPlayer.duration : 0
-            root.streamStats = session.streamFileStats(root.infoHash, root.fileIndex,
-                                                       d > 0 ? root.mediaPlayer.position / d : 0)
+            const stats = session.streamFileStats(root.infoHash, root.fileIndex,
+                                                  d > 0 ? root.mediaPlayer.position / d : 0)
+            if (stats && stats.totalBytes > 0 && stats.buffered >= 1) {
+                stats.bufferedFrom = 0
+                stats.bufferedTo = 1
+                root.complete = true
+            }
+            root.streamStats = stats
             if (!root.aheadShown && root.stillDownloading && root.bufferedAheadMs > 1500) {
                 root.aheadShown = true
                 aheadPill.show()

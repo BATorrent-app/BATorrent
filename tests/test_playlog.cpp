@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include "services/games/seenprocesses.h"
 #include "services/games/playlog.h"
 
 #include <QDateTime>
@@ -114,4 +115,27 @@ TEST_CASE("a corrupt or hostile file loads as empty or skips the bad rows", "[pl
     }
     PlayLog broken(path);
     REQUIRE(broken.summary("h").totalSecs == 0);
+}
+
+TEST_CASE("the look for running games opens each process once", "[unit][games]")
+{
+    SeenProcesses seen;
+    const QStringList folders{ QStringLiteral("D:/Games/A") };
+    seen.begin(folders);
+    CHECK(seen.isNew(10, "explorer.exe"));
+    CHECK(seen.isNew(20, "a.exe"));
+    seen.end();
+    seen.begin(folders);
+    CHECK_FALSE(seen.isNew(10, "explorer.exe"));
+    CHECK(seen.isNew(20, "game.exe"));   // the number was given to another program
+    CHECK(seen.isNew(30, "b.exe"));
+    seen.end();
+    seen.begin(folders);
+    CHECK_FALSE(seen.isNew(30, "b.exe"));
+    seen.end();
+    seen.begin(folders);
+    CHECK(seen.isNew(10, "explorer.exe"));   // gone from the last look
+    seen.end();
+    seen.begin({ QStringLiteral("D:/Games/A"), QStringLiteral("D:/Games/B") });
+    CHECK(seen.isNew(10, "explorer.exe"));   // a new game to look for
 }
