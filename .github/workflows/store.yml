@@ -28,6 +28,12 @@ jobs:
         with:
           submodules: recursive
 
+      # batwg (the in-app VPN) is Go; without it CMake skips the VPN
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/batwg/go.mod
+          cache-dependency-path: tools/batwg/go.sum
+
       - name: Apply fork patches
         shell: bash
         run: ./scripts/apply-fork-patches.sh
@@ -49,11 +55,12 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: C:\vcpkg\installed
-          key: vcpkg-boost-openssl-x64-windows-store-v1
+          key: vcpkg-libtorrent-x64-windows-v1
 
-      - name: Install Boost/OpenSSL via vcpkg
+      # The same set build.yml installs: a list of its own here missed zlib.
+      - name: Install libtorrent deps via vcpkg
         if: steps.cache-vcpkg.outputs.cache-hit != 'true'
-        run: C:\vcpkg\vcpkg install boost-system boost-asio openssl:x64-windows
+        run: C:\vcpkg\vcpkg install libtorrent:x64-windows
 
       - name: Cache choco packages
         id: cache-choco
@@ -113,6 +120,19 @@ jobs:
           $forkDll = "build/third_party/libtorrent/Release/torrent-rasterbar.dll"
           if (!(Test-Path $forkDll)) { throw "fork libtorrent DLL missing at $forkDll" }
           Copy-Item $forkDll -Destination msix-layout/ -Force
+
+          # windeployqt skips the MSVC runtime on a bare runner, see build.yml
+          $vcRedist = Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio" -Recurse -Directory `
+                        -Filter "x64" -ErrorAction SilentlyContinue |
+                      Where-Object { $_.FullName -match '\\VC\\Redist\\MSVC\\[^\\]+\\x64$' } |
+                      Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$vcRedist) { throw "MSVC runtime not found: the app would not open on a clean machine" }
+          Get-ChildItem $vcRedist.FullName -Recurse -Filter "*.dll" |
+            Where-Object { $_.Name -match '^(MSVCP140|VCRUNTIME140|CONCRT140)' } |
+            Copy-Item -Destination msix-layout/ -Force
+
+          if (!(Test-Path build/Release/batwg.exe)) { throw "batwg.exe was not built (is Go on the runner?)" }
+          Copy-Item build/Release/batwg.exe msix-layout/
           ./scripts/ci/trim-windows-bundle.ps1 -Dir msix-layout
 
           $raw = [System.IO.File]::ReadAllText("$PWD\installer\msix\AppxManifest.xml", [System.Text.Encoding]::UTF8)

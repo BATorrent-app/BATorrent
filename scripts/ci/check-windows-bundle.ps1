@@ -19,6 +19,7 @@ function Err($msg) {
 $required = @(
     "BATorrent.exe",
     "BATorrentPlayer.exe",
+    "batwg.exe",
     "torrent-rasterbar.dll",
     "platforms\qwindows.dll",
     "Qt6Core.dll",
