@@ -42,7 +42,7 @@ ModalShell {
     function ghLink(user) { return "<a href=\"https://github.com/" + user + "\">" + user + "</a>" }
     readonly property var releaseContent: (i18n.language, {
         "5.0": {
-            date: "2026-12-27",
+            date: "2026-12-29",
             lead: { title: t("wn50_lead_t"), body: t("wn50_lead_b"),
                     action: "themes",
                     themes: [ { name: t("theme_default"), shot: "default-bg" },
