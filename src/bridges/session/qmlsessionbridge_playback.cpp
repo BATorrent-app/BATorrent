@@ -43,7 +43,7 @@ void QmlSessionBridge::streamSelected()
     auto files = m_session->filesAt(row);
     TorrentInfo info = m_session->torrentAt(row);
     auto stripBt = [](const QString &p){ return p.endsWith(QStringLiteral(".!bt")) ? p.chopped(4) : p; };
-    const int bestIdx = bestVideoFile(row);
+    const int bestIdx = videoToPlay(row);
     if (guardRefuses(m_session->torrentHashAt(row), bestIdx)) return;
     if (bestIdx < 0) { emit toast(tr_("ctx_stream"), tr_("stream_no_video")); return; }
     prepStream(row, bestIdx);
@@ -96,6 +96,38 @@ int QmlSessionBridge::bestVideoFile(int row) const
             }
     }
     return bestIdx;
+}
+
+// A series torrent played as a whole goes on from where it was: the largest
+// file opened episode 2 for someone in the middle of episode 1.
+int QmlSessionBridge::videoToPlay(int row) const
+{
+    if (row < 0 || row >= m_session->torrentCount()) return -1;
+    static const QStringList videoExts = {".mp4",".mkv",".avi",".mov",".wmv",".flv",".webm",".m4v",".ts"};
+    const auto files = m_session->filesAt(row);
+    const QString pre = QStringLiteral("resume_%1_").arg(m_session->torrentHashAt(row));
+    QSettings s;
+    QList<WatchedVideo> videos;
+    for (int i = 0; i < int(files.size()); ++i) {
+        const FileInfo &f = files[size_t(i)];
+        QString path = QDir::fromNativeSeparators(f.path);
+        if (path.endsWith(QStringLiteral(".!bt"))) path.chop(4);
+        if (std::none_of(videoExts.begin(), videoExts.end(),
+                         [&](const QString &e) { return path.endsWith(e, Qt::CaseInsensitive); })) continue;
+        const ParsedName pn = NameParser::parse(path.section(QLatin1Char('/'), -1));
+        const QString key = pre + QString::number(i);
+        WatchedVideo v;
+        v.index = i;
+        v.season = pn.season;
+        v.episode = pn.episode;
+        v.size = f.size;
+        v.resumeMs = s.value(key, 0).toLongLong();
+        v.lastAt = s.value(key + QStringLiteral("_at"), 0).toLongLong();
+        v.watched = s.value(key + QStringLiteral("_watched"), false).toBool();
+        v.here = f.priority > 0 || f.progress >= 0.02f;
+        videos << v;
+    }
+    return EpisodeGroup::fileToContinue(videos);
 }
 
 namespace {
@@ -179,7 +211,7 @@ void QmlSessionBridge::prepStream(int row, int fileIndex)
 QString QmlSessionBridge::streamUrl(int row)
 {
     if (m_streamPort == 0) return {};
-    const int bestIdx = bestVideoFile(row);
+    const int bestIdx = videoToPlay(row);
     if (bestIdx < 0) return {};
     const QString hash = m_session->torrentHashAt(row);
     if (hash.isEmpty()) return {};
@@ -204,7 +236,7 @@ void QmlSessionBridge::playSelected()
     if (!hasSelection()) return;
     const int row = m_selectedIndex;
     const QString hash = m_session->torrentHashAt(row);
-    if (guardRefuses(hash, bestVideoFile(row))) return;   // before streamUrl() resumes the torrent
+    if (guardRefuses(hash, videoToPlay(row))) return;   // before streamUrl() resumes the torrent
     const QString url = streamUrl(row);
     if (url.isEmpty()) { emit toast(tr_("ctx_stream"), tr_("stream_no_video")); return; }
     const TorrentInfo info = m_session->torrentAt(row);
@@ -286,8 +318,8 @@ QString QmlSessionBridge::streamFileName(const QString &infoHash, int fileIndex)
 void QmlSessionBridge::playByHash(const QString &infoHash)
 {
     const int row = m_session->torrentIndexByInfoHash(infoHash);
-    if (row < 0 || guardRefuses(infoHash, bestVideoFile(row))) return;
-    const QString url = streamUrl(row);                  // preps priorities + picks the best video
+    if (row < 0 || guardRefuses(infoHash, videoToPlay(row))) return;
+    const QString url = streamUrl(row);                  // preps priorities + picks the video
     if (url.isEmpty()) { emit toast(tr_("ctx_stream"), tr_("stream_no_video")); return; }
     const TorrentInfo info = m_session->torrentAt(row);
     const int fileIdx = url.section('/', -1).toInt();
@@ -295,8 +327,7 @@ void QmlSessionBridge::playByHash(const QString &infoHash)
     emit openPlayer(url, info.name, infoHash, fileIdx);
 }
 
-// Resume a *specific* file (the episode you were watching): streamUrl() picks the
-// largest video, which is wrong for a series. The HUB hero passes the resume file.
+// Play a *specific* file (the episode picked).
 void QmlSessionBridge::playByHashFile(const QString &infoHash, int fileIndex)
 {
     const int row = m_session->torrentIndexByInfoHash(infoHash);
@@ -334,21 +365,25 @@ QVariantMap QmlSessionBridge::watchState(const QString &infoHash) const
     if (row < 0) return out;
     static const QStringList videoExts = {".mp4",".mkv",".avi",".mov",".wmv",".flv",".webm",".m4v",".ts"};
     const auto files = m_session->filesAt(row);
-    int best = -1, videos = 0;
-    qint64 bestSize = 0;
+    const int best = videoToPlay(row);
+    int videos = 0;
+    bool started = false;
+    QSettings s;
     for (int i = 0; i < int(files.size()); ++i) {
         QString mp = files[i].path;
         if (mp.endsWith(QStringLiteral(".!bt"))) mp.chop(4);
         for (const auto &ext : videoExts)
             if (mp.endsWith(ext, Qt::CaseInsensitive)) {
                 ++videos;
-                if (files[i].size > bestSize) { bestSize = files[i].size; best = i; }
+                const QString key = QStringLiteral("resume_%1_%2").arg(infoHash).arg(i);
+                started = started || s.value(key, 0).toLongLong() > 0
+                          || s.value(key + QStringLiteral("_watched"), false).toBool();
                 break;
             }
     }
     out[QStringLiteral("videos")] = videos;
+    out[QStringLiteral("started")] = started;   // any of its videos
     if (best < 0) return out;
-    QSettings s;
     const QString rk = QStringLiteral("resume_%1_%2").arg(infoHash).arg(best);
     out[QStringLiteral("fileIndex")] = best;
     out[QStringLiteral("watched")] = s.value(rk + QStringLiteral("_watched"), false).toBool();

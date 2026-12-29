@@ -49,20 +49,19 @@ QVariantList QmlSessionBridge::movieLibrary() const
     for (int row = 0; row < n; ++row) {
         if (isGameTorrent(row)) continue;                // a game's bundled .mp4 isn't a movie
         auto files = m_session->filesAt(row);
-        int bestIdx = -1; qint64 bestSize = 0;
         struct Vid { int idx; QString name; int season; int episode; float progress; };
         std::vector<Vid> vids;                           // all video files (for episode picking)
         for (int i = 0; i < int(files.size()); ++i) {
             const QString mp = stripBt(files[i].path);
             for (const auto &ext : videoExts)
                 if (mp.endsWith(ext, Qt::CaseInsensitive)) {
-                    if (files[i].size > bestSize) { bestSize = files[i].size; bestIdx = i; }
                     const QString fname = QFileInfo(QDir::fromNativeSeparators(mp)).fileName();
                     const ParsedName pn = NameParser::parse(fname);
                     vids.push_back({ i, fname, pn.season, pn.episode, files[i].progress });
                     break;
                 }
         }
+        const int bestIdx = videoToPlay(row);             // where "continue" goes on
         if (bestIdx < 0) continue;                       // no video file
 
         const TorrentInfo info = m_session->torrentAt(row);

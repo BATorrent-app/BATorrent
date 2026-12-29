@@ -219,3 +219,40 @@ TEST_CASE("real pack file names read as their own episode", "[episodegroup]")
     auto judas = T("[Judas] Bleach - 003.mkv");
     CHECK(judas.episode == 3);
 }
+
+// Harry Potter S01E01-02: episode 1 stopped at 5 min, and pressing play the
+// next day opened episode 2, the larger file, not even downloaded.
+TEST_CASE("playing a series torrent goes on from where it was", "[episodegroup]")
+{
+    auto v = [](int index, int season, int episode, qint64 size) {
+        WatchedVideo w; w.index = index; w.season = season; w.episode = episode; w.size = size; w.here = true;
+        return w;
+    };
+    WatchedVideo e2 = v(0, 1, 2, 4673), e1 = v(3, 1, 1, 4487), e3 = v(5, 1, 3, 100);
+    e2.here = false;
+
+    e1.resumeMs = 313792; e1.lastAt = 100;
+    e2.lastAt = 200;                                     // opened by mistake, closed at once
+    CHECK(EpisodeGroup::fileToContinue({ e2, e1 }) == 3);
+
+    e2.resumeMs = 60000;                                 // both in the middle: the latest
+    CHECK(EpisodeGroup::fileToContinue({ e2, e1 }) == 0);
+
+    e1.resumeMs = 0; e1.watched = true; e2.resumeMs = 0; // 1 seen to the end: the next
+    CHECK(EpisodeGroup::fileToContinue({ e2, e1, e3 }) == 0);
+
+    e1 = v(3, 1, 1, 4487); e2 = v(0, 1, 2, 4673);        // nothing watched: the first
+    CHECK(EpisodeGroup::fileToContinue({ e2, e1, e3 }) == 3);
+    e1.here = false;                                     // only 2 was downloaded
+    CHECK(EpisodeGroup::fileToContinue({ e2, e1, e3 }) == 0);
+
+    e1.watched = e2.watched = e3.watched = true;         // all of it: from the start
+    CHECK(EpisodeGroup::fileToContinue({ e2, e1, e3 }) == 3);
+
+    // a special and a sample don't jump the queue
+    CHECK(EpisodeGroup::fileToContinue({ v(1, 0, 1, 900), v(2, 1, 1, 5), v(4, 1, 1, 800), v(6, 1, 2, 800) }) == 4);
+
+    // a film with an extra: the film
+    CHECK(EpisodeGroup::fileToContinue({ v(0, -1, -1, 50), v(1, -1, -1, 9000) }) == 1);
+    CHECK(EpisodeGroup::fileToContinue({}) == -1);
+}

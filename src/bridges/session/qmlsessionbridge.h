@@ -585,6 +585,7 @@ private slots:
     void onWatchTick();   // poll pending Get&Watch hashes; open the player when buffered
     void pollPendingWatch(bool verbose);
     int bestVideoFile(int row) const;          // the largest video file, or -1
+    int videoToPlay(int row) const;            // the one to go on with, see EpisodeGroup::fileToContinue
     // The file a pending watch plays: its target's episode, else the largest video.
     int watchFile(int row, const QString &infoHash);
     void pollPendingFilePick();   // pickFileWhenReady: set priorities once metadata is in

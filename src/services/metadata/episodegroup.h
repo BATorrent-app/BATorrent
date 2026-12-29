@@ -24,6 +24,17 @@ struct EpisodeFile {
     QString how;   // "filename" | "fileIdx" | "episode" | "largest" | ""
 };
 
+// One video of a torrent, with what was watched of it.
+struct WatchedVideo {
+    int index = -1;
+    int season = -1, episode = -1;
+    qint64 size = 0;
+    qint64 resumeMs = 0;    // where it stopped; 0 when never started or watched to the end
+    qint64 lastAt = 0;      // when it last played
+    bool watched = false;
+    bool here = false;      // wanted, or already downloaded
+};
+
 class EpisodeGroup
 {
 public:
@@ -37,6 +48,11 @@ public:
     // index, the season+episode read from each video's name, the largest video.
     static EpisodeFile pickFile(const QStringList &paths, const QList<qint64> &sizes,
                                 int fileIdx, const QString &fileName, int season, int episode);
+
+    // Which video opens when the torrent is played as a whole: the one left in
+    // the middle, else the episode after the last one watched, else the first
+    // episode that is here. The largest only when nothing is an episode.
+    static int fileToContinue(QList<WatchedVideo> videos);
 };
 
 #endif

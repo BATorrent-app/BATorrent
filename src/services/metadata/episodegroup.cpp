@@ -7,6 +7,9 @@
 
 #include <QRegularExpression>
 
+#include <algorithm>
+#include <climits>
+
 namespace {
 
 // Letters and digits only, accents dropped: "Bleach: Sennen-Kessen" and
@@ -209,4 +212,34 @@ EpisodeFile EpisodeGroup::pickFile(const QStringList &paths, const QList<qint64>
     for (int i = 0; i < paths.size(); ++i)
         if (isVideo(i) && (best < 0 || sizeAt(i) > sizeAt(best))) best = i;
     return { best, best >= 0 ? QStringLiteral("largest") : QString() };
+}
+
+int EpisodeGroup::fileToContinue(QList<WatchedVideo> videos)
+{
+    const WatchedVideo *paused = nullptr, *last = nullptr, *largest = nullptr;
+    int episodes = 0;
+    for (const WatchedVideo &v : std::as_const(videos)) {
+        if (v.resumeMs > 0 && !v.watched && (!paused || v.lastAt > paused->lastAt)) paused = &v;
+        if (!largest || v.size > largest->size) largest = &v;
+        if (v.episode > 0) ++episodes;
+    }
+    if (paused) return paused->index;
+    if (!largest) return -1;
+    if (episodes < 2) return largest->index;
+
+    videos.removeIf([](const WatchedVideo &v) { return v.episode <= 0; });
+    // specials after the seasons; of two files of one episode, the bigger (a sample is not it)
+    const auto place = [](const WatchedVideo &v) { return qMakePair(v.season == 0 ? INT_MAX : v.season, v.episode); };
+    std::sort(videos.begin(), videos.end(), [&](const WatchedVideo &a, const WatchedVideo &b) {
+        if (place(a) != place(b)) return place(a) < place(b);
+        return a.size > b.size;
+    });
+    for (const WatchedVideo &v : std::as_const(videos))
+        if (v.watched && (!last || v.lastAt > last->lastAt)) last = &v;
+    if (last)
+        for (const WatchedVideo &v : std::as_const(videos))
+            if (!v.watched && place(v) > place(*last)) return v.index;
+    for (const WatchedVideo &v : std::as_const(videos))
+        if (!v.watched && v.here) return v.index;
+    return videos.first().index;
 }

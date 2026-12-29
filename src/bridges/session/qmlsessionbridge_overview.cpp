@@ -80,7 +80,7 @@ QVariantMap QmlSessionBridge::overview() const
         } else {
             const QVariantMap w = watchState(hash);
             if (w.value(QStringLiteral("videos")).toInt() < 1) continue;
-            if (w.value(QStringLiteral("watched")).toBool() || w.value(QStringLiteral("resumeMs")).toLongLong() > 0) continue;
+            if (w.value(QStringLiteral("started")).toBool()) continue;
             m[QStringLiteral("type")] = QStringLiteral("video");
         }
         if (info.completedTime > 0) m[QStringLiteral("since")] = info.completedTime;

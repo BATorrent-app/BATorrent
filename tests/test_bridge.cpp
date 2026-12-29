@@ -2299,3 +2299,43 @@ TEST_CASE("Search bridge: a next episode from a pack fetches only that episode",
     const int row = session.torrentIndexByInfoHash(QStringLiteral("552c38040353bac55744f1dd86f8932bd7f3a899"));
     if (row >= 0) session.removeTorrent(row, false);
 }
+
+TEST_CASE("Session bridge: playing a torrent opens the episode left in the middle", "[bridge][playback]")
+{
+    app();
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    QDir().mkpath(tmp.path() + "/dl");
+    const QString extra = tmp.path() + "/bat_video_cont";
+    QDir().mkpath(extra);
+    QFile e2(extra + "/Show.S01E02.mkv");               // larger than episode 1
+    REQUIRE(e2.open(QIODevice::WriteOnly));
+    e2.write(QByteArray(900, 'e'));
+    e2.close();
+
+    SessionManager session;
+    MetadataResolver resolver;
+    QmlSessionBridge bridge(&session, &resolver);
+    bridge.setStreamPort(18768);
+    const int row = session.torrentCount();
+    session.addTorrent(makeVideoFixtureTorrent(tmp.path(), QStringLiteral("cont")), tmp.path() + "/dl");
+    REQUIRE(pumpUntil([&] { return session.torrentCount() == row + 1; }));
+    REQUIRE(pumpUntil([&] { return session.filesAt(row).size() == 3; }));
+    const QString hash = session.torrentHashAt(row);
+    int first = -1;
+    const auto files = session.filesAt(row);
+    for (int i = 0; i < int(files.size()); ++i)
+        if (files[size_t(i)].path.contains(QLatin1String("S01E01"))) first = i;
+    REQUIRE(first >= 0);
+    const QString key = QStringLiteral("resume_%1_%2").arg(hash).arg(first);
+    QSettings().setValue(key, 313792);
+    QSettings().setValue(key + QStringLiteral("_at"), qint64(1000));
+
+    QSignalSpy opened(&bridge, &QmlSessionBridge::openPlayer);
+    bridge.playByHash(hash);
+    REQUIRE(opened.count() == 1);
+    CHECK(opened.at(0).at(3).toInt() == first);
+    CHECK(bridge.watchState(hash).value(QStringLiteral("fileIndex")).toInt() == first);
+    bridge.clearResume(hash, first);
+    session.removeTorrent(row, false);
+}
