@@ -227,6 +227,7 @@ Item {
         onActionRequested: function (a) {
             if (a === "add") addDlg.open()
             else if (a === "downloads") host.currentPage = 0
+            else if (a === "themes") host.openThemes()
         }
     }
     // The wizard's picture of the app needs a library, or grid and list look

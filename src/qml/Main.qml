@@ -79,6 +79,12 @@ Window {
         win.lastPage = currentPage
     }
     property int lastPage: 0
+    // Settings, at the themes
+    function openThemes() {
+        settingsPage.searchFor("")
+        settingsPage.sec = 0
+        currentPage = 3
+    }
     // Settings, at the addons
     property bool addonsFromFind: false
     function openAddons() {

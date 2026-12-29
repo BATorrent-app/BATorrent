@@ -3,7 +3,7 @@
 // See LICENSE file for details
 
 // "There is more below": at the foot of a Flickable whose content runs past
-// it, the content fades out and a "More below" pill scrolls on by most of a
+// it, the content fades out and a "More below" link scrolls on by most of a
 // page. Gone once the end is in view. Place it over the Flickable, anchored
 // to its bottom.
 import QtQuick
@@ -17,7 +17,7 @@ Item {
     readonly property bool more: flick.contentHeight > flick.height + 2
                                  && flick.contentY + flick.height < flick.contentHeight - 8
     width: flick.width
-    height: 84
+    height: 64
     visible: opacity > 0
     opacity: more ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Theme.durBase; easing.type: Theme.easeOut } }
@@ -26,7 +26,7 @@ Item {
         anchors.fill: parent
         gradient: Gradient {
             GradientStop { position: 0; color: Qt.rgba(hint.background.r, hint.background.g, hint.background.b, 0) }
-            GradientStop { position: 0.5; color: Qt.rgba(hint.background.r, hint.background.g, hint.background.b, 0.92) }
+            GradientStop { position: 0.45; color: Qt.rgba(hint.background.r, hint.background.g, hint.background.b, 0.92) }
             GradientStop { position: 1; color: hint.background }
         }
     }
@@ -40,12 +40,11 @@ Item {
         id: pill
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 12
+        anchors.bottomMargin: 6
         width: pillRow.implicitWidth + 26
-        height: 30
-        radius: 15
-        color: pillMa.containsMouse ? Theme.hover2 : Theme.panel
-        border.color: Theme.hair; border.width: 1
+        height: 28
+        radius: Theme.rad(6)
+        color: pillMa.containsMouse ? Theme.hover : "transparent"
         Row {
             id: pillRow
             anchors.centerIn: parent

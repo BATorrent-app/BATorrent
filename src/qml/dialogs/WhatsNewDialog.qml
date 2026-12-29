@@ -11,7 +11,7 @@
 // language it read as a window half translated. Older notes stay as they were
 // written. Key by
 // "major.minor" so hotfix bumps keep the release's message; an exact-version
-// key still wins. A release can carry date, lead {title, body, action, image},
+// key still wins. A release can carry date, lead {title, body, action, themes},
 // items [{title, body, showMe, image}] and fixes []; older ones only have
 // highlights, which show as plain items. An image is a picture of the app
 // bundled under qrc:/images/whatsnew/ (16:10 for an item).
@@ -30,11 +30,12 @@ ModalShell {
     function dismiss() { close(); done() }
 
     signal done()                                  // Got it
-    signal actionRequested(string action)          // "add", "downloads"
+    signal actionRequested(string action)          // "add", "downloads", "themes"
     signal releaseNotesRequested(string version)   // "" = this one
 
     readonly property string appVer: (typeof themeBridge !== "undefined" && themeBridge.appVersion) ? themeBridge.appVersion : ""
-    readonly property string shortVer: appVer.split(".").slice(0, 2).join(".")
+    property string contentVersion: appVer         // a test shows a release of its choice
+    readonly property string shortVer: contentVersion.split(".").slice(0, 2).join(".")
     readonly property string feedbackUrl: "https://docs.google.com/forms/d/e/1FAIpQLScdwLxWC-LB4wLuMI6_D3-QNPLNJPpzbob5LU0Y2yMnhaBFrg/viewform"
 
     function t(key) { return i18n.t(key) }
@@ -43,8 +44,14 @@ ModalShell {
         "5.0": {
             date: "2026-12-27",
             lead: { title: t("wn50_lead_t"), body: t("wn50_lead_b"),
-                    action: "downloads",
-                    image: "qrc:/images/whatsnew/themes.jpg" },
+                    action: "themes",
+                    themes: [ { name: t("theme_default"), shot: "default-bg" },
+                              { name: t("theme_cinema"), shot: "dark-bg" },
+                              { name: t("set_theme_light"), shot: "light-bg" },
+                              { name: "Midnight", shot: "midnight-bg" },
+                              { name: "Sakura", shot: "sakura-bg" },
+                              { name: "Dark Star", shot: "darkstar-bg" },
+                              { name: "Matrix", shot: "matrix-bg" } ] },
             items: [
                 { title: t("wn50_vpn_t"), body: t("wn50_vpn_b"), image: "qrc:/images/whatsnew/vpn.jpg" },
                 { title: t("wn50_series_t"), body: t("wn50_series_b"), image: "qrc:/images/whatsnew/series.jpg" },
@@ -182,7 +189,7 @@ ModalShell {
             ]
         }
     })
-    readonly property var content: releaseContent[appVer]
+    readonly property var content: releaseContent[contentVersion]
         || releaseContent[shortVer]
         || ({ note: "", highlights: [] })
     // the letter without its own sign-off and feedback line: the column has both
@@ -202,314 +209,395 @@ ModalShell {
     function fmtBytes(b) { return typeof session !== "undefined" ? session.humanSize(b) : "" }
     function fmtDate(d) { return TimeAgo.date(d, i18n.localeName, true) }
 
+    // One grid for the whole card: the same margin on both sides of both
+    // columns, four columns of pictures on the right, one footer line across.
+    readonly property int margin: 32
+    readonly property int gap: 12
+    readonly property int footerHeight: Math.max(72, feedbackLine.implicitHeight + 28)
+    // the letter takes the odd pixels, so four pictures end on the margin
+    readonly property int letterWidth: {
+        var w = Math.round(Math.min(420, card.width * 0.4))
+        return w + (Math.floor(card.width) - w - 2 * margin - 3 * gap) % 4
+    }
+    readonly property int newsWidth: Math.floor(card.width) - letterWidth - 2 * margin
+    readonly property int picColumns: newsWidth < 380 ? 2 : 4
+    readonly property int picWidth: (newsWidth - 3 * gap) / 4
+    readonly property int tileWidth: picColumns === 4 ? picWidth : (newsWidth - gap) / 2
+    readonly property bool itemsHavePics: items.some(function (i) { return !!i.image })
+    function act(a) { close(); done(); actionRequested(a) }
 
-    RowLayout {
-        anchors.fill: parent
-        spacing: 0
+    // a 16:10 picture of the app
+    component Pic: Item {
+        property string source
+        implicitHeight: Math.round(width * 10 / 16)
+        RoundedImage {
+            anchors.fill: parent
+            radius: Theme.rad(6)
+            sources: [parent.source]
+            sourceWidth: 320
+        }
+        Rectangle { anchors.fill: parent; radius: Theme.rad(6); color: "transparent"; border.color: Theme.hair; border.width: 1 }
+    }
 
-        // ================= the letter =================
-        ColumnLayout {
-            Layout.preferredWidth: Math.min(420, dlg.card.width * 0.4)
-            Layout.fillWidth: false
-            Layout.fillHeight: true
-            spacing: 0
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-            Flickable {
-                id: letter
-                anchors.fill: parent
-                clip: true
-                contentWidth: width
-                contentHeight: letterCol.implicitHeight + 60
-                boundsBehavior: Flickable.StopAtBounds
-                ColumnLayout {
-                    id: letterCol
-                    x: 36; y: 34
-                    width: letter.width - 72
-                    spacing: 0
-                    Text { text: dlg.shortVer; color: Theme.t1; font.family: "New Rocker"; font.pixelSize: 96; lineHeight: 0.85 }
-                    RowLayout {
+    // ================= the letter =================
+    Item {
+        id: letterPane
+        width: dlg.letterWidth
+        anchors { top: parent.top; bottom: footerLine.top }
+        Flickable {
+            id: letter
+            anchors.fill: parent
+            clip: true
+            contentWidth: width
+            contentHeight: letterCol.y + letterCol.height + dlg.margin
+            boundsBehavior: Flickable.StopAtBounds
+            WheelScroller { flick: letter }
+            ColumnLayout {
+                id: letterCol
+                x: dlg.margin; y: 10
+                width: letter.width - 2 * dlg.margin
+                // the signature sits at the foot when the letter is short
+                height: Math.max(implicitHeight, letter.height - y - dlg.margin)
+                spacing: 0
+                Text {
+                    objectName: "bigVersion"
+                    // the digits' ink starts on the margin, not their box
+                    Layout.leftMargin: -versionInk.tightBoundingRect.x
+                    text: dlg.shortVer
+                    color: Theme.t1; font.family: "New Rocker"; font.pixelSize: 104; lineHeight: 0.85
+                    TextMetrics { id: versionInk; text: dlg.shortVer; font.family: "New Rocker"; font.pixelSize: 104 }
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 22
+                    // the date goes under the name when they don't fit in a line
+                    columns: brand.implicitWidth + releaseDate.implicitWidth + dlg.gap <= letterCol.width ? 2 : 1
+                    Text {
+                        id: brand
+                        Layout.alignment: Qt.AlignBaseline
+                        text: "<font color=\"" + Theme.down + "\">BAT</font>orrent"
+                        textFormat: Text.StyledText
+                        color: Theme.t1; font.family: "New Rocker"; font.pixelSize: 28
+                    }
+                    Text {
+                        id: releaseDate
+                        objectName: "releaseDate"
+                        Layout.alignment: Qt.AlignBaseline
                         Layout.fillWidth: true
-                        Row {
-                            Text { text: "BAT"; color: Theme.down; font.family: "New Rocker"; font.pixelSize: 26 }
-                            Text { text: "orrent"; color: Theme.t1; font.family: "New Rocker"; font.pixelSize: 26 }
-                        }
-                        Item { Layout.fillWidth: true }
-                        Text { text: (i18n.language, dlg.fmtDate(dlg.content.date)); color: Theme.t3; font.pixelSize: 13; font.family: Theme.fontSans }
-                    }
-                    Rectangle { Layout.topMargin: 14; Layout.bottomMargin: 26; width: 40; height: 2; color: Theme.down }
-                    Repeater {
-                        model: dlg.noteParas
-                        delegate: Text {
-                            required property var modelData
-                            required property int index
-                            Layout.fillWidth: true
-                            Layout.topMargin: index > 0 ? 12 : 0
-                            text: modelData
-                            textFormat: Text.StyledText
-                            linkColor: Theme.accentText
-                            color: Theme.t1; font.pixelSize: 15; font.family: Theme.fontSans
-                            wrapMode: Text.WordWrap; lineHeight: 1.4
-                            onLinkActivated: function (link) { Qt.openUrlExternally(link) }
-                        }
-                    }
-                    RowLayout {
-                        Layout.topMargin: 24
-                        spacing: 12
-                        RoundedImage {
-                            width: 38; height: 38
-                            radius: 19
-                            sources: ["qrc:/images/avatar-mateus.jpg"]
-                            sourceWidth: 76
-                        }
-                        ColumnLayout {
-                            spacing: 0
-                            Text { text: "Mateus"; color: Theme.t1; font.family: "New Rocker"; font.pixelSize: 19 }
-                            Text { text: (i18n.language, i18n.t("wn_builds_solo")); color: Theme.t3; font.pixelSize: 12; font.family: Theme.fontSans }
-                        }
+                        horizontalAlignment: parent.columns === 2 ? Text.AlignRight : Text.AlignLeft
+                        text: (i18n.language, dlg.fmtDate(dlg.content.date))
+                        color: Theme.t3; font.pixelSize: 13; font.family: Theme.fontSans
                     }
                 }
-            }
-            ScrollHint { flick: letter; anchors.bottom: parent.bottom }
-            }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.hairSoft }
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.margins: 30
-                Layout.topMargin: 22
-                spacing: 12
-                Text { objectName: "feedbackLine"; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: (i18n.language, i18n.t("wn_feedback")); color: Theme.t2; font.pixelSize: 13; font.family: Theme.fontSans }
-                Rectangle {
+                Repeater {
+                    model: dlg.noteParas
+                    delegate: Text {
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        Layout.topMargin: index > 0 ? 14 : 0
+                        text: modelData
+                        textFormat: Text.StyledText
+                        linkColor: Theme.accentText
+                        color: Theme.t1; font.pixelSize: 15; font.family: Theme.fontSans
+                        wrapMode: Text.WordWrap; lineHeight: 1.4
+                        onLinkActivated: function (link) { Qt.openUrlExternally(link) }
+                    }
+                }
+                Item { Layout.fillHeight: true; Layout.minimumHeight: 24 }
+                RowLayout {
+                    objectName: "signature"
                     Layout.fillWidth: true
-                    implicitHeight: 38
-                    radius: Theme.rad(8)
-                    color: tellMa.containsMouse ? Theme.hover : "transparent"
-                    border.color: Theme.hair; border.width: 1
-                    Text { anchors.centerIn: parent; text: (i18n.language, i18n.t("wn_tell_me")) + "  ↗"; color: Theme.t1; font.pixelSize: 14; font.weight: Font.DemiBold; font.family: Theme.fontSans }
-                    MouseArea { id: tellMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Qt.openUrlExternally(dlg.feedbackUrl) }
+                    spacing: dlg.gap
+                    RoundedImage {
+                        Layout.preferredWidth: 40; Layout.preferredHeight: 40
+                        radius: 20
+                        sources: ["qrc:/images/avatar-mateus.jpg"]
+                        sourceWidth: 80
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text { text: "Mateus"; color: Theme.t1; font.family: "New Rocker"; font.pixelSize: 19 }
+                        Text { Layout.fillWidth: true; elide: Text.ElideRight; text: (i18n.language, i18n.t("wn_builds_solo")); color: Theme.t3; font.pixelSize: 12; font.family: Theme.fontSans }
+                    }
                 }
             }
         }
-        Rectangle { Layout.preferredWidth: 1; Layout.fillHeight: true; color: Theme.hair }
+        ScrollHint { flick: letter; anchors.bottom: parent.bottom }
+    }
 
-        // ================= what changed =================
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 0
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 60
-                Layout.leftMargin: 32; Layout.rightMargin: 14
-                Text { Layout.fillWidth: true; text: (i18n.language, i18n.t("whatsnew_title")); color: Theme.t1; font.pixelSize: 17; font.weight: Font.DemiBold; font.family: Theme.fontSans }
-                CloseButton {
-                    onClicked: dlg.dismiss()
+    // ================= what changed =================
+    Item {
+        id: newsPane
+        anchors { left: letterPane.right; right: parent.right; top: parent.top; bottom: footerLine.top }
+        Text {
+            id: newsTitle
+            objectName: "newsTitle"
+            x: dlg.margin
+            anchors.verticalCenter: closeBtn.verticalCenter
+            text: (i18n.language, i18n.t("whatsnew_title"))
+            color: Theme.t2; font.pixelSize: 14; font.weight: Font.Medium; font.family: Theme.fontSans
+        }
+        CloseButton {
+            id: closeBtn
+            objectName: "closeBtn"
+            // the drawn cross ends on the margin; its hover box runs past it
+            readonly property real inkInset: (size - iconSize) / 2 + iconSize * 5 / 24
+            anchors.right: parent.right
+            anchors.rightMargin: dlg.margin - inkInset
+            y: 25
+            iconSize: 18
+            onClicked: dlg.dismiss()
+        }
+        Flickable {
+            id: news
+            anchors { fill: parent; topMargin: 68 }
+            clip: true
+            contentWidth: width
+            contentHeight: newsCol.implicitHeight + dlg.margin
+            boundsBehavior: Flickable.StopAtBounds
+            WheelScroller { flick: news }
+            ColumnLayout {
+                id: newsCol
+                x: dlg.margin
+                width: dlg.newsWidth
+                spacing: 0
+
+                // the main change
+                Text {
+                    objectName: "leadTitle"
+                    Layout.fillWidth: true
+                    visible: dlg.lead !== null
+                    text: dlg.lead ? dlg.lead.title : ""
+                    color: Theme.t1; font.pixelSize: 23; font.weight: Font.Bold; font.family: Theme.fontSans
+                    wrapMode: Text.WordWrap; lineHeight: 1.15
                 }
-            }
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Flickable {
-                    id: news
-                    anchors.fill: parent
-                    clip: true
-                    contentWidth: width
-                    contentHeight: newsCol.implicitHeight + 24
-                    boundsBehavior: Flickable.StopAtBounds
-                    WheelScroller { flick: news }
-                    ColumnLayout {
-                        id: newsCol
-                        x: 32
-                        width: news.width - 64
-                        spacing: 0
-
-                        // the main change
-                        Rectangle {
-                            Layout.fillWidth: true
-                            visible: dlg.lead !== null
-                            implicitHeight: leadRow.implicitHeight + 40
-                            radius: Theme.radCard(12)
-                            color: Theme.panel
-                            border.color: Theme.hair; border.width: 1
-                            GridLayout {
-                                id: leadRow
-                                x: 20; y: 20
-                                width: parent.width - 40
-                                columns: width > 560 ? 2 : 1
-                                columnSpacing: 18
-                                rowSpacing: 16
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Layout.alignment: Qt.AlignTop
-                                    spacing: 10
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: dlg.lead ? dlg.lead.title : ""
-                                        color: Theme.t1; font.pixelSize: 23; font.weight: Font.Bold; font.family: Theme.fontSans
-                                        wrapMode: Text.WordWrap; lineHeight: 1.15
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        visible: text !== ""
-                                        text: dlg.lead ? dlg.lead.body : ""
-                                        color: Theme.t2; font.pixelSize: 14; font.family: Theme.fontSans
-                                        wrapMode: Text.WordWrap; lineHeight: 1.45
-                                    }
-                                    BtnFlat {
-                                        Layout.topMargin: 4
-                                        visible: dlg.lead && dlg.lead.action
-                                        primary: true
-                                        text: (i18n.language, i18n.t("wn_try_it"))
-                                        onClicked: { var a = dlg.lead.action; dlg.close(); dlg.done(); dlg.actionRequested(a) }
-                                    }
-                                }
-                                // a picture of it, when the release brings one
-                                Rectangle {
-                                    visible: !!(dlg.lead && dlg.lead.image)
-                                    Layout.alignment: Qt.AlignTop
-                                    Layout.fillWidth: leadRow.columns === 1
-                                    Layout.preferredWidth: leadRow.columns === 1 ? -1 : 340
-                                    implicitHeight: leadImg.implicitHeight > 0
-                                                    ? width * leadImg.implicitHeight / Math.max(1, leadImg.implicitWidth) : 0
-                                    radius: Theme.rad(9)
-                                    color: Theme.elev
-                                    border.color: Theme.hair; border.width: 1
-                                    clip: true
-                                    Image {
-                                        id: leadImg
-                                        anchors.fill: parent
-                                        anchors.margins: 1
-                                        source: dlg.lead && dlg.lead.image ? dlg.lead.image : ""
-                                        fillMode: Image.PreserveAspectFit
-                                        smooth: true; mipmap: true
-                                        asynchronous: true
-                                    }
-                                }
-                                // a picture of it: the Add window's own rows, with made-up items
-                                Rectangle {
-                                    visible: dlg.lead && dlg.lead.action === "add" && !dlg.lead.image
-                                    Layout.alignment: Qt.AlignTop
-                                    Layout.fillWidth: leadRow.columns === 1
-                                    Layout.preferredWidth: leadRow.columns === 1 ? -1 : 300
-                                    implicitHeight: pvCol.implicitHeight + 2
-                                    radius: Theme.rad(9)
-                                    color: Theme.elev
-                                    border.color: Theme.hair; border.width: 1
-                                    clip: true
-                                    Column {
-                                        id: pvCol
-                                        x: 1; y: 1
-                                        width: parent.width - 2
-                                        AddItemRow {
-                                            width: pvCol.width; first: true; removable: false
-                                            name: "Hollow Knight"; tag: "HK"
-                                            source: (i18n.language, i18n.t("addw_src_torrent"))
-                                            meta: (i18n.language, i18n.t("addw_type_game"))
-                                            size: dlg.fmtBytes(7.4e9)
-                                        }
-                                        AddItemRow {
-                                            width: pvCol.width; removable: false
-                                            name: "ubuntu-24.04-desktop-amd64.iso"; tag: "ISO"
-                                            source: (i18n.language, i18n.t("addw_src_direct"))
-                                            meta: (i18n.language, "releases.ubuntu.com · " + i18n.t("addw_resumable"))
-                                            size: dlg.fmtBytes(5.7e9)
-                                        }
-                                    }
-                                }
+                Text {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    visible: text !== ""
+                    text: dlg.lead ? dlg.lead.body : ""
+                    color: Theme.t2; font.pixelSize: 14; font.family: Theme.fontSans
+                    wrapMode: Text.WordWrap; lineHeight: 1.25
+                }
+                // the themes, a picture each, and the way to them in the last cell
+                GridLayout {
+                    id: themeGrid
+                    Layout.topMargin: 16
+                    visible: !!(dlg.lead && dlg.lead.themes)
+                    columns: dlg.picColumns
+                    columnSpacing: dlg.gap
+                    rowSpacing: dlg.gap
+                    Repeater {
+                        model: dlg.lead && dlg.lead.themes ? dlg.lead.themes : []
+                        delegate: ColumnLayout {
+                            id: tile
+                            required property var modelData
+                            required property int index
+                            objectName: "themeTile" + index
+                            spacing: 5
+                            Pic {
+                                Layout.preferredWidth: dlg.tileWidth
+                                source: "qrc:/images/theme-shots/" + tile.modelData.shot + ".png"
                             }
-                        }
-
-                        // the others, a line each
-                        Repeater {
-                            model: dlg.items
-                            delegate: Item {
-                                id: it
-                                required property var modelData
-                                required property int index
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: Math.max(itCol.implicitHeight, it.modelData.image ? 80 : 0) + 30
-                                Rectangle { visible: it.index > 0; width: parent.width; height: 1; color: Theme.hairSoft }
-                                RowLayout {
-                                    anchors.fill: parent
-                                    spacing: 14
-                                    // a picture of it, 16:10, when the item brings one
-                                    Rectangle {
-                                        visible: !!it.modelData.image
-                                        Layout.preferredWidth: 128
-                                        Layout.preferredHeight: 80
-                                        Layout.alignment: Qt.AlignVCenter
-                                        radius: Theme.rad(6)
-                                        color: Theme.elev
-                                        border.color: Theme.hair; border.width: 1
-                                        clip: true
-                                        Image {
-                                            anchors.fill: parent
-                                            anchors.margins: 1
-                                            source: it.modelData.image || ""
-                                            fillMode: Image.PreserveAspectCrop
-                                            smooth: true; mipmap: true
-                                            asynchronous: true
-                                        }
-                                    }
-                                    ColumnLayout {
-                                        id: itCol
-                                        Layout.fillWidth: true
-                                        spacing: 3
-                                        Text { Layout.fillWidth: true; text: it.modelData.title; color: Theme.t1; font.pixelSize: 15; font.weight: Font.DemiBold; font.family: Theme.fontSans; wrapMode: Text.WordWrap }
-                                        Text { Layout.fillWidth: true; visible: text !== ""; text: it.modelData.body || ""; color: Theme.t3; font.pixelSize: 13; font.family: Theme.fontSans; wrapMode: Text.WordWrap }
-                                    }
-                                    BtnFlat {
-                                        visible: !!it.modelData.showMe
-                                        text: (i18n.language, i18n.t("wn_show_me"))
-                                        onClicked: { var a = it.modelData.showMe; dlg.close(); dlg.done(); dlg.actionRequested(a) }
-                                    }
-                                }
-                            }
-                        }
-
-                        // fixed, apart from the news
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 10
-                            visible: (dlg.content.fixes || []).length > 0
-                            implicitHeight: fxCol.implicitHeight + 30
-                            radius: Theme.radCard(10)
-                            color: "transparent"
-                            border.color: Theme.hair; border.width: 1
-                            ColumnLayout {
-                                id: fxCol
-                                x: 16; y: 15
-                                width: parent.width - 32
-                                spacing: 8
-                                Text { text: (i18n.language, i18n.t("rn_fixed")); color: Theme.t3; font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 0.9; font.capitalization: Font.AllUppercase; font.family: Theme.fontSans }
-                                Repeater {
-                                    model: dlg.content.fixes || []
-                                    delegate: RowLayout {
-                                        required property var modelData
-                                        Layout.fillWidth: true
-                                        spacing: 10
-                                        Text { Layout.fillWidth: true; text: modelData; color: Theme.t2; font.pixelSize: 14; font.family: Theme.fontSans; wrapMode: Text.WordWrap }
-                                    }
-                                }
+                            Text {
+                                Layout.preferredWidth: dlg.tileWidth
+                                text: tile.modelData.name
+                                elide: Text.ElideRight
+                                color: Theme.t3; font.pixelSize: 12; font.family: Theme.fontSans
                             }
                         }
                     }
+                    BtnFlat {
+                        objectName: "tryThemes"
+                        Layout.alignment: Qt.AlignTop
+                        Layout.preferredWidth: dlg.tileWidth
+                        Layout.preferredHeight: Math.round(dlg.tileWidth * 10 / 16)
+                        radius: Theme.rad(6)
+                        text: (i18n.language, i18n.t("wn_try_it"))
+                        onClicked: dlg.act(dlg.lead.action)
+                    }
                 }
-                ScrollHint { flick: news; anchors.bottom: parent.bottom }
+                BtnFlat {
+                    Layout.topMargin: 14
+                    visible: !!(dlg.lead && dlg.lead.action && !dlg.lead.themes)
+                    primary: true
+                    text: (i18n.language, i18n.t("wn_try_it"))
+                    onClicked: dlg.act(dlg.lead.action)
+                }
+                // a picture of it: the Add window's own rows, with made-up items
+                Rectangle {
+                    Layout.topMargin: 16
+                    visible: !!(dlg.lead && dlg.lead.action === "add")
+                    Layout.fillWidth: true
+                    implicitHeight: pvCol.implicitHeight + 2
+                    radius: Theme.rad(6)
+                    color: Theme.elev
+                    border.color: Theme.hair; border.width: 1
+                    clip: true
+                    Column {
+                        id: pvCol
+                        x: 1; y: 1
+                        width: parent.width - 2
+                        AddItemRow {
+                            width: pvCol.width; first: true; removable: false
+                            name: "Hollow Knight"; tag: "HK"
+                            source: (i18n.language, i18n.t("addw_src_torrent"))
+                            meta: (i18n.language, i18n.t("addw_type_game"))
+                            size: dlg.fmtBytes(7.4e9)
+                        }
+                        AddItemRow {
+                            width: pvCol.width; removable: false
+                            name: "ubuntu-24.04-desktop-amd64.iso"; tag: "ISO"
+                            source: (i18n.language, i18n.t("addw_src_direct"))
+                            meta: (i18n.language, "releases.ubuntu.com · " + i18n.t("addw_resumable"))
+                            size: dlg.fmtBytes(5.7e9)
+                        }
+                    }
+                }
+
+                // the others, a line each
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 18
+                    Layout.preferredHeight: 1
+                    visible: dlg.lead !== null && dlg.items.length > 0
+                    color: Theme.hairSoft
+                }
+                Repeater {
+                    model: dlg.items
+                    delegate: RowLayout {
+                        id: it
+                        required property var modelData
+                        required property int index
+                        objectName: "newsItem" + index
+                        Layout.fillWidth: true
+                        Layout.topMargin: 18
+                        spacing: dlg.gap
+                        // one without a picture keeps the others' text column
+                        Item {
+                            visible: dlg.itemsHavePics
+                            Layout.preferredWidth: dlg.picWidth
+                            Layout.preferredHeight: it.modelData.image ? itemPic.implicitHeight : 0
+                            Pic {
+                                id: itemPic
+                                width: parent.width; height: implicitHeight
+                                visible: !!it.modelData.image
+                                source: it.modelData.image || ""
+                            }
+                        }
+                        ColumnLayout {
+                            objectName: "itemText"
+                            Layout.fillWidth: true
+                            spacing: 3
+                            Text { Layout.fillWidth: true; text: it.modelData.title; color: Theme.t1; font.pixelSize: 15; font.weight: Font.DemiBold; font.family: Theme.fontSans; wrapMode: Text.WordWrap }
+                            Text { Layout.fillWidth: true; visible: text !== ""; text: it.modelData.body || ""; color: Theme.t2; font.pixelSize: 13; font.family: Theme.fontSans; wrapMode: Text.WordWrap }
+                        }
+                        BtnFlat {
+                            visible: !!it.modelData.showMe
+                            text: (i18n.language, i18n.t("wn_show_me"))
+                            onClicked: dlg.act(it.modelData.showMe)
+                        }
+                    }
+                }
+
+                // fixed, apart from the news
+                ColumnLayout {
+                    id: fixes
+                    objectName: "fixes"
+                    Layout.fillWidth: true
+                    Layout.topMargin: 18
+                    visible: (dlg.content.fixes || []).length > 0
+                    spacing: 8
+                    Rectangle { Layout.fillWidth: true; Layout.bottomMargin: 8; Layout.preferredHeight: 1; color: Theme.hairSoft }
+                    Text { text: (i18n.language, i18n.t("rn_fixed")); color: Theme.t1; font.pixelSize: 15; font.weight: Font.DemiBold; font.family: Theme.fontSans }
+                    Repeater {
+                        model: dlg.content.fixes || []
+                        delegate: Text {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            text: modelData
+                            color: Theme.t2; font.pixelSize: 13; font.family: Theme.fontSans; wrapMode: Text.WordWrap
+                        }
+                    }
+                }
             }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.hairSoft }
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 68
-                Layout.leftMargin: 24; Layout.rightMargin: 20
-                spacing: 6
-                BtnFlat { text: (i18n.language, i18n.t("whatsnew_full_notes")); onClicked: { dlg.close(); dlg.done(); dlg.releaseNotesRequested(dlg.appVer) } }
-                Text { text: "·"; color: Theme.t4; font.pixelSize: 13 }
-                BtnFlat { text: (i18n.language, i18n.t("wn_previous")); onClicked: { dlg.close(); dlg.done(); dlg.releaseNotesRequested("previous") } }
-                Item { Layout.fillWidth: true }
-                BtnFlat { primary: true; text: (i18n.language, i18n.t("wn_got_it")); onClicked: { dlg.close(); dlg.done() } }
-            }
+        }
+        ScrollHint { flick: news; anchors.bottom: parent.bottom }
+    }
+
+    // ================= one footer under both =================
+    Rectangle {
+        id: footerLine
+        objectName: "footerLine"
+        width: parent.width; height: 1
+        y: parent.height - dlg.footerHeight - 1
+        color: Theme.hair
+    }
+    Rectangle {
+        id: columnLine
+        x: letterPane.width - 1
+        width: 1; height: parent.height
+        color: Theme.hair
+    }
+    RowLayout {
+        x: dlg.margin
+        width: letterPane.width - 2 * dlg.margin
+        anchors { top: footerLine.bottom; bottom: parent.bottom }
+        spacing: dlg.gap
+        Text {
+            id: feedbackLine
+            objectName: "feedbackLine"
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            // The question on a line of its own when it fits. Measured from the
+            // column: a text that depends on its own width loses its last line.
+            readonly property real room: dlg.letterWidth - 2 * dlg.margin - dlg.gap - tellMe.implicitWidth
+            readonly property string line: (i18n.language, i18n.t("wn_feedback"))
+            readonly property int cut: line.indexOf("? ") + 1
+            text: cut > 0 && question.advanceWidth < room ? line.slice(0, cut) + "\n" + line.slice(cut + 1) : line
+            TextMetrics { id: question; text: feedbackLine.line.slice(0, feedbackLine.cut); font: feedbackLine.font }
+            color: Theme.t2; font.pixelSize: 13; font.family: Theme.fontSans
+        }
+        BtnFlat {
+            id: tellMe
+            objectName: "tellMe"
+            Layout.preferredHeight: 36
+            text: (i18n.language, i18n.t("wn_tell_me")) + "  ↗"
+            onClicked: Qt.openUrlExternally(dlg.feedbackUrl)
+        }
+    }
+    RowLayout {
+        id: newsFooter
+        anchors { left: letterPane.right; right: parent.right; top: footerLine.bottom; bottom: parent.bottom
+                  leftMargin: dlg.margin; rightMargin: dlg.margin }
+        spacing: 0
+        // quiet links: their text starts on the margin, the hover box around it
+        BtnFlat {
+            id: fullNotes
+            objectName: "fullNotes"
+            Layout.leftMargin: -14
+            ghost: true
+            text: (i18n.language, i18n.t("whatsnew_full_notes"))
+            onClicked: { dlg.close(); dlg.done(); dlg.releaseNotesRequested(dlg.appVer) }
+        }
+        BtnFlat {
+            objectName: "previousVersions"
+            ghost: true
+            visible: fullNotes.implicitWidth + implicitWidth + gotIt.implicitWidth < newsFooter.width
+            text: (i18n.language, i18n.t("wn_previous"))
+            onClicked: { dlg.close(); dlg.done(); dlg.releaseNotesRequested("previous") }
+        }
+        Item { Layout.fillWidth: true }
+        BtnFlat {
+            id: gotIt
+            objectName: "gotIt"
+            Layout.preferredHeight: 36
+            Layout.preferredWidth: implicitWidth + 12
+            primary: true
+            text: (i18n.language, i18n.t("wn_got_it"))
+            onClicked: { dlg.close(); dlg.done() }
         }
     }
 }
