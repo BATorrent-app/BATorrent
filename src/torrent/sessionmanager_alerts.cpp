@@ -24,9 +24,11 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <algorithm>
 #include <set>
 #include <sstream>
+#include <utility>
 #ifdef BAT_LIBTORRENT_FORK
 #include <libtorrent/aux_/ip_helpers.hpp>   // fork-only geo-locality hook
 #endif
@@ -159,9 +161,7 @@ void SessionManager::onStateUpdate(const lt::state_update_alert *su)
                     for (int i = 0; i < n; ++i) {
                         lt::file_index_t idx(i);
                         if (progress[i] != fs.file_size(idx)) continue;
-                        std::string cur = fs.file_path(idx);
-                        if (SessionResume::stripIncompleteSuffix(cur))
-                            st.handle.rename_file(idx, cur);
+                        dropIncompleteSuffix(st.handle, idx);
                     }
                 }
             } catch (const std::exception &) {
@@ -373,13 +373,41 @@ void SessionManager::onFileCompleted(const lt::file_completed_alert *fc)
     // path libtorrent returns here is the *current* renamed path
     // (still suffixed), so we have to strip the ".!bt" ourselves
     // before renaming; otherwise the call is a no-op.
-    if (!fc->handle.is_valid()) return;
-    auto ti = fc->handle.torrent_file();
-    if (ti) {
-        std::string current = ti->files().file_path(fc->index);
-        if (SessionResume::stripIncompleteSuffix(current))
-            fc->handle.rename_file(fc->index, current);
+    if (fc->handle.is_valid()) dropIncompleteSuffix(fc->handle, fc->index);
+}
+
+void SessionManager::dropIncompleteSuffix(const lt::torrent_handle &h, lt::file_index_t file)
+{
+    const auto ti = h.torrent_file();
+    if (!ti) return;
+    std::string name = ti->files().file_path(file);
+    if (!SessionResume::stripIncompleteSuffix(name)) return;
+
+    const QString savePath = QString::fromStdString(h.status(lt::torrent_handle::query_save_path).save_path);
+    const QString plain = QDir(savePath).filePath(QDir::fromNativeSeparators(QString::fromStdString(name)));
+    const QString bt = plain + QLatin1String(SessionResume::kIncompleteSuffix);
+    if (SessionResume::renameBlocked(bt)) {
+        // Usually the player, on the file that just finished. If the app closes
+        // first, the pass over resumed torrents does it next time.
+        if (m_openWhenFinished.empty())
+            QTimer::singleShot(3000, this, [this] {
+                const auto waiting = std::exchange(m_openWhenFinished, {});
+                for (const auto &[handle, index] : waiting)
+                    try {
+                        if (handle.is_valid()) dropIncompleteSuffix(handle, index);
+                    } catch (const std::exception &e) {
+                        qWarning() << "[session] rename after close:" << e.what();
+                    }
+            });
+        m_openWhenFinished.insert({ h, file });
+        return;
     }
+    const QFileInfo p(plain), b(bt);
+    if (SessionResume::isLeftoverCopy({ p.isFile(), p.size(), b.isFile(), b.size() }, ti->files().file_size(file))) {
+        qInfo() << "[session] an unfinished copy goes to the trash:" << plain << p.size();
+        if (!QFile::moveToTrash(plain)) return;
+    }
+    h.rename_file(file, name);
 }
 
 #ifdef BAT_LIBTORRENT_FORK

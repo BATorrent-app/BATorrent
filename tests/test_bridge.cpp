@@ -2300,6 +2300,62 @@ TEST_CASE("Search bridge: a next episode from a pack fetches only that episode",
     if (row >= 0) session.removeTorrent(row, false);
 }
 
+// The finished file was open in the player: libtorrent could not rename it and
+// copied its 4 GB instead. Closing the app halfway left a cut "episode 1.mkv".
+TEST_CASE("a finished file that is open keeps its name until it closes", "[session][rename]")
+{
+    app();
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const QString torrentPath = makeVideoFixtureTorrent(tmp.path(), QStringLiteral("open"));
+    const QString plain = tmp.path() + "/bat_video_open/Show.S01E01.mkv", bt = plain + ".!bt";
+    REQUIRE(QFile::rename(plain, bt));
+    REQUIRE(QFile::rename(tmp.path() + "/bat_video_open/sample.txt", tmp.path() + "/bat_video_open/sample.txt.!bt"));
+    QFile player(bt);
+    REQUIRE(player.open(QIODevice::ReadOnly));
+
+    SessionManager session;
+    const int row = session.torrentCount();
+    session.addTorrent(torrentPath, tmp.path());
+    REQUIRE(pumpUntil([&] { return session.torrentCount() == row + 1; }));
+    // the other file of the torrent, which nobody holds, gets its name
+    REQUIRE(pumpUntil([&] { return QFile::exists(tmp.path() + "/bat_video_open/sample.txt"); }));
+#ifdef Q_OS_WIN
+    pumpUntil([] { return false; }, 1000);
+    CHECK_FALSE(QFile::exists(plain));
+    CHECK(QFile::exists(bt));
+#endif
+    player.close();
+    REQUIRE(pumpUntil([&] { return QFile::exists(plain) && !QFile::exists(bt); }));
+    CHECK(QFileInfo(plain).size() == 400);
+    session.removeTorrent(row, false);
+}
+
+// What that cut copy left behind: libtorrent never renames over a file, so the
+// whole one would have stayed "episode 1.mkv.!bt" for good.
+TEST_CASE("the whole file takes its name back from an unfinished copy", "[session][rename]")
+{
+    app();
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    const QString torrentPath = makeVideoFixtureTorrent(tmp.path(), QStringLiteral("cut"));
+    const QString plain = tmp.path() + "/bat_video_cut/Show.S01E01.mkv", bt = plain + ".!bt";
+    REQUIRE(QFile::rename(plain, bt));
+    // the two share a piece: without this one the torrent is not complete
+    REQUIRE(QFile::rename(tmp.path() + "/bat_video_cut/sample.txt", tmp.path() + "/bat_video_cut/sample.txt.!bt"));
+    QFile cut(plain);
+    REQUIRE(cut.open(QIODevice::WriteOnly));
+    cut.write(QByteArray(150, 'c'));
+    cut.close();
+
+    SessionManager session;
+    const int row = session.torrentCount();
+    session.addTorrent(torrentPath, tmp.path());
+    REQUIRE(pumpUntil([&] { return session.torrentCount() == row + 1; }));
+    REQUIRE(pumpUntil([&] { return !QFile::exists(bt) && QFileInfo(plain).size() == 400; }));
+    session.removeTorrent(row, false);
+}
+
 TEST_CASE("Session bridge: playing a torrent opens the episode left in the middle", "[bridge][playback]")
 {
     app();

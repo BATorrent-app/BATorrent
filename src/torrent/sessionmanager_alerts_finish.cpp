@@ -31,11 +31,8 @@ void SessionManager::onTorrentFinished(const lt::torrent_finished_alert *fa)
     // dropped under load, etc.
     if (auto ti = fa->handle.torrent_file()) {
         const auto &files = ti->files();
-        for (lt::file_index_t i(0); i < files.end_file(); ++i) {
-            std::string current = files.file_path(i);
-            if (SessionResume::stripIncompleteSuffix(current))
-                fa->handle.rename_file(i, current);
-        }
+        for (lt::file_index_t i(0); i < files.end_file(); ++i)
+            dropIncompleteSuffix(fa->handle, i);
     }
 
     // Skip torrents that were already complete when the session

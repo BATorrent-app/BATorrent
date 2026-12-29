@@ -7,6 +7,10 @@
 #include <QDir>
 #include <QFileInfo>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 namespace SessionResume {
 
 QString resumeFileName(const QString &hash)
@@ -92,6 +96,25 @@ bool stripIncompleteSuffix(std::string &path)
         return false;
     path.resize(path.size() - 4);
     return true;
+}
+
+bool renameBlocked(const QString &path)
+{
+#ifdef Q_OS_WIN
+    const HANDLE h = CreateFileW(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(path).utf16()),
+                                 DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                 nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_SHARING_VIOLATION;
+    CloseHandle(h);
+#else
+    Q_UNUSED(path)
+#endif
+    return false;
+}
+
+bool isLeftoverCopy(const DiskFilePresence &disk, std::int64_t wantSize)
+{
+    return disk.plainIsFile && disk.btIsFile && disk.btSize == wantSize && disk.plainSize < wantSize;
 }
 
 std::string withIncompleteSuffix(const std::string &path)

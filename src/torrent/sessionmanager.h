@@ -493,6 +493,8 @@ private:
     void onTorrentChecked(const lt::torrent_checked_alert *tc);
     void onMetadataReceived(const lt::metadata_received_alert *mr);
     void onFileCompleted(const lt::file_completed_alert *fc);
+    // Take ".!bt" off a finished file; one that is open waits until it closes.
+    void dropIncompleteSuffix(const lt::torrent_handle &h, lt::file_index_t file);
 #ifdef BAT_LIBTORRENT_FORK
     void onExternalIp(const lt::external_ip_alert *ea);
     // Installs the same-country peer-ranking classifier once both our external
@@ -675,6 +677,7 @@ private:
     // loop the first time state_update_alert delivers a status with the
     // file storage attached, then drop them from the set.
     std::set<lt::torrent_handle> m_pendingResumeStripCheck;
+    std::set<std::pair<lt::torrent_handle, lt::file_index_t>> m_openWhenFinished;   // see dropIncompleteSuffix
     // Persist a save_resume_data_alert payload to its .resume file under
     // resumeDataDir(). Returns true on success.
     bool persistResumeAlert(const struct lt::save_resume_data_alert *rd);

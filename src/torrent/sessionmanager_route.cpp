@@ -335,6 +335,12 @@ void SessionManager::rekeyHandle(const lt::torrent_handle &from, const lt::torre
     moveKey(m_streamWindows);
     moveKey(m_streamed);
     moveSet(m_pendingResumeStripCheck);
+    // a finished file still open: the pass over the new handle takes it from here
+    for (auto it = m_openWhenFinished.begin(); it != m_openWhenFinished.end();) {
+        if (it->first != from) { ++it; continue; }
+        it = m_openWhenFinished.erase(it);
+        m_pendingResumeStripCheck.insert(to);
+    }
     moveSet(m_queuePaused);
     moveSet(m_killSwitchPaused);
     moveSet(m_pauseOnMetadata);

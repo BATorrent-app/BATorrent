@@ -196,3 +196,10 @@ TEST_CASE("removedHistoryHashesToPrune also drops what is older than the limit",
     REQUIRE(SessionResume::removedHistoryHashesToPrune(sorted, 1, now, 365 * day) == QStringList{"a", "b"});
 }
 
+TEST_CASE("an unfinished copy is told from the user's own files", "[sessionresume]") {
+    using SessionResume::isLeftoverCopy;
+    CHECK(isLeftoverCopy({true, 3111, true, 4487}, 4487));
+    CHECK_FALSE(isLeftoverCopy({true, 4487, true, 4487}, 4487));   // whole: nothing to clear
+    CHECK_FALSE(isLeftoverCopy({true, 3111, true, 2000}, 4487));   // no whole one beside it
+    CHECK_FALSE(isLeftoverCopy({true, 3111, false, 0}, 4487));
+}

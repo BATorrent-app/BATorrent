@@ -67,6 +67,15 @@ SuffixReconcile reconcileIncompleteSuffix(const std::string &effectivePath,
 bool stripIncompleteSuffix(std::string &path);
 std::string withIncompleteSuffix(const std::string &path);
 
+// Windows: another reader (a player, an antivirus) has the file open in a way
+// that keeps it from being renamed. libtorrent answers that by copying the
+// whole file, gigabytes, while it plays.
+bool renameBlocked(const QString &path);
+
+// What an interrupted copy leaves: "X" shorter than the file, beside the whole
+// "X.!bt". libtorrent won't rename over it.
+bool isLeftoverCopy(const DiskFilePresence &disk, std::int64_t wantSize);
+
 // Top-level names for trash: first path segment, backslash-normalised.
 QStringList topLevelTrashNames(const QStringList &filePaths);
 
