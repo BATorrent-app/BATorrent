@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <random>
 
 #include "bridges/isolatedmediaplayer.h"
 #include "httptestserver.h"
@@ -411,6 +412,64 @@ TEST_CASE("MediaFeed keeps a sequential reader fed past its read-ahead window", 
     }
     CHECK(got.size() == body.size());
     CHECK(got == body);
+}
+
+// Skipping forward landed 1.2 MB past a full window: the feed waited for those
+// bytes with no room to take them, and the picture froze for good.
+TEST_CASE("MediaFeed answers a skip that lands just past its full window", "[unit][media]")
+{
+    app();
+    constexpr int kMb = 1024 * 1024;
+    const QByteArray body = httptest::makePayload(40 * kMb);
+    httptest::RangeServer server(body);
+    REQUIRE(server.listen(QHostAddress::LocalHost));
+
+    // inside the window's last bytes, just past it, and at the reach of a wait
+    for (const int skip : { 16 * kMb - 10 * 1024, 16 * kMb, 16 * kMb + 1185695, 20 * kMb - 1 }) {
+        INFO("skip to " << skip);
+        MediaFeed feed(server.url());
+        QSignalSpy ready(&feed, &MediaFeed::ready), data(&feed, &MediaFeed::data);
+        feed.start();
+        REQUIRE(pumpUntil([&] { return ready.count() == 1; }, 5000));
+        feed.request(1, 0, 64 * 1024);
+        REQUIRE(pumpUntil([&] { return data.count() == 1; }, 5000));
+        pumpUntil([] { return false; }, 700);   // the window fills while the film plays
+
+        feed.request(2, skip, kMb);
+        REQUIRE(pumpUntil([&] { return data.count() == 2; }, 4000));
+        CHECK(data.at(1).at(1).toLongLong() == skip);
+        const QByteArray got = data.at(1).at(2).toByteArray();
+        CHECK(got == body.mid(skip, got.size()));
+    }
+}
+
+// Whatever the order of skips, every one is answered with the right bytes.
+TEST_CASE("MediaFeed never leaves a skip unanswered", "[unit][media]")
+{
+    app();
+    const QByteArray body = httptest::makePayload(48 * 1024 * 1024);
+    httptest::RangeServer server(body);
+    REQUIRE(server.listen(QHostAddress::LocalHost));
+    MediaFeed feed(server.url());
+    QSignalSpy ready(&feed, &MediaFeed::ready), data(&feed, &MediaFeed::data);
+    feed.start();
+    REQUIRE(pumpUntil([&] { return ready.count() == 1; }, 5000));
+
+    std::minstd_rand rng(5);
+    qint64 at = 0;
+    for (quint32 id = 1; id <= 60; ++id) {
+        // mostly forward by up to 24 MB, as someone skipping does, sometimes back
+        const qint64 jump = qint64(rng() % (24 * 1024 * 1024));
+        at = id % 4 == 0 ? std::max<qint64>(0, at - jump) : (at + jump) % (body.size() - 1024);
+        INFO("request " << id << " at " << at);
+        data.clear();
+        feed.request(id, at, 1024 * 1024);
+        REQUIRE(pumpUntil([&] { return data.count() == 1; }, 4000));
+        const QByteArray got = data.at(0).at(2).toByteArray();
+        REQUIRE(data.at(0).at(1).toLongLong() == at);
+        REQUIRE(got == body.mid(at, got.size()));
+        if (id % 5 == 0) pumpUntil([] { return false; }, 150);
+    }
 }
 
 TEST_CASE("MediaFeed refuses bytes from a server that ignored the range", "[unit][media][security]")

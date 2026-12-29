@@ -83,6 +83,9 @@ void MediaFeed::request(quint32 id, qint64 offset, qint32 length)
     }
 
     m_pending.append({ id, offset, length });
+    // The reader is here now. Counted from its last answer instead, a skip past
+    // a full window waited for bytes the window had no room to take.
+    m_readerAt = offset;
     const qint64 bufEnd = m_bufStart + m_buf.size();
     const bool inWindow = offset >= m_bufStart && offset < bufEnd;
     const bool comingSoon = m_reply && offset >= bufEnd && offset <= bufEnd + kNearAhead;
@@ -105,6 +108,7 @@ void MediaFeed::streamFrom(qint64 offset)
     m_reply->setReadBufferSize(kWindow);
     connect(m_reply, &QNetworkReply::readyRead, this, &MediaFeed::onHttpData);
     connect(m_reply, &QNetworkReply::finished, this, &MediaFeed::onHttpData);
+    m_pull.start();
 }
 
 // A server that ignores Range answers 200 from byte 0: taking that as the
@@ -133,7 +137,13 @@ bool MediaFeed::replyStartsAtBuffer()
 
 void MediaFeed::onHttpData()
 {
-    if (!m_reply || !replyStartsAtBuffer()) return;
+    if (!m_reply) return;
+    // The poll can get here before a new reply has its headers: that is not a
+    // wrong answer, and refusing it would end the film.
+    if (!m_replyChecked && !m_reply->isFinished()
+        && !m_reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid())
+        return;
+    if (!replyStartsAtBuffer()) return;
     while (m_buf.size() < kWindow && m_reply->bytesAvailable() > 0)
         m_buf.append(m_reply->read(kWindow - m_buf.size()));
     servePending();

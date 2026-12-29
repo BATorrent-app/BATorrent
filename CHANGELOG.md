@@ -129,6 +129,8 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
   file was listed with no folders.
 - **Watch on a series goes on from where you stopped.** It opened the largest
   file, so with episode 1 half seen it could start episode 2 and download it.
+- Skipping forward or back in a video could freeze the picture for good while
+  the player went on.
 - A video that finished downloading while it played was copied whole just to be
   renamed (Windows), and closing the app halfway left a cut copy beside it.
 - The screen no longer turns off in the middle of a video (Windows).

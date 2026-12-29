@@ -60,7 +60,7 @@ private:
     QTimer m_pull;
     QByteArray m_buf;          // bytes [m_bufStart, m_bufStart + m_buf.size())
     qint64 m_bufStart = 0;
-    qint64 m_readerAt = 0;     // where the child's last answer ended
+    qint64 m_readerAt = 0;     // where the child reads: its last request, or where that answer ended
     QList<Pending> m_pending;
 };
 
