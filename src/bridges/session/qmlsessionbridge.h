@@ -8,6 +8,7 @@
 #include "services/games/seenprocesses.h"
 #include "torrent/types.h"
 #include "bridges/bridgecommon.h"
+#include "bridges/session/resumerecords.h"
 #include "services/integrations/gameinstall.h"
 
 #include <QElapsedTimer>
@@ -50,6 +51,8 @@ class QmlSessionBridge : public QObject
     Q_PROPERTY(QVariantList seedingTransfers READ seedingTransfers NOTIFY statsChanged)
     // continue watching/playing (resume): the nav-rail slot's content on the Downloads tab
     Q_PROPERTY(QVariantList resumeItems READ resumeItems NOTIFY statsChanged)
+    // A film is on: the resume list, out of sight behind it, waits for it to stop.
+    Q_PROPERTY(bool filmPlaying MEMBER m_filmPlaying)
     Q_PROPERTY(QString totalDownloaded READ totalDownloaded NOTIFY statsChanged)
     Q_PROPERTY(QString totalUploaded READ totalUploaded NOTIFY statsChanged)
     Q_PROPERTY(QString globalRatio READ globalRatio NOTIFY statsChanged)
@@ -691,7 +694,9 @@ private:
     // a film plays, and asking for every torrent's files held the window.
     QVariantList movieItems(const QSet<QString> *only) const;
     QVariantList gameItems(bool playedOnly) const;
-    int videoToPlay(const QString &infoHash, const std::vector<FileInfo> &files) const;
+    int videoToPlay(const QString &infoHash, const std::vector<FileInfo> &files,
+                    const ResumeRecords &saved) const;
+    bool m_filmPlaying = false;
     mutable QVariantList m_resumeItems;
     mutable qint64 m_resumeBuiltAt = 0;
     mutable bool m_resumeQueued = false;

@@ -2408,6 +2408,95 @@ TEST_CASE("Session bridge: the resume list only reads torrents left in the middl
     for (int i = 2; i >= 0; --i) session.removeTorrent(base + i, false);
 }
 
+TEST_CASE("Session bridge: the resume list waits for the film to stop", "[bridge][playback]")
+{
+    app();
+    class Counting : public SessionManager
+    {
+    public:
+        int torrentCount() const override { ++asked; return SessionManager::torrentCount(); }
+        mutable int asked = 0;
+    };
+    Counting session;
+    MetadataResolver resolver;
+    QmlSessionBridge bridge(&session, &resolver);
+    pumpUntil([] { return false; }, 300);
+
+    auto askedBy = [&] {   // what one read of the list sets off, with no engine tick in between
+        QCoreApplication::processEvents();
+        session.asked = 0;
+        bridge.resumeItems();
+        QCoreApplication::sendPostedEvents();
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+        return session.asked;
+    };
+    REQUIRE(bridge.setProperty("filmPlaying", true));
+    CHECK(askedBy() == 0);
+    REQUIRE(bridge.setProperty("filmPlaying", false));
+    CHECK(askedBy() > 0);
+}
+
+#if defined(Q_OS_WIN)
+// Every episode cost several looks in the registry, most for a record that was
+// never there. A long series held the window for 200 ms.
+TEST_CASE("Session bridge: a long series does not read the registry per episode", "[bridge][playback]")
+{
+    app();
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    constexpr int kEpisodes = 300;
+    const QString dir = tmp.path() + "/bat_long";
+    REQUIRE(QDir().mkpath(dir));
+    lt::file_storage fs;
+    for (int i = 1; i <= kEpisodes; ++i) {
+        QFile f(dir + QStringLiteral("/Show.S01E%1.1080p.mkv").arg(i, 3, 10, QLatin1Char('0')));
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write(QUuid::createUuid().toRfc4122());
+    }
+    lt::add_files(fs, dir.toStdString());
+    lt::create_torrent ct(fs, 16384, lt::create_torrent::v1_only);
+    lt::set_piece_hashes(ct, tmp.path().toStdString());
+    std::vector<char> buf;
+    lt::bencode(std::back_inserter(buf), ct.generate());
+    const QString torrent = tmp.filePath("long.torrent");
+    {
+        QFile f(torrent);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write(buf.data(), qsizetype(buf.size()));
+    }
+    for (const QString &name : QDir(dir).entryList(QDir::Files))
+        REQUIRE(QFile::rename(dir + '/' + name, dir + '/' + name + ".!bt"));
+    SessionManager session;
+    MetadataResolver resolver;
+    QmlSessionBridge bridge(&session, &resolver);
+    const int row = session.torrentCount();
+    session.addTorrent(torrent, tmp.path());
+    REQUIRE(pumpUntil([&] { return session.torrentCount() == row + 1; }));
+    REQUIRE(pumpUntil([&] { return session.torrentAt(row).progress >= 1.0f; }, 30000));
+
+    auto best = [](auto work) {
+        qint64 least = std::numeric_limits<qint64>::max();
+        for (int i = 0; i < 5; ++i) { QElapsedTimer t; t.start(); work(); least = std::min(least, t.nsecsElapsed()); }
+        return least;
+    };
+    const QString hash = session.torrentHashAt(row);
+    int episodes = 0;
+    const qint64 library = best([&] {
+        episodes = 0;
+        for (const QVariant &v : bridge.movieLibrary())
+            if (v.toMap().value("infoHash").toString() == hash) episodes = int(v.toMap().value("videos").toList().size());
+    });
+    const qint64 reads = best([&] {   // the price of two looks per episode
+        QSettings s;
+        for (int i = 0; i < kEpisodes * 2; ++i) s.value(QStringLiteral("resume_none_%1").arg(i));
+    });
+    CHECK(episodes == kEpisodes);
+    INFO("library " << library / 1000 << " us, two looks per episode " << reads / 1000 << " us");
+    CHECK(library < reads);
+    session.removeTorrent(row, false);
+}
+#endif
+
 // The player asks this every second. One question per piece held the engine,
 // and the window with it, for 30 ms on a film of a thousand pieces.
 TEST_CASE("streamFileStats does not ask for each piece in turn", "[session][stream]")

@@ -541,6 +541,10 @@ Window {
         }
     }
 
+    readonly property bool filmPlaying: win.visible && !!player && player.playbackState === MediaPlayer.PlayingState
+    onFilmPlayingChanged: if (typeof session !== "undefined") session.filmPlaying = win.filmPlaying
+    Component.onDestruction: if (typeof session !== "undefined" && session) session.filmPlaying = false
+
     signal closed()
     onClosing: {
         // Esc and ✕ while waiting: the same as ←, back to the releases

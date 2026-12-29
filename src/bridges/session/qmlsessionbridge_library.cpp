@@ -38,7 +38,7 @@ QVariantList QmlSessionBridge::movieItems(const QSet<QString> *only) const
 {
     static const QStringList videoExts = {".mp4",".mkv",".avi",".mov",".wmv",".flv",".webm",".m4v",".ts"};
     auto stripBt = [](const QString &p){ return p.endsWith(QStringLiteral(".!bt")) ? p.chopped(4) : p; };
-    QSettings s;
+    const ResumeRecords s;
     auto watchedPct = [&s](const QString &resumeKey) {
         const qint64 at = s.value(resumeKey, 0).toLongLong();
         const qint64 dur = s.value(resumeKey + QStringLiteral("_dur"), 0).toLongLong();
@@ -58,12 +58,12 @@ QVariantList QmlSessionBridge::movieItems(const QSet<QString> *only) const
             for (const auto &ext : videoExts)
                 if (mp.endsWith(ext, Qt::CaseInsensitive)) {
                     const QString fname = QFileInfo(QDir::fromNativeSeparators(mp)).fileName();
-                    const ParsedName pn = NameParser::parse(fname);
+                    const ParsedName pn = parsedFileName(fname);
                     vids.push_back({ i, fname, pn.season, pn.episode, files[i].progress });
                     break;
                 }
         }
-        const int bestIdx = videoToPlay(hash, files);     // where "continue" goes on
+        const int bestIdx = videoToPlay(hash, files, s);  // where "continue" goes on
         if (bestIdx < 0) continue;                       // no video file
 
         const TorrentInfo info = m_session->torrentAt(row);

@@ -140,7 +140,7 @@ QVariantList QmlSessionBridge::seedingTransfers() const
 QVariantList QmlSessionBridge::resumeItems() const
 {
     const qint64 now = QDateTime::currentSecsSinceEpoch();
-    if (!m_resumeQueued && (m_resumeBuiltAt == 0 || now - m_resumeBuiltAt >= 8)) {
+    if (!m_filmPlaying && !m_resumeQueued && (m_resumeBuiltAt == 0 || now - m_resumeBuiltAt >= 8)) {
         m_resumeQueued = true;
         QTimer::singleShot(0, const_cast<QmlSessionBridge *>(this), [this]() {
             const_cast<QmlSessionBridge *>(this)->rebuildResumeItems();
@@ -159,15 +159,7 @@ void QmlSessionBridge::rebuildResumeItems()
         return h > 0 ? QStringLiteral("%1h %2m").arg(h).arg(m) : QStringLiteral("%1m").arg(m);
     };
     QVector<QPair<qint64, QVariantMap>> rows;   // (recency ms, item)
-    QSet<QString> started;   // torrents with a video left in the middle
-    {
-        const QSettings s;
-        for (const QString &key : s.childKeys()) {   // resume_<hash>_<file>, and _dur/_at/_watched beside it
-            const QStringList part = key.split(QLatin1Char('_'));
-            if (part.size() == 3 && part.first() == QLatin1String("resume") && s.value(key).toLongLong() > 0)
-                started.insert(part.at(1));
-        }
-    }
+    const QSet<QString> started = ResumeRecords().started();
     for (const QVariant &v : movieItems(&started)) {
         const QVariantMap mv = v.toMap();
         if (mv.value(QStringLiteral("resumeMs")).toLongLong() <= 0) continue;

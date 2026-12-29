@@ -103,14 +103,14 @@ int QmlSessionBridge::bestVideoFile(int row) const
 int QmlSessionBridge::videoToPlay(int row) const
 {
     if (row < 0 || row >= m_session->torrentCount()) return -1;
-    return videoToPlay(m_session->torrentHashAt(row), m_session->filesAt(row));
+    return videoToPlay(m_session->torrentHashAt(row), m_session->filesAt(row), ResumeRecords());
 }
 
-int QmlSessionBridge::videoToPlay(const QString &infoHash, const std::vector<FileInfo> &files) const
+int QmlSessionBridge::videoToPlay(const QString &infoHash, const std::vector<FileInfo> &files,
+                                  const ResumeRecords &s) const
 {
     static const QStringList videoExts = {".mp4",".mkv",".avi",".mov",".wmv",".flv",".webm",".m4v",".ts"};
     const QString pre = QStringLiteral("resume_%1_").arg(infoHash);
-    QSettings s;
     QList<WatchedVideo> videos;
     for (int i = 0; i < int(files.size()); ++i) {
         const FileInfo &f = files[size_t(i)];
@@ -118,7 +118,7 @@ int QmlSessionBridge::videoToPlay(const QString &infoHash, const std::vector<Fil
         if (path.endsWith(QStringLiteral(".!bt"))) path.chop(4);
         if (std::none_of(videoExts.begin(), videoExts.end(),
                          [&](const QString &e) { return path.endsWith(e, Qt::CaseInsensitive); })) continue;
-        const ParsedName pn = NameParser::parse(path.section(QLatin1Char('/'), -1));
+        const ParsedName pn = parsedFileName(path.section(QLatin1Char('/'), -1));
         const QString key = pre + QString::number(i);
         WatchedVideo v;
         v.index = i;
