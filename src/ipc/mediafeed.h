@@ -5,6 +5,8 @@
 #ifndef BATORRENT_MEDIAFEED_H
 #define BATORRENT_MEDIAFEED_H
 
+#include "ipc/remotesource.h"
+
 #include <QByteArray>
 #include <QFile>
 #include <QList>
@@ -23,7 +25,7 @@ class MediaFeed : public QObject
 {
     Q_OBJECT
 public:
-    static constexpr qint32 kMaxRequest = 4 * 1024 * 1024;
+    static constexpr qint32 kMaxRequest = RemoteSource::kMaxRequest;
     static constexpr int kMaxPending = 16;
 
     explicit MediaFeed(const QUrl &source, QObject *parent = nullptr);

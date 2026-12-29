@@ -44,7 +44,7 @@ qint64 RemoteSource::readData(char *data, qint64 maxSize)
         const qint64 n = copyCached(at, data, std::min(maxSize, m_size - at));
         if (n >= 0) return n;
         if (!pendingCovers(at)) {
-            const qint32 length = qint32(std::min<qint64>(std::max<qint64>(maxSize, kReadAhead), m_size - at));
+            const qint32 length = qint32(std::min<qint64>(std::clamp<qint64>(maxSize, kReadAhead, kMaxRequest), m_size - at));
             const Pending p{ m_nextId++, at, length };
             m_pending.push_back(p);
             lock.unlock();

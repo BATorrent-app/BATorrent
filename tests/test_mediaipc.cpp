@@ -286,6 +286,46 @@ TEST_CASE("RemoteSource reads the UI's bytes from any thread", "[unit][media]")
     CHECK(readOnWorker(&src, file.size(), 100).isEmpty());     // EOF
 }
 
+// One frame of a heavy 4K film can pass 7 MB, and ffmpeg reads it in one go:
+// asked for whole, it was over the feed's limit and refused, and nothing played.
+TEST_CASE("RemoteSource reads a frame larger than one request may be", "[unit][media]")
+{
+    app();
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QByteArray body = httptest::makePayload(10 * 1024 * 1024);
+    QFile f(dir.filePath(QStringLiteral("big.bin")));
+    REQUIRE(f.open(QIODevice::WriteOnly));
+    REQUIRE(f.write(body) == body.size());
+    f.close();
+
+    MediaFeed feed(QUrl::fromLocalFile(f.fileName()));
+    RemoteSource src(body.size(), 5000);
+    QObject::connect(&src, &RemoteSource::readRequested, &feed, &MediaFeed::request, Qt::QueuedConnection);
+    QObject::connect(&feed, &MediaFeed::data, &src, &RemoteSource::deliver);
+    QObject::connect(&feed, &MediaFeed::refused, &src, &RemoteSource::fail);
+    feed.start();
+
+    QByteArray got;
+    std::atomic<bool> done{ false };
+    QThread *reader = QThread::create([&] {
+        while (got.size() < body.size()) {
+            QByteArray part(body.size() - got.size(), '\0');
+            const qint64 n = src.read(part.data(), part.size());
+            if (n <= 0) break;
+            got += part.left(n);
+        }
+        done = true;
+    });
+    reader->start();
+    pumpUntil([&] { return done.load(); }, 8000);
+    src.abort();
+    reader->wait();
+    delete reader;
+    CHECK(got.size() == body.size());
+    CHECK(got == body);
+}
+
 TEST_CASE("RemoteSource ignores answers it never asked for", "[unit][media][security]")
 {
     app();

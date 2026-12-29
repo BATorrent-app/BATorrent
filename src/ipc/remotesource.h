@@ -20,6 +20,7 @@ class RemoteSource : public QIODevice
     Q_OBJECT
 public:
     static constexpr qint32 kReadAhead = 1024 * 1024;
+    static constexpr qint32 kMaxRequest = 4 * 1024 * 1024;   // the UI refuses more in one go
     static constexpr qint64 kCacheBytes = 32LL * 1024 * 1024;
 
     RemoteSource(qint64 size, int timeoutMs = 120000, QObject *parent = nullptr);
