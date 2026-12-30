@@ -44,9 +44,14 @@ Item {
     property bool onArt: false
 
     readonly property bool trouble: Theme.isTroubleState(track.stateKey)
+    // Finite: these states can last weeks, and a running animation redraws the whole window.
+    property int troubleCycles: 6
+    // Same reason: a magnet nobody answers stays in fetching for good.
+    property int fetchCycles: 15
     // Nothing has been measured yet, so there is no percentage to be honest
     // about: the bar says "working" instead of claiming zero.
     readonly property bool indeterminate: track.stateKey === "fetching"
+    onIndeterminateChanged: seek.rested = false
     implicitHeight: 4
 
     Rectangle {
@@ -127,11 +132,13 @@ Item {
         // as an object crossing. A single constant-width band cannot do it.
         Item {
             id: seek
+            objectName: "seek"
             anchors.fill: parent
             visible: track.indeterminate
             opacity: track.fillOpacity
             readonly property real w: Math.max(1, width)
-            readonly property bool animate: visible && !Theme.reduceMotion
+            property bool rested: false
+            readonly property bool animate: visible && !rested && !Theme.reduceMotion
 
             component Band: Rectangle {
                 height: seek.height
@@ -152,7 +159,7 @@ Item {
             Band { id: lead }
             Band { id: trail }
 
-            // Reduced motion keeps the state readable without the loop: a short
+            // Without the loop (reduced motion, or rested) the state stays readable: a short
             // bar parked at the left says "nothing measured" on its own.
             Rectangle {
                 visible: !seek.animate
@@ -164,7 +171,8 @@ Item {
 
             ParallelAnimation {
                 running: seek.animate
-                loops: Animation.Infinite
+                loops: track.fetchCycles
+                onFinished: seek.rested = true
 
                 // leading bar — translate 0.00 -> 0.20 -> 0.5915 -> 1.00
                 SequentialAnimation {
@@ -248,6 +256,7 @@ Item {
 
             Row {
                 id: stripes
+                objectName: "stripes"
                 // Three times the bar's height, hung above it, so a tilted stripe
                 // still covers the full band at both ends instead of leaving a
                 // triangular gap in the corners.
@@ -288,7 +297,7 @@ Item {
                 }
                 NumberAnimation on x {
                     running: track.trouble && track.visible && !Theme.reduceMotion
-                    loops: Animation.Infinite
+                    loops: track.troubleCycles
                     from: 0
                     to: -stripes.period
                     duration: 700
