@@ -119,14 +119,15 @@ bool VpnManager::tunnelIsReal() const { return m_tunnel && m_tunnel->isReal(); }
 QString VpnManager::importConfig(const QString &name, const QString &confText)
 {
     const bat::WgConfig cfg = bat::parseWireguardConfig(confText);
-    if (!cfg.valid) { m_error = tr_("vpn_err_conf").arg(cfg.error); return QString(); }
+    m_importError.clear();
+    if (!cfg.valid) { m_importError = tr_("vpn_err_conf").arg(cfg.error); return QString(); }
 
     const QString id = QUuid::createUuid().toString(QUuid::Id128);
     // The .conf holds a private key: write it owner-only, like wg-quick does.
     QSaveFile f(confPath(id));
-    if (!f.open(QIODevice::WriteOnly)) { m_error = tr_("vpn_err_save"); return QString(); }
+    if (!f.open(QIODevice::WriteOnly)) { m_importError = tr_("vpn_err_save"); return QString(); }
     f.write(confText.toUtf8());
-    if (!f.commit()) { m_error = tr_("vpn_err_save"); return QString(); }
+    if (!f.commit()) { m_importError = tr_("vpn_err_save"); return QString(); }
     QFile::setPermissions(confPath(id), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
 
     m_profiles.push_back(Profile{ id,
@@ -143,7 +144,7 @@ QString VpnManager::importFromFile(const QString &fileUrlOrPath, const QString &
     if (path.startsWith(QStringLiteral("file:")))
         path = QUrl(path).toLocalFile();
     QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) { m_error = tr_("vpn_err_read").arg(path); return QString(); }
+    if (!f.open(QIODevice::ReadOnly)) { m_importError = tr_("vpn_err_read").arg(path); return QString(); }
     const QString providedName = name.trimmed().isEmpty()
         ? QFileInfo(path).completeBaseName() : name;
     return importConfig(providedName, QString::fromUtf8(f.readAll()));

@@ -45,10 +45,12 @@ public:
     explicit VpnManager(WgTunnel *tunnel = nullptr, QObject *parent = nullptr);
 
     // Validate + store a config. Returns the new profile id, or "" on a bad
-    // config (reason in lastError()).
+    // config (reason in importError()).
     Q_INVOKABLE QString importConfig(const QString &name, const QString &confText);
     // Read a .conf from a path or file: URL, then importConfig it.
     Q_INVOKABLE QString importFromFile(const QString &fileUrlOrPath, const QString &name);
+    // Why the last import failed; apart from lastError(), which is the tunnel's.
+    Q_INVOKABLE QString importError() const { return m_importError; }
     Q_INVOKABLE void removeProfile(const QString &id);
     // Rename an imported profile (display only; the .conf is untouched).
     Q_INVOKABLE void renameProfile(const QString &id, const QString &name);
@@ -117,6 +119,7 @@ private:
     QString m_activeId;
     QString m_iface;
     QString m_error;
+    QString m_importError;
     QString m_lastTunnelConf;   // the conf handed to the tunnel
     bool m_userDown = false;
 

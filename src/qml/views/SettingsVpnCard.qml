@@ -43,6 +43,20 @@ ColumnLayout {
     }
     Timer { interval: 4000; repeat: true; running: page.visible; onTriggered: page.refresh() }
 
+    // why the last file did not import, one line for each
+    property string importError: ""
+    function importFiles(urls) {
+        var bad = []
+        for (var i = 0; i < urls.length; ++i) {
+            var u = urls[i].toString()
+            if (vpn.importFromFile(u, "").length > 0) continue
+            var name = decodeURIComponent(u.split("/").pop()), why = vpn.importError()
+            bad.push(why.indexOf(name) >= 0 ? why : name + ": " + why)
+        }
+        importError = bad.join("\n")
+    }
+    onVisibleChanged: if (!visible) importError = ""
+
     function ifaceById(id) {
         for (var i = 0; i < ifaces.length; i++) if (ifaces[i].id === id) return ifaces[i]
         return null
@@ -148,6 +162,7 @@ ColumnLayout {
                     text: (i18n.language, page.st === 1 ? i18n.t("btn_cancel")
                           : page.wgState === 2 ? i18n.t("vpn_disconnect")
                           : page.st === 3 ? i18n.t("vpn_try_again")
+                          : !canConnect ? ""
                           : i18n.t("vpn_connect_named").arg((page.activeProfile || vpn.profiles[0]).name))
                     onClicked: {
                         if (page.st === 1 || page.wgState === 2) { vpn.disconnectVpn(); return }
@@ -234,6 +249,14 @@ ColumnLayout {
             SectionHead { title: (i18n.language, i18n.t("vpn_profiles")); sub: (i18n.language, i18n.t("vpn_profiles_sub")) }
             BtnFlat { Layout.alignment: Qt.AlignBottom; icon: "qrc:/icons/plus.svg"; text: (i18n.language, i18n.t("vpn_import_wg")); onClicked: vpnFileDlg.open() }
         }
+        RowLayout {
+            objectName: "importError"
+            visible: page.importError.length > 0
+            Layout.fillWidth: true
+            spacing: 10
+            IconImg { Layout.alignment: Qt.AlignTop; Layout.topMargin: 2; src: "qrc:/icons/triangle-alert.svg"; tint: Theme.accentText; s: 16 }
+            Text { Layout.fillWidth: true; text: page.importError; color: Theme.t1; font.pixelSize: 14; font.family: Theme.fontSans; wrapMode: Text.Wrap; lineHeight: 1.4; textFormat: Text.PlainText }
+        }
         Card {
             implicitHeight: profCol.implicitHeight
             DropArea {
@@ -247,10 +270,7 @@ ColumnLayout {
                 }
                 onEntered: function(drag) { drag.accepted = accepts(drag) }
                 onDropped: function(drop) {
-                    for (var i = 0; i < drop.urls.length; ++i) {
-                        var u = drop.urls[i].toString()
-                        if (u.toLowerCase().endsWith(".conf")) vpn.importFromFile(u, "")
-                    }
+                    page.importFiles(drop.urls.filter(function (u) { return u.toString().toLowerCase().endsWith(".conf") }))
                     drop.accept()
                 }
             }
@@ -508,8 +528,8 @@ ColumnLayout {
 
     FileDialog {
         id: vpnFileDlg
-        nameFilters: ["WireGuard config (*.conf)", "All files (*)"]
-        onAccepted: if (page.hasVpn) vpn.importFromFile(selectedFile.toString(), "")
+        nameFilters: ["WireGuard (*.conf)", (i18n.language, i18n.t("filter_all_files"))]
+        onAccepted: if (page.hasVpn) page.importFiles([selectedFile])
     }
 
     // while a name is being edited, a press anywhere but the field or Rename

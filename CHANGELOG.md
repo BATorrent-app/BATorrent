@@ -174,6 +174,8 @@ people on the beta update track (Settings, Updates).
 - **Dubs in German, Spanish, Polish and Turkish.** The "DL" of "WEB-DL" was
   read as German audio, and any "Dual" as Spanish. Polish and Turkish releases
   were not recognised at all; now they come first for whoever chose them.
+- **A VPN file that cannot be imported says why.** Nothing happened on screen
+  before; now it names the file and the part of it to check.
 - **English and Portuguese left in the other languages.** What each installed
   addon is for, the notes under the search sources and the name of the Find tab
   are now in the language of the app. So are the messages of Real-Debrid and
