@@ -213,8 +213,11 @@ Item {
     RowLayout {
         id: titleRow
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.leftMargin: 24; anchors.rightMargin: winButtons.visible ? 150 + 24 : 24
-        y: 18
+        readonly property bool besideButtons: !!pw && pw.buttonsOverTitle === true
+        // macOS draws its three buttons in the first 70 px, centred 15 px down
+        anchors.leftMargin: besideButtons ? 84 : 24
+        anchors.rightMargin: winButtons.visible ? 150 + 24 : 24
+        y: besideButtons ? Math.max(0, 15 - height / 2) : 18
         spacing: 12
         opacity: topBar.opacity
         visible: topBar.visible && !!pw && pw.headerTitle.length > 0

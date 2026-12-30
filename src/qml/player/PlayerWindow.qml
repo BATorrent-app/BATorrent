@@ -30,6 +30,9 @@ Window {
     // the quality/audio badges share the strip with the traffic lights.
     readonly property int baseFlags: Theme.unifiedChrome ? (Qt.Window | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint) : Qt.Window
     flags: baseFlags
+    // Qt before 6.9 has no such hint: the system title bar stays, and nothing overlaps.
+    readonly property bool buttonsOverTitle: Theme.unifiedChrome && Qt.ExpandedClientAreaHint !== undefined
+                                             && !win.fullscreen && !win.pipMode
     transientParent: null
 
     // Windows builds with QWindowKit: no system title bar. The window buttons

@@ -52,6 +52,7 @@ Item {
         property string mediaQuality: "1080p"
         property string mediaFileName: "Loki.S02E01.mkv"
         property bool frameless: false
+        property bool buttonsOverTitle: false
         property int nexts: 0
         function playNext() { nexts++ }
         function showControls() {}
@@ -93,6 +94,21 @@ Item {
             var inner = (2 * 9.5 - 1.3) * ring.s / 24
             var air = (inner - ten.contentWidth) / 2
             verify(air >= 5, "air each side: " + air.toFixed(1) + " px")
+        }
+
+        // The macOS window buttons sat on top of the film's name.
+        function test_theTitleClearsTheMacButtons() {
+            var host = createTemporaryObject(chromeComp, root)
+            waitForRendering(host)
+            var title = findText(host, "Loki")
+            verify(title)
+            compare(title.mapToItem(host, 0, 0).x, 24)
+            pwStub.buttonsOverTitle = true
+            waitForRendering(host)
+            var at = title.mapToItem(host, 0, title.height / 2)
+            pwStub.buttonsOverTitle = false
+            verify(at.x >= 80, "title starts at " + at.x)
+            verify(Math.abs(at.y - 15) <= 2, "title centre is at " + at.y)
         }
 
         function findText(item, s) {
