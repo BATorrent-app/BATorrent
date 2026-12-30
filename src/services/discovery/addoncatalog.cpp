@@ -121,7 +121,7 @@ QList<CuratedAddon> curatedCatalog()
 QList<ProviderPreset> providerCatalog()
 {
     auto torApi = [](const QString &id, const QString &name, const QString &tracker,
-                     const QString &region, const QString &note, bool selfHost = false) {
+                     const QString &region, const QString &noteKey, bool selfHost = false) {
         ProviderPreset ps;
         SearchProvider &p = ps.provider;
         p.id = id;
@@ -135,21 +135,21 @@ QList<ProviderPreset> providerCatalog()
         p.leechersPath = QStringLiteral("Peers");
         p.builtIn = true;
         p.region = region;
-        ps.note = note;
+        ps.noteKey = noteKey;
         ps.needsConfig = selfHost;
         return ps;
     };
     auto json = [](const QString &id, const QString &name, const QString &url,
                    const QString &arr, const QString &nm, const QString &hash,
                    const QString &sz, const QString &seed, const QString &leech,
-                   const QString &region, const QString &note, bool needsConfig = false) {
+                   const QString &region, const QString &noteKey, bool needsConfig = false) {
         ProviderPreset ps;
         SearchProvider &p = ps.provider;
         p.id = id; p.name = name; p.urlTemplate = url;
         p.arrayPath = arr; p.namePath = nm; p.hashPath = hash;
         p.sizePath = sz; p.seedersPath = seed; p.leechersPath = leech;
         p.builtIn = true; p.region = region;
-        ps.note = note; ps.needsConfig = needsConfig;
+        ps.noteKey = noteKey; ps.needsConfig = needsConfig;
         return ps;
     };
 
@@ -169,24 +169,24 @@ QList<ProviderPreset> providerCatalog()
         p.leechersPath = QStringLiteral("leech_count");
         p.builtIn = true;
         p.region = QStringLiteral("ptbr");
-        ps.note = QStringLiteral("Filmes e séries dublados dos sites brasileiros. Dá para apontar para um torrent-indexer seu.");
+        ps.noteKey = QStringLiteral("src_note_brindexer");
         cat << ps;
     }
 
     cat << torApi(QStringLiteral("rutor_torapi"), QStringLiteral("RuTor"), QStringLiteral("rutor"),
                   QStringLiteral("cis"),
-                  QStringLiteral("Tracker russo público. Consulta via instância TorAPI de terceiros (editável)."));
+                  QStringLiteral("src_note_rutor"));
     cat << torApi(QStringLiteral("rutracker_torapi"), QStringLiteral("RuTracker (self-host)"),
                   QStringLiteral("rutracker"), QStringLiteral("cis"),
-                  QStringLiteral("Exige login → só funciona apontando para uma TorAPI própria com sua conta."),
+                  QStringLiteral("src_note_rutracker"),
                   /*selfHost*/ true);
 
-    cat << json(QStringLiteral("jackett_local"), QStringLiteral("Jackett (todos os seus indexers)"),
+    cat << json(QStringLiteral("jackett_local"), QStringLiteral("Jackett"),
                 QStringLiteral("http://127.0.0.1:9117/api/v2.0/indexers/all/results?apikey=API_KEY&Query={query}"),
                 QStringLiteral("Results"), QStringLiteral("Title"), QStringLiteral("InfoHash"),
                 QStringLiteral("Size"), QStringLiteral("Seeders"), QStringLiteral("Peers"),
                 QStringLiteral("self"),
-                QStringLiteral("Uma fonte cobre TODOS os indexers localizados do seu Jackett (PT-BR, ES…). Troque API_KEY."),
+                QStringLiteral("src_note_jackett"),
                 /*needsConfig*/ true);
 
     return cat;
@@ -211,7 +211,7 @@ QList<DefaultProvider> defaultProviders()
          QStringLiteral("size_bytes"), QStringLiteral("seeders"), QStringLiteral("leechers"),
          QStringLiteral("global"), true},
         // Of the games it said people were sharing, half had nobody (2026-12).
-        {QStringLiteral("bitsearch"), QStringLiteral("BitSearch (multi-idioma)"),
+        {QStringLiteral("bitsearch"), QStringLiteral("BitSearch"),
          QStringLiteral("https://bitsearch.eu/api/v1/search?q={query}&limit=50"),
          QStringLiteral("results"), QStringLiteral("title"), QStringLiteral("infohash"),
          QStringLiteral("size"), QStringLiteral("seeders"), QStringLiteral("leechers"),

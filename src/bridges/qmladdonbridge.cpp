@@ -92,13 +92,33 @@ void QmlAddonBridge::switchOff(const QString &url)
     AddonManager::instance().setAddonEnabled(AddonManager::instance().addonIndex(url), false);
 }
 
+// What the suggestions say of it, translated. An addon's own description comes in
+// the one language its author wrote, and is kept for those that are not suggested.
+static QString descKeyOf(const AddonManifest &a, const QList<CuratedAddon> &curated)
+{
+    for (const auto &c : curated)
+        if (!c.url.isEmpty() && c.url == a.url) return c.descKey;
+    for (const auto &c : curated)
+        if (!c.id.isEmpty() && c.id == a.id) return c.descKey;
+    return {};
+}
+
+static QString noteKeyOf(const QString &id, const QList<ProviderPreset> &catalog)
+{
+    for (const auto &p : catalog)
+        if (p.provider.id == id) return p.noteKey;
+    return {};
+}
+
 QVariantList QmlAddonBridge::installed() const
 {
     QVariantList out;
+    const auto curated = AddonManager::curatedCatalog();
     const auto list = AddonManager::instance().addons();
     for (const auto &a : list) {
         QVariantMap m;
         m["name"] = a.name;
+        m["descKey"] = descKeyOf(a, curated);
         m["description"] = a.description;
         m["url"] = a.url;
         m["types"] = a.types.join(", ");
@@ -169,6 +189,7 @@ QVariantList QmlAddonBridge::searchProviders() const
 {
     QVariantList out;
     const auto list = AddonManager::instance().searchProviders();
+    const auto catalog = AddonManager::providerCatalog();
     for (int i = 0; i < list.size(); ++i) {
         const auto &p = list[i];
         QVariantMap m;
@@ -177,7 +198,7 @@ QVariantList QmlAddonBridge::searchProviders() const
         m["region"] = p.region.isEmpty() ? QStringLiteral("global") : p.region;
         m["enabled"] = p.enabled;
         m["builtIn"] = p.builtIn;
-        m["note"] = p.note;
+        m["noteKey"] = noteKeyOf(p.id, catalog);
         m["url"] = p.urlTemplate;
         m["editable"] = p.urlTemplate.contains(QLatin1String("API_KEY"))
                         || p.urlTemplate.contains(QLatin1String("127.0.0.1"))
@@ -199,7 +220,7 @@ QVariantList QmlAddonBridge::sourceCatalog() const
         m["id"] = preset.provider.id;
         m["name"] = preset.provider.name;
         m["region"] = preset.provider.region;
-        m["note"] = preset.note;
+        m["noteKey"] = preset.noteKey;
         m["needsConfig"] = preset.needsConfig;
         out << m;
     }
@@ -223,7 +244,6 @@ void QmlAddonBridge::addCatalogSource(const QString &id)
     for (const auto &preset : AddonManager::providerCatalog()) {
         if (preset.provider.id != id) continue;
         SearchProvider p = preset.provider;
-        p.note = preset.note;
         p.enabled = !preset.needsConfig;
         AddonManager::instance().addSearchProvider(p);
         emit changed();

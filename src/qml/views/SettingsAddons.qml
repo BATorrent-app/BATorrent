@@ -136,8 +136,9 @@ ColumnLayout {
                             }
                         }
                         Text {
+                            objectName: "about"
                             Layout.fillWidth: true
-                            text: card.addon.description
+                            text: (i18n.language, card.addon.descKey ? i18n.t(card.addon.descKey) : (card.addon.description || ""))
                             color: Theme.t3
                             font.pixelSize: 13
                             font.family: Theme.fontSans

@@ -238,13 +238,13 @@ void AddonManager::addAddon(const QString &url)
 {
     QString baseUrl = AddonParse::normalizeAddonBaseUrl(url);
     if (baseUrl.isEmpty()) {
-        emit addonError(QStringLiteral("Invalid addon URL."));
+        emit addonError(tr_("addon_err_link"));
         return;
     }
 
     for (const auto &a : m_addons) {
         if (a.url == baseUrl) {
-            emit addonError("Addon already installed.");
+            emit addonError(tr_("addon_err_installed"));
             return;
         }
     }
@@ -261,13 +261,13 @@ void AddonManager::fetchManifest(const QString &url)
     connect(reply, &QNetworkReply::finished, this, [this, reply, url]() {
         reply->deleteLater();
         if (reply->error() != QNetworkReply::NoError) {
-            emit addonError(reply->errorString());
+            emit addonError(tr_("addon_err_silent").arg(QUrl(url).host()));
             return;
         }
 
         AddonManifest m;
         if (!AddonParse::parseManifestJson(reply->readAll(), url, &m)) {
-            emit addonError("Invalid manifest format.");
+            emit addonError(tr_("addon_err_link"));
             return;
         }
 
@@ -577,7 +577,7 @@ void AddonManager::setTorrentSearchUrl(const QString &url)
 void AddonManager::searchTorrents(const QString &query, int category)
 {
     if (!m_torrentSearchEnabled || m_torrentSearchUrl.isEmpty()) {
-        emit torrentSearchError(tr("Torrent search is not configured."));
+        emit torrentSearchError(tr_("src_err_off"));
         emit torrentSearchFinished();
         return;
     }
@@ -604,7 +604,7 @@ void AddonManager::searchTorrents(const QString &query, int category)
 
         const QByteArray data = reply->readAll();
         if (!QJsonDocument::fromJson(data).isArray()) {
-            emit torrentSearchError(tr("Invalid response format."));
+            emit torrentSearchError(tr_("src_err_answer"));
             emit torrentSearchFinished();
             return;
         }
@@ -735,7 +735,9 @@ void AddonManager::loadSearchProviders()
         p.enabled = s.value("enabled", true).toBool();
         p.builtIn = s.value("builtIn", false).toBool();
         p.region = s.value("region", "global").toString();
-        p.note = s.value("note").toString();
+        // These two were saved with a name in Portuguese.
+        if (p.id == QLatin1String("jackett_local") && p.name.startsWith(QLatin1String("Jackett ("))) p.name = QStringLiteral("Jackett");
+        if (p.id == QLatin1String("bitsearch") && p.name.startsWith(QLatin1String("BitSearch ("))) p.name = QStringLiteral("BitSearch");
         // Nyaa took its JSON search down (404): the default one becomes its RSS search.
         if (p.id == QLatin1String("nyaa_api") && p.urlTemplate.contains(QLatin1String("nyaa.si/api/v2")))
             for (const auto &d : AddonCatalog::defaultProviders())
@@ -764,7 +766,6 @@ void AddonManager::saveSearchProviders()
         s.setValue("enabled", p.enabled);
         s.setValue("builtIn", p.builtIn);
         s.setValue("region", p.region);
-        s.setValue("note", p.note);
     }
     s.endArray();
 }

@@ -455,6 +455,48 @@ TEST_CASE("An episode's page keeps each addon's answer, episode by episode", "[d
     CHECK(srv.paths.size() == asked);
 }
 
+TEST_CASE("What Settings says of a source is a text to translate", "[dubsources]")
+{
+    const auto save = [](const QString &array, const QList<QMap<QString, QString>> &rows) {
+        QSettings s("BATorrent", "BATorrent");
+        s.beginWriteArray(array, rows.size());
+        for (int i = 0; i < rows.size(); ++i) {
+            s.setArrayIndex(i);
+            for (auto it = rows[i].begin(); it != rows[i].end(); ++it) s.setValue(it.key(), it.value());
+        }
+        s.endArray();
+    };
+    Server srv;
+    only(srv, {}, {});
+    const QString own = QStringLiteral("Provides torrent streams from scraped providers");
+    save("addons", {
+        { { "id", "com.stremio.torrentio.addon" }, { "url", "https://torrentio.strem.fun/language=german" }, { "description", own } },
+        { { "id", "com.stremio.torrentio.addon" }, { "url", "https://torrentio.strem.fun/sort=size" }, { "description", own } },
+        { { "id", "org.stranger" }, { "url", "https://stranger.example" }, { "description", own } } });
+    save("searchProviders", {
+        { { "id", "jackett_local" }, { "name", "Jackett (todos os seus indexers)" }, { "note", "Uma fonte cobre TODOS" } },
+        { { "id", "bitsearch" }, { "name", "BitSearch (multi-idioma)" }, { "note", "" } } });
+    AddonManager &m = updated();
+    m.loadAddons();
+    m.loadSearchProviders();
+
+    QmlAddonBridge bridge;
+    const auto addons = bridge.installed();
+    REQUIRE(addons.size() == 3);
+    CHECK(addons[0].toMap().value("descKey") == "addon_sug_torrentio_de");   // by its address first
+    CHECK(addons[1].toMap().value("descKey") == "addon_sug_torrentio");
+    CHECK(addons[2].toMap().value("descKey").toString().isEmpty());
+    CHECK(addons[2].toMap().value("description") == own);
+
+    const auto sources = bridge.searchProviders();
+    REQUIRE(sources.size() == 2);
+    CHECK(sources[0].toMap().value("name") == "Jackett");
+    CHECK(sources[0].toMap().value("noteKey") == "src_note_jackett");
+    CHECK(sources[1].toMap().value("name") == "BitSearch");
+    for (const auto &s : bridge.sourceCatalog())
+        CHECK(s.toMap().value("noteKey").toString().startsWith("src_note_"));
+}
+
 TEST_CASE("Any addon is set up on its own page and keeps its place", "[dubsources]")
 {
     Server srv;

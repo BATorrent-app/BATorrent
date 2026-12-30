@@ -114,8 +114,8 @@ Rectangle {
                                         elide: Text.ElideRight; Layout.fillWidth: true
                                     }
                                     Text {
-                                        visible: (modelData.note || "").length > 0
-                                        text: modelData.note || ""
+                                        visible: (modelData.noteKey || "").length > 0
+                                        text: modelData.noteKey ? (i18n.language, i18n.t(modelData.noteKey)) : ""
                                         color: Theme.t4; font.pixelSize: 10; font.family: Theme.fontSans
                                         elide: Text.ElideRight; Layout.fillWidth: true
                                     }
@@ -184,8 +184,8 @@ Rectangle {
                                             }
                                             Text {
                                                 id: noteTxt
-                                                visible: (modelData.note || "").length > 0
-                                                text: modelData.note || ""
+                                                visible: (modelData.noteKey || "").length > 0
+                                                text: modelData.noteKey ? (i18n.language, i18n.t(modelData.noteKey)) : ""
                                                 color: Theme.t4; font.pixelSize: 10; font.family: Theme.fontSans
                                                 wrapMode: Text.WordWrap; Layout.fillWidth: true
                                             }

@@ -6,6 +6,8 @@ Dupes:    no file may repeat a key (json.loads keeps last-wins silently).
 Usage:    every i18n.t("key") / tr_("key") in src/ must exist in en.json.
 Shipped:  every translations/*.json is bundled in src/resources.qrc, and the
           qrc bundles no locale without a file.
+Leftover: no locale repeats an English sentence or calls the Find tab "Find".
+In code:  no Portuguese text in src/, and no fixed sentence in a QML text.
 
 Run:      python3 scripts/check-i18n-parity.py
 Exit 0 on success, 1 on drift. Prints a concise report either way.
@@ -81,6 +83,8 @@ def check_parity(locales: dict[str, set[str]]) -> list[str]:
 KEY_RE = re.compile(
     r"""(?:i18n\.t|tr_)\(\s*(["'])([A-Za-z0-9_.-]+)\1"""
 )
+# keys the addon tables hand to QML, which translates them there
+TABLE_KEY_RE = re.compile(r'"((?:addon_sug|src_note)_[a-z0-9_]+)"')
 
 
 def collect_used_keys() -> set[str]:
@@ -89,6 +93,7 @@ def collect_used_keys() -> set[str]:
         text = path.read_text(encoding="utf-8", errors="replace")
         for m in KEY_RE.finditer(text):
             used.add(m.group(2))
+        used.update(TABLE_KEY_RE.findall(text))
     return used
 
 
@@ -120,12 +125,60 @@ def check_bundled(locales: dict[str, set[str]]) -> list[str]:
     return errs
 
 
+# Names, the same in every language.
+SAME_AS_ENGLISH = {"rss_title", "set_igdb_secret2", "set_nav_vpn", "set_tmdb2"}
+FIND_TAB_RE = re.compile(r"(?<![A-Za-z])Find(?![A-Za-z])")
+
+
+def check_leftovers() -> list[str]:
+    en = json.loads((TRANS / "en.json").read_text(encoding="utf-8"))
+    errs: list[str] = []
+    for p in sorted(TRANS.glob("*.json")):
+        if p.name == "en.json":
+            continue
+        for key, text in json.loads(p.read_text(encoding="utf-8")).items():
+            if FIND_TAB_RE.search(text):
+                errs.append(f'{p.name}: {key} says "Find"; the tab has a name in this language (nav_find)')
+            words = re.findall(r"[A-Za-z]{3,}", re.sub(r"https?\S+|%\w", "", text))
+            if text == en.get(key) and len(words) >= 3 and key not in SAME_AS_ENGLISH:
+                errs.append(f"{p.name}: {key} is still in English: {text[:60]}")
+    return errs
+
+
+LITERAL_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
+PORTUGUESE_RE = re.compile(r"\b(?:não|você|para|uma|sua|seus|dos|das|só|noturna)\b", re.I)
+QML_TEXT_RE = re.compile(r'\b(?:text|title|placeholder)\s*:\s*"([^"<-][^"<]*?[A-Za-z]{3,} [^"<]*[A-Za-z]{3,}[^"<]*)"')
+# names, and the line under the picture people share
+FIXED_TEXT = {"Hollow Knight", "Made with BATorrent"}
+# the notes of versions before 5.0 stay in the language they came out in
+FIXED_TEXT_FILES = {"WhatsNewDialog.qml"}
+
+
+def check_text_in_code() -> list[str]:
+    errs: list[str] = []
+    for path in sorted(p for ext in ("qml", "cpp", "h") for p in SRC.rglob(f"*.{ext}")):
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        for n, line in enumerate(lines, 1):
+            line = re.sub(r"(?<!:)//.*", "", line)
+            where = f"{path.relative_to(ROOT).as_posix()}:{n}"
+            for text in LITERAL_RE.findall(line):
+                # with a \\b it is a pattern for release names, not text
+                if " " in text and "\\\\" not in text and PORTUGUESE_RE.search(text):
+                    errs.append(f"{where}: Portuguese in the code: {text[:60]}")
+            m = QML_TEXT_RE.search(line) if path.suffix == ".qml" else None
+            if m and m.group(1) not in FIXED_TEXT and path.name not in FIXED_TEXT_FILES:
+                errs.append(f"{where}: text outside translations/: {m.group(1)[:60]}")
+    return errs
+
+
 def main() -> int:
     locales, errs = load_locales()
     errs.extend(check_parity(locales))
     errs.extend(check_bundled(locales))
     used = collect_used_keys()
     errs.extend(check_used(locales["en.json"], used))
+    errs.extend(check_leftovers())
+    errs.extend(check_text_in_code())
 
     print(f"i18n: {len(locales)} locales, {len(locales['en.json'])} en keys, "
           f"{len(used)} referenced keys scanned")

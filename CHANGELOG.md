@@ -174,6 +174,9 @@ people on the beta update track (Settings, Updates).
 - **Dubs in German, Spanish, Polish and Turkish.** The "DL" of "WEB-DL" was
   read as German audio, and any "Dual" as Spanish. Polish and Turkish releases
   were not recognised at all; now they come first for whoever chose them.
+- **English and Portuguese left in the other languages.** What each installed
+  addon is for, the notes under the search sources and the name of the Find tab
+  are now in the language of the app.
 - **Sound with no picture.** The player switches to software decoding on its
   own, and if there is still no picture it says so and offers an external
   player.

@@ -35,7 +35,7 @@ QString QmlSessionBridge::createTorrent(const QVariantMap &opts)
     if (source.startsWith("file://")) source = QUrl(source).toLocalFile();
     if (output.startsWith("file://")) output = QUrl(output).toLocalFile();
     if (source.isEmpty() || output.isEmpty())
-        return QStringLiteral("Informe origem e arquivo de saída.");
+        return tr_("create_need_paths");
 
     const QString trackerText = opts.value("trackers").toString();
     const int pieceSize = opts.value("pieceSize").toInt();   // bytes, 0 = auto

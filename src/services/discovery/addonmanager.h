@@ -87,13 +87,12 @@ struct SearchProvider {
     // ISO-ish region/language tag for grouping in the Sources manager:
     // "global" | "ptbr" | "cis" | "es" | "anime" | "self". Empty = global.
     QString region = "global";
-    QString note;   // one-line caveat shown under the preset (e.g. "needs self-hosted TorAPI")
 };
 
 // A localized search source the user can add with one tap, grouped by region.
 struct ProviderPreset {
     SearchProvider provider;   // the template that gets installed
-    QString note;              // caveat / description
+    QString noteKey;           // i18n, one line: what it is, or what it needs
     bool needsConfig = false;  // URL has an API_KEY / host placeholder to edit first
 };
 
@@ -146,6 +145,7 @@ public:
     void askConfigurePage(const QString &url);
     QList<AddonManifest> addons() const;
     void loadAddons();
+    void loadSearchProviders();
     void saveAddons();
 
     // Check addon capabilities
@@ -257,7 +257,6 @@ private:
     QString m_torrentSearchUrl;
     QList<SearchProvider> m_searchProviders;
     void installDefaultProviders();
-    void loadSearchProviders();
     void saveSearchProviders();
     int m_pendingCatalog = 0;
     int m_pendingStreams = 0;

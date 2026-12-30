@@ -110,7 +110,7 @@ BatDialog {
             Layout.fillWidth: true
             spacing: 7
             Text { text: (i18n.language, i18n.t("create_comment2")); color: Theme.t3; font.pixelSize: 11; font.weight: Font.DemiBold; font.family: Theme.fontSans }
-            TFld { id: commentFld; Layout.fillWidth: true; placeholder: "ex: build noturna" }
+            TFld { id: commentFld; Layout.fillWidth: true; placeholder: (i18n.language, i18n.t("create_comment_ph")) }
         }
     }
 

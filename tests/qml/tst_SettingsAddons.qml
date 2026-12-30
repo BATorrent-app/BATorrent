@@ -68,6 +68,16 @@ Item {
             p.width = 500
             tryVerify(function () { return cards(p)[1].y > cards(p)[0].y })
         }
+        // An addon's own description comes in one language; one the app knows has
+        // a translated one, and any other keeps its author's.
+        function test_anInstalledAddonIsDescribedInTheAppsLanguage() {
+            api.installed = [
+                { name: "a", descKey: "addon_sug_torrentio", description: "Provides torrent streams", types: "", enabled: true, url: "a" },
+                { name: "b", descKey: "", description: "By a stranger", types: "", enabled: true, url: "b" }]
+            var p = createTemporaryObject(comp, root)
+            compare(findChild(findCard(p, 0), "about").text, "addon_sug_torrentio")
+            compare(findChild(findCard(p, 1), "about").text, "By a stranger")
+        }
         // The cards are not in the bridge's order, and its calls go by index.
         function test_aCardActsOnItsOwnAddonAndStaysPut() {
             var p = createTemporaryObject(comp, root)
