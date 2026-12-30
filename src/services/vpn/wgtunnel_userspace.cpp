@@ -3,6 +3,7 @@
 // See LICENSE file for details
 
 #include "services/vpn/wgtunnel_userspace.h"
+#include "services/platform/translator.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -46,15 +47,15 @@ QString UserspaceWgTunnel::helperPath()
 QString UserspaceWgTunnel::describeError(const QString &code, const QString &detail)
 {
     if (code == QLatin1String("conf"))
-        return QStringLiteral("The config file is not valid: ") + detail;
+        return tr_("vpn_err_conf").arg(detail);
     if (code == QLatin1String("server"))
-        return QStringLiteral("Could not reach the VPN server: ") + detail;
+        return tr_("vpn_err_server");
     if (code == QLatin1String("handshake"))
-        return QStringLiteral("The VPN server did not answer. The config may be expired or the server down.");
+        return tr_("vpn_err_handshake");
     if (code == QLatin1String("traffic"))
-        return QStringLiteral("The VPN server answered, but nothing passes through it.");
-    if (!detail.isEmpty()) return detail;
-    return QStringLiteral("The VPN stopped.");
+        return tr_("vpn_err_traffic");
+    // anything else comes in English, and is in the log
+    return tr_("vpn_err_stopped");
 }
 
 QString UserspaceWgTunnel::interfaceName() const
@@ -79,13 +80,13 @@ void UserspaceWgTunnel::up(const QString &confPath, const bat::WgConfig &)
     m_final = false;
     if (exe.isEmpty()) {
         m_final = true;
-        QTimer::singleShot(0, this, [this]() { emit failed(QStringLiteral("The VPN component is missing from this install.")); });
+        QTimer::singleShot(0, this, [this]() { emit failed(tr_("vpn_err_missing")); });
         return;
     }
     QFile f(confPath);
     if (!f.open(QIODevice::ReadOnly)) {
         m_final = true;
-        QTimer::singleShot(0, this, [this]() { emit failed(QStringLiteral("config missing on disk")); });
+        QTimer::singleShot(0, this, [this]() { emit failed(tr_("vpn_err_gone")); });
         return;
     }
     const QByteArray conf = f.readAll();
@@ -108,12 +109,12 @@ void UserspaceWgTunnel::up(const QString &confPath, const bat::WgConfig &)
             if (!l.trimmed().isEmpty()) qInfo().noquote() << "[vpn]" << QString::fromUtf8(l.trimmed());
     });
     connect(m_proc, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
-        if (e == QProcess::FailedToStart) finish(QStringLiteral("The VPN component could not start."));
+        if (e == QProcess::FailedToStart) finish(tr_("vpn_err_start"));
     });
     connect(m_proc, &QProcess::finished, this, [this]() {
         readEvents();
-        finish(m_error.isEmpty() ? (m_ready ? QStringLiteral("The VPN stopped.")
-                                            : QStringLiteral("The VPN component quit before connecting."))
+        finish(m_error.isEmpty() ? (m_ready ? tr_("vpn_err_stopped")
+                                            : tr_("vpn_err_quit"))
                                  : m_error);
     });
     m_proc->start();
@@ -127,7 +128,7 @@ void UserspaceWgTunnel::up(const QString &confPath, const bat::WgConfig &)
     QPointer<QProcess> proc = m_proc;
     QTimer::singleShot(40000, this, [this, proc]() {
         if (proc && proc == m_proc && !m_ready && !m_stopping) {
-            m_error = QStringLiteral("The VPN took too long to connect.");
+            m_error = tr_("vpn_err_slow");
             m_proc->kill();
         }
     });
@@ -165,7 +166,7 @@ void UserspaceWgTunnel::readEvents()
             // The server stopped answering for minutes: say so and stop, so
             // the app's drop handling (the kill switch) takes over.
             qInfo() << "[vpn] the server stopped answering";
-            m_error = QStringLiteral("The VPN server stopped answering.");
+            m_error = tr_("vpn_err_silent");
             m_proc->closeWriteChannel();
         }
     }

@@ -5,6 +5,7 @@
 #include "services/integrations/notifier.h"
 #include "services/security/secretstore.h"
 #include "services/platform/logger.h"
+#include "services/platform/translator.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -73,19 +74,19 @@ void TelegramNotifier::send(const QString &text)
 void TelegramNotifier::onTorrentFinished(const QString &name, const QString & /*infoHash*/)
 {
     if (!wantsEvent(EventFinished)) return;
-    send(QStringLiteral("✅ Download complete: *%1*").arg(name));
+    send(QStringLiteral("✅ ") + tr_("tg_done").arg(name));
 }
 
 void TelegramNotifier::onKillSwitchTriggered()
 {
     if (!wantsEvent(EventKillSwitch)) return;
-    send(QStringLiteral("🚨 Kill switch fired — all torrents paused."));
+    send(QStringLiteral("🚨 ") + tr_("tg_kill"));
 }
 
 void TelegramNotifier::onRssAutoDownloaded(const QString &feedName, const QString &itemTitle)
 {
     if (!wantsEvent(EventRssAuto)) return;
-    send(QStringLiteral("📡 RSS auto-added: *%1*\n_from %2_").arg(itemTitle, feedName));
+    send(QStringLiteral("📡 ") + tr_("tg_rss").arg(itemTitle, feedName));
 }
 
 void TelegramNotifier::onTorrentError(const QString &message)

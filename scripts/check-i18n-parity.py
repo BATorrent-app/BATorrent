@@ -171,6 +171,30 @@ def check_text_in_code() -> list[str]:
     return errs
 
 
+# What the app shows from C++: a signal, a status, an error kept for the screen.
+CPP_SHOWN_RE = re.compile(r"\bemit \w+\(|\b(?:setStatus|failJob|finish|send)\(|\bm_error = ")
+# their messages only reach the log
+LOG_ONLY_FILES = {"mediafeed.cpp", "blocklistupdater.cpp", "steamartprovider.cpp"}
+
+
+def check_messages_in_cpp() -> list[str]:
+    errs: list[str] = []
+    for path in sorted(SRC.rglob("*.cpp")):
+        if path.name in LOG_ONLY_FILES:
+            continue
+        for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            line = re.sub(r"(?<!:)//.*", "", line)
+            shown = CPP_SHOWN_RE.search(line)
+            # the app has no Qt catalog of its own: tr("...") always gives English
+            texts = re.findall(r'(?<![\w:])tr\(\s*"([^"]+)"', line)
+            if shown:
+                texts += [t for t in LITERAL_RE.findall(line[shown.start():])
+                          if re.search(r"[A-Za-z]{2,} [A-Za-z]{2,}", t)]
+            if texts:
+                errs.append(f"{path.relative_to(ROOT).as_posix()}:{n}: text outside translations/: {texts[0][:60]}")
+    return errs
+
+
 def main() -> int:
     locales, errs = load_locales()
     errs.extend(check_parity(locales))
@@ -179,6 +203,7 @@ def main() -> int:
     errs.extend(check_used(locales["en.json"], used))
     errs.extend(check_leftovers())
     errs.extend(check_text_in_code())
+    errs.extend(check_messages_in_cpp())
 
     print(f"i18n: {len(locales)} locales, {len(locales['en.json'])} en keys, "
           f"{len(used)} referenced keys scanned")

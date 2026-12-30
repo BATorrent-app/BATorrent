@@ -5,6 +5,7 @@
 #include "services/integrations/torbox.h"
 
 #include "services/integrations/debridpick.h"
+#include "services/platform/translator.h"
 #include "services/security/secretstore.h"
 
 #include <QHttpMultiPart>
@@ -18,6 +19,7 @@
 namespace {
 constexpr auto kBase = "https://api.torbox.app/v1/api/";
 constexpr auto kSecretKey = "torBoxToken";
+const QString kName = QStringLiteral("TorBox");
 constexpr int kPollMs = 2500;
 constexpr int kMaxPolls = 400;   // ~16 min ceiling for an uncached download
 }
@@ -85,14 +87,14 @@ void TorBoxClient::checkAccount()
             m_email.clear(); m_plan.clear(); m_expiry.clear();
             emit accountChanged();
             if (r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 401)
-                emit errorOccurred(tr("TorBox rejected the token — check it and paste again."));
+                emit errorOccurred(tr_("deb_rejected").arg(kName));
             return;
         }
         m_email = d.value(QStringLiteral("email")).toString();
         const int plan = d.value(QStringLiteral("plan")).toInt();
         static const char *kPlans[] = {"Free", "Essential", "Pro", "Standard"};
         m_plan = (plan >= 0 && plan < 4) ? QString::fromLatin1(kPlans[plan])
-                                         : tr("Plan %1").arg(plan);
+                                         : tr_("deb_plan").arg(plan);
         m_expiry = d.value(QStringLiteral("premium_expires_at")).toString().left(10);
         m_authed = (plan > 0);
         emit accountChanged();
@@ -104,18 +106,18 @@ void TorBoxClient::checkAccount()
 void TorBoxClient::streamMagnet(const QString &magnet)
 {
     if (m_token.isEmpty()) {
-        emit errorOccurred(tr("Add your TorBox API key in Settings first."));
+        emit errorOccurred(tr_("deb_need_key").arg(kName));
         return;
     }
     if (m_busy) {
-        emit errorOccurred(tr("A TorBox transfer is already in progress."));
+        emit errorOccurred(tr_("deb_busy").arg(kName));
         return;
     }
     m_jobId.clear();
     m_jobName.clear();
     m_pollTries = 0;
     setBusy(true);
-    setStatus(tr("Sending to TorBox…"), 0);
+    setStatus(tr_("deb_sending").arg(kName), 0);
 
     auto *mp = new QHttpMultiPart(QHttpMultiPart::FormDataType);
     QHttpPart part;
@@ -138,16 +140,16 @@ void TorBoxClient::onCreate(QNetworkReply *r)
     if (r->error() != QNetworkReply::NoError
         || !root.value(QStringLiteral("success")).toBool()) {
         const QString detail = root.value(QStringLiteral("detail")).toString();
-        failJob(detail.isEmpty() ? tr("TorBox couldn't accept this magnet.") : detail);
+        failJob(detail.isEmpty() ? tr_("deb_refused").arg(kName) : detail);
         return;
     }
     const QJsonValue idVal = d.value(QStringLiteral("torrent_id"));
     m_jobId = idVal.isString() ? idVal.toString() : QString::number(idVal.toInt());
     if (m_jobId.isEmpty() || m_jobId == QLatin1String("0")) {
-        failJob(tr("TorBox couldn't accept this magnet."));
+        failJob(tr_("deb_refused").arg(kName));
         return;
     }
-    setStatus(tr("Preparing on TorBox…"), 0);
+    setStatus(tr_("deb_preparing").arg(kName), 0);
     m_pollTimer.start(0);   // first poll immediately
 }
 
@@ -155,7 +157,7 @@ void TorBoxClient::pollJob()
 {
     if (m_jobId.isEmpty()) return;
     if (++m_pollTries > kMaxPolls) {
-        failJob(tr("TorBox is taking too long — try again later."));
+        failJob(tr_("deb_slow").arg(kName));
         return;
     }
     QNetworkReply *r = get(QStringLiteral("torrents/mylist?bypass_cache=true&id=") + m_jobId);
@@ -184,10 +186,10 @@ void TorBoxClient::onJobInfo(QNetworkReply *r)
     if (finished && present) {
         const auto best = DebridPick::bestTorBoxFile(o.value(QStringLiteral("files")).toArray());
         if (best.first < 0) {
-            failJob(tr("No playable file in this TorBox transfer."));
+            failJob(tr_("deb_no_video"));
             return;
         }
-        setStatus(tr("Unlocking stream…"), 100);
+        setStatus(tr_("deb_unlocking"), 100);
         m_jobName = best.second.isEmpty() ? m_jobName : best.second;
         requestLink(best.first);
         return;
@@ -197,10 +199,10 @@ void TorBoxClient::onJobInfo(QNetworkReply *r)
     const int pct = qBound(0, int(o.value(QStringLiteral("progress")).toDouble() * 100.0), 100);
     if (state.startsWith(QLatin1String("stalled"))
         || state == QLatin1String("error") || state == QLatin1String("missingFiles")) {
-        failJob(tr("TorBox failed on this torrent (%1).").arg(state));
+        failJob(tr_("deb_failed").arg(kName, state));
         return;
     }
-    setStatus(tr("TorBox is caching…"), pct);
+    setStatus(tr_("deb_caching").arg(kName), pct);
     m_pollTimer.start();
 }
 
@@ -229,7 +231,7 @@ void TorBoxClient::onRequestLink(QNetworkReply *r, const QString &name)
     const QString url = root.value(QStringLiteral("data")).toString();
     if (r->error() != QNetworkReply::NoError
         || !root.value(QStringLiteral("success")).toBool() || url.isEmpty()) {
-        failJob(tr("TorBox couldn't unlock the stream link."));
+        failJob(tr_("deb_no_link").arg(kName));
         return;
     }
     m_jobId.clear();

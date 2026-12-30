@@ -114,7 +114,10 @@ TEST_CASE("VpnManager: imports a valid config and rejects a bad one", "[vpn]")
     CHECK(mgr.profiles().first().toMap().value("name").toString() == "IVPN");
 
     CHECK(mgr.importConfig("junk", "not a wireguard config").isEmpty());
-    CHECK_FALSE(mgr.lastError().isEmpty());
+    // a text to translate; the tests carry no catalog, so its key comes back
+    CHECK(mgr.lastError() == "vpn_err_conf");
+    mgr.connectProfile("no such profile");
+    CHECK(mgr.lastError() == "vpn_err_gone");
     CHECK(mgr.profileCount() == 1);   // the bad import didn't add anything
 
     mgr.removeProfile(id);

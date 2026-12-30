@@ -5,6 +5,7 @@
 #include "services/integrations/realdebrid.h"
 
 #include "services/integrations/debridpick.h"
+#include "services/platform/translator.h"
 #include "services/security/secretstore.h"
 
 #include <QJsonArray>
@@ -17,6 +18,7 @@
 namespace {
 constexpr auto kBase = "https://api.real-debrid.com/rest/1.0/";
 constexpr auto kSecretKey = "realDebridToken";
+const QString kName = QStringLiteral("Real-Debrid");
 constexpr int kPollMs = 2500;
 constexpr int kMaxPolls = 400;   // ~16 min ceiling for an uncached download
 }
@@ -91,7 +93,7 @@ void RealDebridClient::checkAccount()
             emit accountChanged();
             if (r->error() == QNetworkReply::AuthenticationRequiredError
                 || r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 401)
-                emit errorOccurred(tr("Real-Debrid rejected the token — check it and paste again."));
+                emit errorOccurred(tr_("deb_rejected").arg(kName));
             return;
         }
         m_username = o.value(QStringLiteral("username")).toString();
@@ -107,11 +109,11 @@ void RealDebridClient::checkAccount()
 void RealDebridClient::streamMagnet(const QString &magnet)
 {
     if (m_token.isEmpty()) {
-        emit errorOccurred(tr("Add your Real-Debrid token in Settings first."));
+        emit errorOccurred(tr_("deb_need_key").arg(kName));
         return;
     }
     if (m_busy) {
-        emit errorOccurred(tr("A Real-Debrid transfer is already in progress."));
+        emit errorOccurred(tr_("deb_busy").arg(kName));
         return;
     }
     m_jobId.clear();
@@ -119,7 +121,7 @@ void RealDebridClient::streamMagnet(const QString &magnet)
     m_filesSelected = false;
     m_pollTries = 0;
     setBusy(true);
-    setStatus(tr("Sending to Real-Debrid…"), 0);
+    setStatus(tr_("deb_sending").arg(kName), 0);
 
     QUrlQuery q;
     q.addQueryItem(QStringLiteral("magnet"), magnet);
@@ -134,11 +136,11 @@ void RealDebridClient::onAddMagnet(QNetworkReply *r)
     const QJsonObject o = QJsonDocument::fromJson(r->readAll()).object();
     const QString id = o.value(QStringLiteral("id")).toString();
     if (r->error() != QNetworkReply::NoError || id.isEmpty()) {
-        failJob(tr("Real-Debrid couldn't accept this magnet."));
+        failJob(tr_("deb_refused").arg(kName));
         return;
     }
     m_jobId = id;
-    setStatus(tr("Preparing on Real-Debrid…"), 0);
+    setStatus(tr_("deb_preparing").arg(kName), 0);
     m_pollTimer.start(0);   // first poll immediately
 }
 
@@ -146,7 +148,7 @@ void RealDebridClient::pollJob()
 {
     if (m_jobId.isEmpty()) return;
     if (++m_pollTries > kMaxPolls) {
-        failJob(tr("Real-Debrid is taking too long — try again later."));
+        failJob(tr_("deb_slow").arg(kName));
         return;
     }
     QNetworkReply *r = get(QStringLiteral("torrents/info/") + m_jobId);
@@ -169,7 +171,7 @@ void RealDebridClient::onJobInfo(QNetworkReply *r)
     if (status == QLatin1String("waiting_files_selection")) {
         if (!m_filesSelected) {
             m_filesSelected = true;
-            setStatus(tr("Selecting files…"), 0);
+            setStatus(tr_("deb_picking"), 0);
             selectFiles(m_jobId, QStringLiteral("all"));
         } else {
             m_pollTimer.start();
@@ -181,20 +183,20 @@ void RealDebridClient::onJobInfo(QNetworkReply *r)
         const QJsonArray files = o.value(QStringLiteral("files")).toArray();
         const int idx = DebridPick::bestRealDebridLinkIndex(files);
         if (idx < 0 || idx >= links.size()) {
-            failJob(tr("No playable file in this Real-Debrid transfer."));
+            failJob(tr_("deb_no_video"));
             return;
         }
         const QString link = links.at(idx).toString();   // non-string element → empty
         if (link.isEmpty()) {
-            failJob(tr("No playable file in this Real-Debrid transfer."));
+            failJob(tr_("deb_no_video"));
             return;
         }
-        setStatus(tr("Unlocking stream…"), 100);
+        setStatus(tr_("deb_unlocking"), 100);
         unrestrict(link);
         return;
     }
     if (status == QLatin1String("downloading")) {
-        setStatus(tr("Real-Debrid is caching…"),
+        setStatus(tr_("deb_caching").arg(kName),
                   qBound(0, int(o.value(QStringLiteral("progress")).toDouble()), 100));
         m_pollTimer.start();
         return;
@@ -203,12 +205,12 @@ void RealDebridClient::onJobInfo(QNetworkReply *r)
         || status == QLatin1String("queued")
         || status == QLatin1String("compressing")
         || status == QLatin1String("uploading")) {
-        setStatus(tr("Preparing on Real-Debrid…"), m_progress);
+        setStatus(tr_("deb_preparing").arg(kName), m_progress);
         m_pollTimer.start();
         return;
     }
     // magnet_error | error | virus | dead
-    failJob(tr("Real-Debrid failed on this torrent (%1).").arg(status));
+    failJob(tr_("deb_failed").arg(kName, status));
 }
 
 void RealDebridClient::selectFiles(const QString &id, const QString &fileIds)
@@ -239,7 +241,7 @@ void RealDebridClient::onUnrestrict(QNetworkReply *r)
     const QJsonObject o = QJsonDocument::fromJson(r->readAll()).object();
     const QString url = o.value(QStringLiteral("download")).toString();
     if (r->error() != QNetworkReply::NoError || url.isEmpty()) {
-        failJob(tr("Real-Debrid couldn't unlock the stream link."));
+        failJob(tr_("deb_no_link").arg(kName));
         return;
     }
     const QString name = o.value(QStringLiteral("filename")).toString(m_jobName);

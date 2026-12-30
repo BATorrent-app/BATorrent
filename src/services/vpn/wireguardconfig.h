@@ -42,7 +42,7 @@ struct WgConfig {
     int mtu = 0;                      // 0 = default
     QVector<WgPeer> peers;
     bool valid = false;
-    QString error;                    // set when !valid
+    QString error;                    // set when !valid: the part of the file to check
 };
 
 namespace detail {
@@ -120,19 +120,19 @@ inline WgConfig parseWireguardConfig(const QString &text)
     }
 
     // --- validate ---
-    if (!sawInterface)                       return fail(QStringLiteral("missing [Interface] section"));
-    if (cfg.privateKey.isEmpty())            return fail(QStringLiteral("missing PrivateKey"));
-    if (!detail::looksLikeWgKey(cfg.privateKey)) return fail(QStringLiteral("PrivateKey is not a valid WireGuard key"));
-    if (cfg.addresses.isEmpty())             return fail(QStringLiteral("missing interface Address"));
-    if (cfg.peers.isEmpty())                 return fail(QStringLiteral("missing [Peer] section"));
+    if (!sawInterface)                       return fail(QStringLiteral("[Interface]"));
+    if (cfg.privateKey.isEmpty())            return fail(QStringLiteral("PrivateKey"));
+    if (!detail::looksLikeWgKey(cfg.privateKey)) return fail(QStringLiteral("PrivateKey"));
+    if (cfg.addresses.isEmpty())             return fail(QStringLiteral("Address"));
+    if (cfg.peers.isEmpty())                 return fail(QStringLiteral("[Peer]"));
 
     for (const WgPeer &p : cfg.peers) {
-        if (!detail::looksLikeWgKey(p.publicKey)) return fail(QStringLiteral("a Peer is missing a valid PublicKey"));
+        if (!detail::looksLikeWgKey(p.publicKey)) return fail(QStringLiteral("PublicKey"));
         if (p.endpoint.isEmpty() || !p.endpoint.contains(QLatin1Char(':')))
-            return fail(QStringLiteral("a Peer is missing a host:port Endpoint"));
-        if (p.allowedIps.isEmpty())          return fail(QStringLiteral("a Peer is missing AllowedIPs"));
+            return fail(QStringLiteral("Endpoint"));
+        if (p.allowedIps.isEmpty())          return fail(QStringLiteral("AllowedIPs"));
         if (!p.presharedKey.isEmpty() && !detail::looksLikeWgKey(p.presharedKey))
-            return fail(QStringLiteral("a Peer's PresharedKey is invalid"));
+            return fail(QStringLiteral("PresharedKey"));
     }
 
     cfg.valid = true;

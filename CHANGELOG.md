@@ -176,7 +176,8 @@ people on the beta update track (Settings, Updates).
   were not recognised at all; now they come first for whoever chose them.
 - **English and Portuguese left in the other languages.** What each installed
   addon is for, the notes under the search sources and the name of the Find tab
-  are now in the language of the app.
+  are now in the language of the app. So are the messages of Real-Debrid and
+  TorBox, the updater, RSS, the VPN and the Telegram notices.
 - **Sound with no picture.** The player switches to software decoding on its
   own, and if there is still no picture it says so and offers an external
   player.

@@ -3,6 +3,7 @@
 // See LICENSE file for details
 
 #include "services/integrations/rssmanager.h"
+#include "services/platform/translator.h"
 #include "torrent/iengine.h"
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -72,7 +73,7 @@ void RssManager::addFeed(const QString &url)
     // Check duplicates
     for (const auto &f : m_feeds) {
         if (f.url == trimmed) {
-            emit feedError("Feed already exists.");
+            emit feedError(tr_("rss_err_dup"));
             return;
         }
     }
@@ -255,7 +256,7 @@ void RssManager::parseFeedXml(int feedIndex, const QByteArray &data)
     }
 
     if (xml.hasError()) {
-        emit feedError(QString("XML parse error: %1").arg(xml.errorString()));
+        emit feedError(tr_("rss_err_read").arg(xml.errorString()));
         return;
     }
 

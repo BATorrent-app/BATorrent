@@ -335,7 +335,7 @@ QVariantMap QmlThemeBridge::activeMap() const
 {
     if (m_activeProfile >= 0 && m_activeProfile < m_profiles.size())
         return m_profiles.at(m_activeProfile).toMap();
-    return defaultProfile(QStringLiteral("My theme"));
+    return defaultProfile(tr_("ed_new_name").arg(1));
 }
 
 int QmlThemeBridge::activeProfile() const { return m_activeProfile; }
@@ -357,7 +357,7 @@ void QmlThemeBridge::selectProfile(int i)
 
 int QmlThemeBridge::addProfile()
 {
-    m_profiles << defaultProfile(QStringLiteral("My theme %1").arg(m_profiles.size() + 1));
+    m_profiles << defaultProfile(tr_("ed_new_name").arg(m_profiles.size() + 1));
     saveProfiles();
     emit profilesChanged();
     return m_profiles.size() - 1;

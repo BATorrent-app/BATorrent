@@ -3,6 +3,7 @@
 // See LICENSE file for details
 
 #include "services/integrations/updater.h"
+#include "services/platform/translator.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -182,7 +183,7 @@ void Updater::parseReleaseInfo(QNetworkReply *reply)
     // Find the right asset for this platform
     QString wantedAsset = platformAssetName();
     if (wantedAsset.isEmpty()) {
-        emit errorOccurred("Unsupported platform for auto-update.");
+        emit errorOccurred(tr_("upd_err_platform"));
         return;
     }
 
@@ -197,7 +198,7 @@ void Updater::parseReleaseInfo(QNetworkReply *reply)
         }
     }
 
-    emit errorOccurred("Could not find download for this platform.");
+    emit errorOccurred(tr_("upd_err_missing"));
 }
 
 void Updater::downloadAndInstall(const QString &downloadUrl, const QString &assetName)
@@ -232,7 +233,7 @@ void Updater::onDownloadFinished(QNetworkReply *reply, const QString &assetName)
 
     QFile file(destPath);
     if (!file.open(QIODevice::WriteOnly)) {
-        emit errorOccurred("Could not write to: " + destPath);
+        emit errorOccurred(tr_("upd_err_write").arg(QDir::toNativeSeparators(destPath)));
         return;
     }
     file.write(reply->readAll());
@@ -243,7 +244,7 @@ void Updater::onDownloadFinished(QNetworkReply *reply, const QString &assetName)
     // Reject anything that doesn't match the asset's published byte size.
     if (m_expectedSize > 0 && file.size() != m_expectedSize) {
         QFile::remove(destPath);
-        emit errorOccurred("Download looks incomplete or corrupted — please download manually.");
+        emit errorOccurred(tr_("upd_err_corrupt"));
         return;
     }
 
@@ -266,7 +267,7 @@ void Updater::launchUpdaterScript(const QString &newFilePath)
     if (newFilePath.endsWith(".exe")) {
         QFile script(scriptPath);
         if (!script.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            emit errorOccurred("Failed to create update script: " + script.errorString());
+            emit errorOccurred(tr_("upd_err_script").arg(script.errorString()));
             return;
         }
         {
@@ -304,7 +305,7 @@ void Updater::launchUpdaterScript(const QString &newFilePath)
     // Standalone exe (zip-style) update: replace in place, possibly elevated.
     QFile script(scriptPath);
     if (!script.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        emit errorOccurred("Failed to create update script: " + script.errorString());
+        emit errorOccurred(tr_("upd_err_script").arg(script.errorString()));
         return;
     }
     {
@@ -345,7 +346,7 @@ void Updater::launchUpdaterScript(const QString &newFilePath)
     QString appImage = qEnvironmentVariable("APPIMAGE");
     if (appImage.isEmpty()) {
         // Not running as AppImage: just notify
-        emit errorOccurred("Auto-update only works when running as AppImage.");
+        emit errorOccurred(tr_("upd_err_appimage"));
         return;
     }
 
@@ -353,7 +354,7 @@ void Updater::launchUpdaterScript(const QString &newFilePath)
                              .filePath("batorrent_update.sh");
     QFile script(scriptPath);
     if (!script.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        emit errorOccurred("Failed to create update script: " + script.errorString());
+        emit errorOccurred(tr_("upd_err_script").arg(script.errorString()));
         return;
     }
     {
