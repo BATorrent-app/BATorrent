@@ -11,6 +11,9 @@
 // (name-match score, rating), then de-dupe. DiscoveryService stays fetch + emit.
 namespace DiscoverySearch {
 
-QVariantList rankAndMerge(const QString &query, const QVariantList &works);
+// `more` are further pages: ranked among themselves and put after `works`, so
+// an obscure namesake from page 3 never passes a title everybody looks for.
+QVariantList rankAndMerge(const QString &query, const QVariantList &works,
+                          const QList<QVariantList> &more = {});
 
 } // namespace DiscoverySearch

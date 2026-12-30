@@ -77,6 +77,7 @@ Item {
 
     Flickable {
         id: flick
+        objectName: "titlesFlick"
         anchors.fill: parent
         visible: pane.titles.length > 0
         contentHeight: col.height + 32
@@ -162,30 +163,46 @@ Item {
                         font.letterSpacing: -0.2; font.family: Theme.fontSans
                     }
                     Text {
+                        objectName: "othersCount"
+                        readonly property int count: pane.others.length
                         anchors.baseline: othersTitle.baseline
-                        text: (i18n.language, i18n.t("find_n_titles_relevance")).arg(Math.min(pane.others.length, grid.cols))
+                        text: (i18n.language, i18n.t("find_n_titles_relevance")).arg(count)
                         color: Theme.t4
                         font.pixelSize: 12; font.family: Theme.fontSans
                     }
                 }
                 Grid {
                     id: grid
-                    // one row: the next few by relevance, the rest is the raw list's job
                     readonly property int cols: Math.max(2, Math.min(6, Math.floor((col.width + 12) / 212)))
                     readonly property real cellW: (col.width - (cols - 1) * columnSpacing) / cols
                     columns: cols
                     columnSpacing: 10
                     rowSpacing: 24
                     Repeater {
-                        model: pane.others.slice(0, grid.cols)
-                        TitleTile {
+                        model: pane.others
+                        // A tile asks for its picture and lettering as it is made: those
+                        // below the fold are made when the page gets near them.
+                        Loader {
+                            id: cell
                             required property var modelData
                             width: grid.cellW
-                            item: modelData
-                            saved: pane.savedOf(modelData)
-                            owned: pane.sv.owned ? pane.sv.owned.stateOf(modelData) : null
-                            onWatchlistToggle: pane.toggleSaved(modelData)
-                            onActivated: pane.activate(modelData)
+                            height: item ? item.implicitHeight : Math.round(width * 9 / 16) + 27
+                            readonly property bool near: {
+                                grid.height; col.height
+                                return mapToItem(col, 0, 0).y + col.y < flick.contentY + flick.height * 1.5
+                            }
+                            property bool made: false
+                            onNearChanged: if (near) made = true
+                            Component.onCompleted: if (near) made = true
+                            active: made
+                            sourceComponent: TitleTile {
+                                width: cell.width
+                                item: cell.modelData
+                                saved: pane.savedOf(cell.modelData)
+                                owned: pane.sv.owned ? pane.sv.owned.stateOf(cell.modelData) : null
+                                onWatchlistToggle: pane.toggleSaved(cell.modelData)
+                                onActivated: pane.activate(cell.modelData)
+                            }
                         }
                     }
                 }

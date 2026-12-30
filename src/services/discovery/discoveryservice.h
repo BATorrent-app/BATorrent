@@ -117,7 +117,7 @@ signals:
     void logoToneReady(const QString &url, bool dark);
 
 private:
-    void searchTmdbTitles(const QString &query);
+    void searchTmdbTitles(const QString &query, int page);
     void searchIgdbTitles(const QString &query);
     void maybeFinishSearch();
 
@@ -156,6 +156,8 @@ private:
     int m_searchPending = 0;
     QString m_searchQuery;
     QVariantList m_searchWorks;
+    QMap<int, QVariantList> m_searchMore;   // further pages, see DiscoveryFinish::tryFinishSearch
+    int m_searchGen = 0;                    // an answer to an earlier search is dropped
     SearchFailure m_searchFailure = NoFailure;
     void noteSearchError(int networkError);
 

@@ -92,6 +92,31 @@ Item {
             compare(apiStub.activated, 1)
         }
 
+        // "batman" found 38 titles and showed 6: one row, under a heading that
+        // said "6 titles", with half the page empty below it.
+        function test_everyResultIsThere() {
+            var before = svStub.results
+            var many = []
+            for (var i = 0; i < 60; i++) many.push({ name: "Batman " + i, type: "movie", year: String(1950 + i) })
+            svStub.results = many
+            var pane = createTemporaryObject(paneComp, root)
+            var t = []
+            tryVerify(function () { t = tiles(pane); return t.length > 12 })
+            verify(t.length < 59, "tiles far below the fold wait their turn: " + t.length)
+
+            var flick = findChild(pane, "titlesFlick")
+            verify(flick.contentHeight > flick.height)
+            var seen = {}
+            for (var y = 0; y <= flick.contentHeight; y += 200) {
+                flick.contentY = Math.min(y, flick.contentHeight - flick.height)
+                wait(0)
+                tiles(pane).forEach(function (x) { seen[x.item.name] = true })
+            }
+            compare(Object.keys(seen).length, 59)   // all but the banner's
+            compare(findChild(pane, "othersCount").count, 59)
+            svStub.results = before
+        }
+
         function test_aFilteredTileOpensItsTitleToo() {
             apiStub.activated = -1
             svStub.typeFilter = "movie"

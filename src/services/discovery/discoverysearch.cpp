@@ -10,7 +10,7 @@
 
 namespace DiscoverySearch {
 
-QVariantList rankAndMerge(const QString &query, const QVariantList &works)
+static QVariantList ranked(const QString &query, const QVariantList &works)
 {
     const QString ql = query.toLower();
     auto score = [&ql](const QVariant &v) {
@@ -50,10 +50,18 @@ QVariantList rankAndMerge(const QString &query, const QVariantList &works)
         else
             merged.append(vids[vi++]);
     }
+    return merged;
+}
+
+QVariantList rankAndMerge(const QString &query, const QVariantList &works, const QList<QVariantList> &more)
+{
+    QVariantList rest;
+    for (const QVariantList &page : more) rest += page;
+    const QVariantList merged = ranked(query, works) + ranked(query, rest);
 
     QVariantList out;
     QSet<QString> seen;
-    for (const QVariant &v : std::as_const(merged)) {
+    for (const QVariant &v : merged) {
         const QVariantMap m = v.toMap();
         const QString key = m.value(QStringLiteral("title")).toString().toLower()
                           + QLatin1Char('|')

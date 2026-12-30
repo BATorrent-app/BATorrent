@@ -67,12 +67,13 @@ bool tryFinishShelves(int &pending,
 bool tryFinishSearch(int &pending,
                      const QString &query,
                      const QVariantList &works,
-                     QVariantList *rankedOut)
+                     QVariantList *rankedOut,
+                     const QMap<int, QVariantList> &more)
 {
     if (--pending > 0)
         return false;
     if (rankedOut)
-        *rankedOut = DiscoverySearch::rankAndMerge(query, works);
+        *rankedOut = DiscoverySearch::rankAndMerge(query, works, more.values());
     return true;
 }
 

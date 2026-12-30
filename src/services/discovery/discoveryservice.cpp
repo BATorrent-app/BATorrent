@@ -159,12 +159,19 @@ void DiscoveryService::refresh()
     }
 }
 
+// A name like "batman" has dozens of films and shows; TMDB hands out 20 a page.
+static constexpr int kSearchPages = 3;
+static constexpr int kIgdbFirst = 20;    // games ranked with the first page
+static constexpr int kIgdbLimit = 50;
+
 void DiscoveryService::searchTitles(const QString &query)
 {
     const QString q = query.trimmed();
     if (q.isEmpty()) return;
     m_searchQuery = q;
     m_searchWorks.clear();
+    m_searchMore.clear();
+    ++m_searchGen;
     m_searchPending = 0;
     m_searchFailure = NoFailure;
 
@@ -174,28 +181,32 @@ void DiscoveryService::searchTitles(const QString &query)
         emit titleResults(q, QVariantList());   // no keys → caller falls back to raw
         return;
     }
-    if (haveTmdb) searchTmdbTitles(q);
+    if (haveTmdb)
+        for (int page = 1; page <= kSearchPages; ++page) searchTmdbTitles(q, page);
     if (haveIgdb) searchIgdbTitles(q);
 }
 
-void DiscoveryService::searchTmdbTitles(const QString &query)
+void DiscoveryService::searchTmdbTitles(const QString &query, int page)
 {
     ++m_searchPending;
+    const int gen = m_searchGen;
 
     QNetworkReply *reply = tmdbGet(QStringLiteral("/search/multi"),
                                    { { QStringLiteral("language"), tmdbLang() },
                                      { QStringLiteral("query"), query },
                                      { QStringLiteral("include_adult"), QStringLiteral("false") },
-                                     { QStringLiteral("page"), QStringLiteral("1") } },
-                                   12000);
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+                                     { QStringLiteral("page"), QString::number(page) } },
+                                   page == 1 ? 12000 : 5000);   // the extras never hold the first ones long
+    connect(reply, &QNetworkReply::finished, this, [this, reply, page, gen]() {
         reply->deleteLater();
-        if (reply->error() != QNetworkReply::NoError) noteSearchError(reply->error());
+        if (gen != m_searchGen) return;
+        if (page == 1 && reply->error() != QNetworkReply::NoError) noteSearchError(reply->error());
         // With a backdrop base too: a picked title now opens on a full-width
         // hero, and a 342px poster stretched across it is the soft, smeared
         // band that stood in for art.
         DiscoveryFinish::ingestTmdbSearch(
-            m_searchWorks, reply->error() == QNetworkReply::NoError, reply->readAll(),
+            page == 1 ? m_searchWorks : m_searchMore[page],
+            reply->error() == QNetworkReply::NoError, reply->readAll(),
             TmdbPosterBase, TmdbBackdrop);
         maybeFinishSearch();
     });
@@ -204,30 +215,36 @@ void DiscoveryService::searchTmdbTitles(const QString &query)
 void DiscoveryService::searchIgdbTitles(const QString &query)
 {
     ++m_searchPending;
-    ensureIgdbToken([this, query]() {
+    const int gen = m_searchGen;
+    ensureIgdbToken([this, query, gen]() {
+        if (gen != m_searchGen) return;
         if (m_igdbToken.isEmpty()) { maybeFinishSearch(); return; }
 
         QNetworkRequest req{QUrl(QStringLiteral("https://api.igdb.com/v4/games"))};
         setIgdbHeaders(req);
         QString safe = query;
         safe.replace(QLatin1Char('"'), QLatin1Char(' '));
-        // No category filter here: it's unreliable across IGDB game records and
-        // was hiding legitimate matches. Relevance from `search` is enough.
+        // Costumes and episodes are left out here too, or they fill the 50 before the
+        // games do. A record that names no type stays: asking for "main game" hid real ones.
         const QByteArray body = QStringLiteral(
-            "search \"%1\"; fields name,cover.image_id,first_release_date,total_rating,summary,"
+            "search \"%1\"; fields name,game_type,cover.image_id,first_release_date,total_rating,summary,"
             "screenshots.image_id,artworks.image_id,genres.name,"
             "involved_companies.company.name,involved_companies.developer;"
-            " where cover != null; limit 20;").arg(safe).toUtf8();
+            " where cover != null & (game_type = null | game_type != (1,6,13,14)); limit %2;").arg(safe).arg(kIgdbLimit).toUtf8();
 
         QNetworkReply *reply = m_nam->post(req, body);
-        connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        connect(reply, &QNetworkReply::finished, this, [this, reply, gen]() {
             reply->deleteLater();
+            if (gen != m_searchGen) return;
             if (reply->error() != QNetworkReply::NoError) {
                 qDebug() << "[search] IGDB title search error:" << reply->errorString();
                 noteSearchError(reply->error());
             }
+            QVariantList games;
             DiscoveryFinish::ingestIgdbSearch(
-                m_searchWorks, reply->error() == QNetworkReply::NoError, reply->readAll());
+                games, reply->error() == QNetworkReply::NoError, reply->readAll());
+            m_searchWorks += games.mid(0, kIgdbFirst);
+            m_searchMore[kSearchPages + 1] = games.mid(kIgdbFirst);
             maybeFinishSearch();
         });
     });
@@ -236,7 +253,7 @@ void DiscoveryService::searchIgdbTitles(const QString &query)
 void DiscoveryService::maybeFinishSearch()
 {
     QVariantList ranked;
-    if (!DiscoveryFinish::tryFinishSearch(m_searchPending, m_searchQuery, m_searchWorks, &ranked))
+    if (!DiscoveryFinish::tryFinishSearch(m_searchPending, m_searchQuery, m_searchWorks, &ranked, m_searchMore))
         return;
     emit titleResults(m_searchQuery, ranked);
 }

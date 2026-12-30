@@ -127,6 +127,25 @@ TEST_CASE("search finish ranks TMDB+IGDB and ignores error bodies", "[discoveryf
             == QLatin1String("game"));
 }
 
+// Only the first page of a search was ever asked for. The next ones go after
+// it, in their own order whichever arrives first, and repeat nothing.
+TEST_CASE("search finish puts the further pages after the first", "[discoveryfinish]") {
+    auto film = [](const char *title, const char *year) {
+        return QVariantMap{ { "title", title }, { "type", "movie" }, { "year", year } };
+    };
+    const QVariantList first = { film("The Batman", "2022"), film("Batman", "1989") };
+    QMap<int, QVariantList> more;
+    more[3] = { film("Batman Ninja", "2018"), film("The Batman", "2022") };
+    more[2] = { film("Batman", "1943"), film("Batman Begins", "2005") };
+    int pending = 1;
+    QVariantList ranked;
+    REQUIRE(DiscoveryFinish::tryFinishSearch(pending, QStringLiteral("batman"), first, &ranked, more));
+    QStringList got;
+    for (const QVariant &v : ranked)
+        got << v.toMap().value("title").toString() + ' ' + v.toMap().value("year").toString();
+    CHECK(got == QStringList({ "Batman 1989", "The Batman 2022", "Batman 1943", "Batman Begins 2005", "Batman Ninja 2018" }));
+}
+
 TEST_CASE("search finish empty bodies still completes", "[discoveryfinish]") {
     QVariantList works;
     DiscoveryFinish::ingestTmdbSearch(works, /*ok=*/true, QByteArrayLiteral("{}"), Poster);

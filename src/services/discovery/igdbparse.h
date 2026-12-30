@@ -28,7 +28,12 @@ QVariantList gameCards(const QList<QJsonObject> &objs, int cap);
 QVariantList gameCardsFromJson(const QByteArray &jsonArray, int cap);
 
 // /games search → title-search cards (cover + stills, total_rating /10).
+// Leaves out what only exists inside another game (see isAddOn).
 QVariantList titleSearchRows(const QByteArray &jsonArray);
+
+// IGDB game_type: DLC, episode, pack, update. Remakes, remasters, ports,
+// expansions and records that name no type are games.
+inline bool isAddOn(int gameType) { return gameType == 1 || gameType == 6 || gameType == 13 || gameType == 14; }
 
 // Steam appid from a game's external_games (0 when IGDB has no Steam record).
 int steamAppId(const QJsonObject &game);

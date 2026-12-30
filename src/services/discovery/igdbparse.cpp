@@ -204,7 +204,8 @@ QVariantList titleSearchRows(const QByteArray &jsonArray)
     for (const QJsonValue &v : arr) {
         const QJsonObject o = v.toObject();
         if (o.value(QLatin1String("cover")).toObject().value(QLatin1String("image_id")).toString().isEmpty()
-            || o.value(QLatin1String("name")).toString().isEmpty())
+            || o.value(QLatin1String("name")).toString().isEmpty()
+            || isAddOn(o.value(QLatin1String("game_type")).toInt()))
             continue;
         out.append(titleRow(o));
     }

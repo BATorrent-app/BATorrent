@@ -40,10 +40,12 @@ bool tryFinishShelves(int &pending,
                       QVariantList *heroOut);
 
 // Decrement pending. When it hits 0, write ranked search results and return true.
+// `more` holds what came on further pages, by page: it follows the first ones.
 bool tryFinishSearch(int &pending,
                      const QString &query,
                      const QVariantList &works,
-                     QVariantList *rankedOut);
+                     QVariantList *rankedOut,
+                     const QMap<int, QVariantList> &more = {});
 
 // The queries that may still find a misspelt title: the first word alone,
 // and every word cut to its first three letters ("true detctive" -> "true",

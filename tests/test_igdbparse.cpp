@@ -87,6 +87,22 @@ TEST_CASE("orderedGameIds dedupes and sortObjectsByIdRank reorders", "[igdbparse
     REQUIRE(sorted[1].value(QLatin1String("id")).toInt() == 20);
 }
 
+// "batman" listed two dozen costumes and episodes of games as if they were games.
+TEST_CASE("titleSearchRows leaves out add-ons, episodes and updates", "[igdbparse]") {
+    const auto rows = IgdbParse::titleSearchRows(QByteArrayLiteral(R"([
+      { "name": "Arkham Knight", "game_type": 0, "cover": { "image_id": "a" } },
+      { "name": "Arkham Knight - 2008 Skin", "game_type": 13, "cover": { "image_id": "b" } },
+      { "name": "Fool's Gold", "game_type": 1, "cover": { "image_id": "c" } },
+      { "name": "Episode 2: The Pact", "game_type": 6, "cover": { "image_id": "d" } },
+      { "name": "Next-Gen Update", "game_type": 14, "cover": { "image_id": "e" } },
+      { "name": "Resident Evil 4", "game_type": 8, "cover": { "image_id": "f" } },
+      { "name": "No type said", "cover": { "image_id": "g" } }
+    ])"));
+    QStringList got;
+    for (const QVariant &v : rows) got << v.toMap().value("title").toString();
+    CHECK(got == QStringList({ "Arkham Knight", "Resident Evil 4", "No type said" }));
+}
+
 TEST_CASE("titleSearchRows carries what a game hero shows", "[igdbparse]") {
     SECTION("key art, genres and the developer over the publisher") {
         const QByteArray json = QByteArrayLiteral(R"([
