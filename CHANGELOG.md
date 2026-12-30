@@ -171,6 +171,9 @@ people on the beta update track (Settings, Updates).
 - **The recommended release was in the wrong language.** A Russian "Dub", a
   French "MULTI" or a Latin American "Dual-Lat" counted as a dub in yours. A box
   set of every film is no longer the pick for one film.
+- **Dubs in German, Spanish, Polish and Turkish.** The "DL" of "WEB-DL" was
+  read as German audio, and any "Dual" as Spanish. Polish and Turkish releases
+  were not recognised at all; now they come first for whoever chose them.
 - **Sound with no picture.** The player switches to software decoding on its
   own, and if there is still no picture it says so and offers an external
   player.

@@ -280,6 +280,42 @@ TEST_CASE("What one source knows of a torrent counts for the row another listed"
     CHECK(bridge.results().first().toMap().value("byId").toBool());
 }
 
+TEST_CASE("A search in German, Polish or Turkish knows which releases are in it", "[dubsources]")
+{
+    Server srv;
+    only(srv, {}, {});
+    AddonManager &m = updated();
+    const struct Back { ~Back() { ContentLanguage::set(Translator::Portuguese); } } back;
+    const char *web = "Gladiator 2000 1080p ATVP WEB-DL DD 5 1 H 264-PiRaTeS";
+    const struct { Translator::Language lang; const char *tag; const char *mine; } cases[] = {
+        { Translator::German, "DE", "Gladiator.2000.Extended.1080p.BluRay.German.AC3" },
+        { Translator::Polish, "PL", "Gladiator (2000) [1080p] [H264] [Lektor] SYRIX" },
+        { Translator::Turkish, "TR", "Gladiator (2000) 1080p WEB-DL [EN-TR] H.264-TURG" },
+    };
+    for (const auto &c : cases) {
+        INFO(c.tag);
+        ContentLanguage::set(c.lang);
+        QmlSearchBridge bridge(nullptr);
+        DiscoveryService disco;
+        bridge.setDiscovery(&disco);
+        bridge.openTitle({ { "title", "Gladiator" }, { "type", "movie" }, { "tmdbId", 98 }, { "year", "2000" } });
+        TorrentSearchResult own, other;
+        own.name = c.mine;
+        own.infoHash = kHash;
+        other.name = web;
+        other.infoHash = kHash2;
+        emit m.torrentSearchResults({ own, other });
+        REQUIRE(bridge.results().size() == 2);
+        for (const QVariant &v : bridge.results()) {
+            const QVariantMap r = v.toMap();
+            const bool mine = r.value("coverHash").toString() == QLatin1String(kHash);
+            CHECK(r.value("audioMode").toString() == (mine ? "dub" : "original"));
+            CHECK(r.value("langs").toStringList().contains(QLatin1String(c.tag)) == mine);
+        }
+        CHECK(bridge.dubTag().startsWith(QLatin1String(c.tag)));
+    }
+}
+
 TEST_CASE("A film made in Portuguese is in Portuguese, under any of its names", "[dubsources]")
 {
     Server srv;

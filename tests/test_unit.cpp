@@ -1739,6 +1739,93 @@ TEST_CASE("AudioMode: the language spelled out, and the work's own", "[audiomode
     CHECK(classify("Home Alone 1990 1080p", "PT", {}, local) == Original);
 }
 
+// Names Torrentio returned for "Gladiator", "The Matrix", "Inception"... The "DL"
+// of "WEB-DL" made nearly every web release a German dub.
+TEST_CASE("AudioMode: German is said, not read from WEB-DL", "[audiomode]") {
+    using namespace AudioMode;
+    CHECK(classify("Gladiator 2000 1080p ATVP WEB-DL DD 5 1 H 264-PiRaTeS", "DE") == Original);
+    CHECK(classify("Inception.2010.2160p.MA.WEB-DL.DTS-HD.MA.5.1.DV.HDR.H.265-TheFarm", "DE") == Original);
+    CHECK(classify("Gladiator.Extended.Remastered.1080p-Bluray-Rip.XviD.German.AC3.b", "DE") == Dubbed);
+    CHECK(classify("The.Dark.Knight.2008.IMAX.Ger.Eng.Atmos.DL.2160p.UHD.BluRay", "DE") == Dubbed);
+    CHECK(classify("Der Pate 1972 German DL 1080p WEB-DL", "DE") == Dubbed);
+    CHECK(classify("The Dark Knight 2008 Bluray 1080p AV1 EN/FR/DE/ITA/ES OPUS 5.1-UH", "DE", { "DE" }) == Dubbed);
+    // subtitles in German are not a dub
+    CHECK(classify("Movie 2020 1080p German Subs", "DE") == Subbed);
+    CHECK(classify("Movie 2020 1080p Subs: English, German", "DE") == Subbed);
+}
+
+TEST_CASE("AudioMode: a bare DUAL is not Spanish", "[audiomode]") {
+    using namespace AudioMode;
+    CHECK(classify("Gladyatör 2000 EXTENDED 1080p BluRay x264 DuaL-TURKO", "ES", { "TR" }) == Original);
+    CHECK(classify("The.Dark.Knight.2008.1080p.BluRay.x265.Dual-DiN", "ES") == Maybe);
+    // Portuguese and Spanish share the film's title, and "áudio" is Portuguese
+    Hints es; es.localTitle = "gladiador";
+    CHECK(classify("Gladiador Bluray 1080p | mkv | 2.32 gb | dual áudio", "ES", {}, es) == Original);
+    CHECK(classify("Gladiador 2000 4K Dual WWW.BLUDV.COM", "ES", {}, es) == Original);
+    // what does say it
+    CHECK(classify("Matrix.1999.1080P-Dual-Lat", "ES") == Dubbed);
+    CHECK(classify("Gladiator.10th Anniversary Edition[BDrip m-720p.Dual Es-En+sub].", "ES") == Dubbed);
+    CHECK(classify("The.Matrix.1999.REMASTERED.SPANiSH.1080p.BluRay.x264-dem3nt3", "ES", { "ES" }) == Dubbed);
+    CHECK(classify("Gladiator [BluRay 1080p][DTS 5.1-AC3 5.1 Castellano AC3 5.1-Ingles+Subs][ES-EN]", "ES", { "ES" }) == Dubbed);
+    // subtitles in a language nobody names are not Spanish ones
+    CHECK(classify("Tropa de Elite 2007 NL Subs", "ES") == Original);
+    CHECK(classify("Movie 2020 1080p Spanish Subs", "ES", { "ES" }) == Subbed);
+    CHECK(classify("Pelicula 2020 1080p VOSE", "ES") == Subbed);
+}
+
+TEST_CASE("AudioMode: Polish", "[audiomode]") {
+    using namespace AudioMode;
+    REQUIRE(hasAxis("PL"));
+    CHECK(classify("Gladiator (2000) [1080p] [H264] [Lektor] SYRIX [ToAlien]", "PL") == Dubbed);
+    CHECK(classify("Matrix -Trylogy [DVDRip] [Lector PL][avi]", "PL") == Dubbed);
+    CHECK(classify("The.Batman.2022.PL.720p.WEB-DL.XviD.DD2.0-K83", "PL") == Dubbed);
+    CHECK(classify("The Batman (2022) [MULTi.2160p.WEB-DL.HEVC] [Dubbing PL & Napisy PL]", "PL") == Dubbed);
+    CHECK(classify("The Matrix (1999) [ENG/POL]", "PL") == Dubbed);
+    CHECK(classify("Oppenheimer (2023) [Audio Eng\\PL][Sub Eng\\PL][Eng]", "PL") == Dubbed);
+    CHECK(classify("The Matrix (1999) [NAPISY PL i LEKTOR PL]", "PL") == Dubbed);
+    // subtitles only
+    CHECK(classify("Movie (2020) [1080p] [Napisy PL]", "PL") == Subbed);
+    CHECK(classify("Movie (2020) [1080p] [Napisy ENG-PL]", "PL") == Subbed);
+    CHECK(classify("Movie.2020.PLSUBBED.1080p.WEB", "PL") == Subbed);
+    // nothing Polish about it, and nothing of it for anyone else
+    CHECK(classify("Gladiator (2000) [EXTENDED] 1080p BrRip x264 - 1.6GB - YIFY", "PL") == Original);
+    CHECK(classify("www.torrenty.pl Movie 2020 1080p", "PL") == Original);
+    CHECK(classify("Gladiator (2000) [1080p] [H264] [Lektor] SYRIX [ToAlien]", "DE", { "PL" }) == Original);
+
+    Hints h; h.more = QStringLiteral("\U0001F1F5\U0001F1F1");
+    CHECK(classify("Gladiator.2000.MULTi.1080p.BluRay.x264.DTS-DENDA", "PL", { "MULTI" }, h) == Maybe);
+}
+
+TEST_CASE("AudioMode: Turkish", "[audiomode]") {
+    using namespace AudioMode;
+    REQUIRE(hasAxis("TR"));
+    CHECK(classify("The Batman (2022) [Turkish Dubbed] 1080p WEB-DLRip Saicord", "TR") == Dubbed);
+    CHECK(classify("The Batman 2022 BRRip TRDub", "TR") == Dubbed);
+    CHECK(classify("Oppenheimer (2023) 1080p NF WEB-DL [EN-TR] DDP5.1 H.264-TURG", "TR") == Dubbed);
+    CHECK(classify("Gladiator EXTENDED REMASTERED 2000 720p BrRip X264 DUAL TR-EN [mind]", "TR") == Dubbed);
+    CHECK(classify("Gladyatör 2000 EXTENDED 1080p BluRay x264 DuaL-TURKO", "TR") == Dubbed);
+    CHECK(classify(QStringLiteral("Film 2020 1080p TÜRKÇE DUBLAJ"), "TR") == Dubbed);
+    CHECK(classify("Film 2020 1080p Turkce Dublaj", "TR") == Dubbed);
+    CHECK(classify(QStringLiteral("Film 2020 1080p Türkçe Altyazılı"), "TR") == Subbed);
+    CHECK(classify("Movie 2020 1080p Turkish Subs", "TR") == Subbed);
+    // "TR" is also a group
+    CHECK(classify("Inception.2010.Bluray.720P.950Mb.Tamil-Eng.5.1Ch.E-Subs.Team-TR", "TR") == Original);
+    CHECK(classify("Gladiator (2000) [EXTENDED] 1080p BrRip x264 - 1.6GB - YIFY", "TR") == Original);
+}
+
+// The discs with ten audio tracks list them by code.
+TEST_CASE("AudioMode: a language in a list of codes", "[audiomode]") {
+    using namespace AudioMode;
+    const QString disc = "The.Matrix.1999.Eng.Fre.Ger.Ita.Por.Spa.Cze.Hun.Pol.Rus.Tha.Tur.Jpn.2160p.BluRay.Remux-SGF";
+    for (const char *lang : { "DE", "ES", "PL", "TR" }) {
+        INFO(lang);
+        CHECK(spoken(disc, lang));
+        CHECK(classify(disc, lang, { "RU", "DE", "IT", "ES", "PL", "TR" }) == Dubbed);
+        CHECK_FALSE(spoken("Gladiator 2000 1080p ATVP WEB-DL DD 5 1 H 264-PiRaTeS", lang));
+        CHECK_FALSE(spoken("Movie 2020 1080p Subs Eng Ger Spa Pol Tur", lang));
+    }
+}
+
 TEST_CASE("AudioMode: key strings are stable", "[audiomode]") {
     REQUIRE(AudioMode::key(AudioMode::Dubbed) == "dub");
     REQUIRE(AudioMode::key(AudioMode::Maybe) == "maybe");

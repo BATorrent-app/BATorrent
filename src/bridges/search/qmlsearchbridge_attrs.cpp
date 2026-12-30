@@ -159,8 +159,11 @@ void QmlSearchBridge::fillMediaAttrs(QVariantMap &m, const QString &name, const 
         || (!flagsAreSubs && (name.contains(QStringLiteral("\U0001F1E7\U0001F1F7"))
                               || name.contains(QStringLiteral("\U0001F1F5\U0001F1F9")))))
         add(QStringLiteral("PT"));
-    if (has("\\bcastellano\\b|espa[nñ]ol|\\blatino\\b|\\bspanish\\b|\\besp\\b")) add(QStringLiteral("ES"));
-    if (has("\\bgerman\\b|deutsch|\\bger\\b")) add(QStringLiteral("DE"));
+    if (has("\\bcastellano\\b|espa[nñ]ol|\\blatino\\b|\\bspanish\\b|\\besp\\b") || AudioMode::spoken(name, QStringLiteral("ES")))
+        add(QStringLiteral("ES"));
+    if (has("\\bgerman\\b|deutsch|\\bger\\b") || AudioMode::spoken(name, QStringLiteral("DE"))) add(QStringLiteral("DE"));
+    for (const char *l : { "PL", "TR" })
+        if (AudioMode::spoken(name, QLatin1String(l))) add(QLatin1String(l));
     if (has("\\bitalian\\b|\\bita\\b")) add(QStringLiteral("IT"));
     if (has("\\bfrench\\b|\\bfra\\b|\\btruefrench\\b|\\bvostfr\\b|\\bvff\\b")) add(QStringLiteral("FR"));
     static const QRegularExpression cyrillicRe(QStringLiteral("[\\x{0400}-\\x{04FF}]"));

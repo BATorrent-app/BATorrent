@@ -13,6 +13,13 @@ namespace {
 
 struct Tokens { const char *dub; const char *sub; };
 
+// "Eng.Fre.Ger.Ita", "EN/FR/DE": a code counts beside another one, since on
+// its own "es", "tur" or "TR" is a word or a group's name.
+#define BESIDE(codes) \
+    "|\\b(eng|en|ita|it|spa|esp|es|fre|fra|fr|ger|deu|de|por|pt|rus|cze|hun|pol|pl|tur|tr|jpn|jap|chi|tha)" \
+    "[./\\\\+-](" codes ")\\b" \
+    "|\\b(" codes ")[./\\\\+-](eng|en|ita|it|spa|esp|es|fre|fra|fr|ger|deu|de|por|pt|rus|cze|hun|pol|pl|tur|tr|jpn|jap|chi|tha)\\b"
+
 // Per-language scene/release vocabulary. `dub` = audio in that language;
 // `sub` = original audio + subtitles in that language. Kept deliberately
 // conservative: a false Dubbed is worse than a missed one (it hands an
@@ -25,12 +32,20 @@ const QHash<QString, Tokens> &tables()
         // Portuguese word; without it, it is anyone's (see classify).
         {"PT", {"dublad[oa]|dublagem|\\bnacional\\b|dual[ ._-]?áudio",
                 "legendad[oa]|legenda|\\bleg\\b|leg[ ._-]?pt|vost[ ._-]?pt|sub[ ._-]?pt"}},
-        {"ES", {"castellano|latino|doblad[oa]|espa[nñ]ol|\\bdual\\b|\\bcast\\b",
-                "subtitulad[oa]|\\bvose\\b|sub[ ._-]?es|\\bsubs?\\b"}},
+        {"ES", {"castellano|latino|doblad[oa]|espa[nñ]ol|\\bspanish\\b|\\besp\\b|\\bcast\\b"
+                "|\\bdual[ ._-]*(lat|cast|esp|es\\b|yg)" BESIDE("spa|esp|es"),
+                "subtitulad[oa]|\\bvose\\b|\\bsubs?[ ._-]?es(p|pa[nñ]ol)?\\b|\\b(spanish|esp)[ ._-]?subs?\\b"}},
         {"FR", {"truefrench|\\bvff\\b|\\bvf[fiq]?\\b|\\bfrench\\b|\\bfra\\b|multi",
                 "vostfr|\\bvost\\b|sub[ ._-]?fr|st[ ._-]?fr"}},
-        {"DE", {"\\bgerman\\b|deutsch|\\bger\\b|\\bdl\\b|synchro",
-                "gersub|german[ ._-]?sub|untertitel|sub[ ._-]?de"}},
+        {"DE", {"\\bgerman\\b|deutsch|\\bger\\b|\\bdeu\\b|synchro" BESIDE("ger|deu|de"),
+                "gersub|\\bger(man)?[ ._-]?sub|untertitel|\\bsub[ ._-]?de\\b|\\bsubs?\\b[^\\]\\n]*\\b(german|ger|deu)\\b"}},
+        // "Lektor" is the Polish voice-over, and what most of its releases have.
+        {"PL", {"\\blektor\\b|\\blector[ ._-]?pl\\b|\\bdub(bing|bed)?[ ._-]?pl|\\bpl[ ._-]?dub|\\bpolski\\b|\\bpolish\\b"
+                "|\\b(19|20)\\d\\d[ ._()\\[\\]-]*pl\\b" BESIDE("pol|pl"),
+                "\\bnapisy\\b|\\bpl[ ._-]?sub|\\bsubs?[ ._-]?pl\\b|\\bpolish[ ._-]?sub"}},
+        // TURG and TURKO are groups that only release Turkish beside the original.
+        {"TR", {"dublaj|\\btr[ ._-]?dub|türkçe|\\bturkce\\b|\\bturkish\\b|\\bturg\\b|\\bturko\\b" BESIDE("tur|tr"),
+                "altyaz|\\btr[ ._-]?sub|\\bsubs?[ ._-]?tr\\b|\\bturkish[ ._-]?sub"}},
         {"IT", {"\\bita\\b|italian|\\bml\\b",
                 "sub[ ._-]?ita|italian[ ._-]?sub"}},
         {"RU", {"дубляж|многоголос|\\brus\\b|\\brus(sian)?\\b|русск",
@@ -51,6 +66,7 @@ QStringList countries(const QString &lang)
     static const QHash<QString, QStringList> t = {
         {"PT", {"PT", "BR"}}, {"ES", {"ES", "MX"}}, {"FR", {"FR"}}, {"DE", {"DE"}}, {"IT", {"IT"}},
         {"RU", {"RU"}}, {"UK", {"UA"}}, {"ZH", {"CN", "TW"}}, {"JA", {"JP"}},
+        {"PL", {"PL"}}, {"TR", {"TR"}},
     };
     return t.value(lang);
 }
@@ -108,9 +124,44 @@ FlagWord flagWord(const QString &text, const QString &lang, const QString &site)
     return best;
 }
 
+// The name without what it says of its subtitles ("Napisy ENG-PL", "Subs:
+// English, German", "Turkish Subs"): the languages left are the spoken ones.
+QString withoutSubs(const QString &text)
+{
+    static const QString lang = QStringLiteral(
+        "(?:english|eng|en|ingles|spanish|espa[nñ]ol|esp|spa|es|german|deutsch|ger|deu|de|turkish|türkçe|turkce|tur|tr"
+        "|polish|polskie?|pol|pl|french|fre|fra|fr|italian|ita|it|russian|rus|portuguese|por|pt)");
+    static const QString sub = QStringLiteral("(?:hard|multi)?(?:sub(?:s|bed|titles?)?|untertitel|napisy|altyaz)");
+    static const QRegularExpression before(
+        QStringLiteral("\\b%1[ ._-]*%2(?![a-z])").arg(lang, sub), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression after(
+        QStringLiteral("\\b%2(?![a-z])[ ._:&,/\\\\+-]*(?:%1\\b[ ._:&,/\\\\+-]*)+").arg(lang, sub),
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression site(QStringLiteral("\\bwww\\.\\S+"), QRegularExpression::CaseInsensitiveOption);
+    QString out = text;
+    return out.replace(after, QStringLiteral(" ")).replace(before, QStringLiteral(" ")).replace(site, QStringLiteral(" "));
+}
+
+// The languages whose marks were checked against thousands of names; the
+// others keep their plain word lists.
+bool readsSpoken(const QString &lang)
+{
+    return lang == QLatin1String("DE") || lang == QLatin1String("ES")
+        || lang == QLatin1String("PL") || lang == QLatin1String("TR");
+}
+
+const char *const kBrazilianSites = "bludv|comando(la|torrents|filmes)|wolverdon|mic[oã]?[ -]?le[aã]o"
+                                    "|lapumia|vacatorrent|redetorrent|baixafilmes|torrentdosfilmes|ondebaixa";
+
 }
 
 namespace AudioMode {
+
+bool spoken(const QString &releaseName, const QString &lang)
+{
+    const QString l = lang.toUpper();
+    return readsSpoken(l) && matches(withoutSubs(releaseName), tables().value(l).dub);
+}
 
 QString squash(const QString &s)
 {
@@ -134,7 +185,7 @@ Mode classify(const QString &releaseName, const QString &userLang, const QString
     if (it == tables().constEnd()) return Original;
     // Named in other languages, not this one: its bare "Dual"/"Sub" is theirs.
     // English alone doesn't count, it is the original most releases carry.
-    const bool foreign = !namedLangs.contains(lang) && !namedLangs.contains(QLatin1String("MULTI"))
+    bool foreign = !namedLangs.contains(lang) && !namedLangs.contains(QLatin1String("MULTI"))
         && std::any_of(namedLangs.begin(), namedLangs.end(),
                        [](const QString &l) { return l != QLatin1String("EN"); });
 
@@ -143,8 +194,12 @@ Mode classify(const QString &releaseName, const QString &userLang, const QString
     const bool sub = matches(text, it->sub);
     const FlagWord flags = flagWord(text, lang, hints.site);
 
+    // Spanish shares titles with Portuguese, not the word "áudio" nor its sites.
+    if (!pt && !namedLangs.contains(lang)
+        && (matches(text, "dual[ ._-]?áudio|dublad[oa]") || matches(text, kBrazilianSites))) foreign = true;
+
     // Dub wins ties: a "Dual Áudio + Legendado" release still gives you the dub.
-    if (!foreign && matches(text, it->dub)) return Dubbed;
+    if (!foreign && (readsSpoken(lang) ? spoken(text, lang) : matches(text, it->dub))) return Dubbed;
 
     // Made in the user's language: its own audio is the one they want. The flag
     // of "Tropa de Elite 2007 NL Subs" is the subtitles'.
@@ -165,9 +220,7 @@ Mode classify(const QString &releaseName, const QString &userLang, const QString
     const bool dual = matches(text, "\\bdual\\b(?![ ._-]*(lat|yg|spa|cast|esp|ing)|[ ._-]*\\d+[ ._-]*sub)");
     // "Comando" counts only as a source: a film can be called that.
     if (pt && (matches(hints.site, "\\bcomando\\b")
-               || matches(hints.site + QLatin1Char('\n') + text,
-                          "bludv|comando(la|torrents|filmes)|wolverdon|mic[oã]?[ -]?le[aã]o"
-                          "|lapumia|vacatorrent|redetorrent|baixafilmes|torrentdosfilmes|ondebaixa"))) {
+               || matches(hints.site + QLatin1Char('\n') + text, kBrazilianSites))) {
         if (sub) return Subbed;
         if (dual || flags == FlagsSay || matches(hints.site, "mic[oã]?[ -]?le[aã]o")) return Dubbed;
         return Maybe;

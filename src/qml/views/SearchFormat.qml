@@ -13,7 +13,7 @@ QtObject {
     readonly property var langNames: ({
         "PT": "Português", "EN": "English", "ES": "Español", "DE": "Deutsch",
         "IT": "Italiano", "FR": "Français", "RU": "Русский", "JA": "日本語",
-        "UK": "Українська", "ZH": "中文", "KO": "한국어", "HI": "हिन्दी", "MULTI": "Multi"
+        "UK": "Українська", "PL": "Polski", "TR": "Türkçe", "ZH": "中文", "KO": "한국어", "HI": "हिन्दी", "MULTI": "Multi"
     })
 
     function langName(c) { return langNames[c] || c }

@@ -43,6 +43,10 @@ Mode classify(const QString &releaseName, const QString &userLang,
 // Whether a release can be a dub in that language at all (see classify).
 bool hasAxis(const QString &userLang);
 
+// Whether the name says it is spoken in that language: German, Spanish, Polish
+// or Turkish, the ones whose marks go beyond a word (false for the others).
+bool spoken(const QString &releaseName, const QString &lang);
+
 // Lower case, no accents, letters and digits only: how titles are compared.
 QString squash(const QString &s);
 
