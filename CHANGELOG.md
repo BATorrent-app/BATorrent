@@ -29,6 +29,8 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
 - **A torrent can go around the VPN.** "Skip the VPN (direct connection)" in
   its menu sends that one over your normal connection. The choice is kept, and
   the global speed limits still cover both.
+- **A search in Find leads with its best match,** across the page with its art and
+  what it is about, and every other title found as tiles under it.
 - **A page for every title in Find.** A show's lists its episodes by season,
   with what you have and what you have watched. A film's lists its releases,
   ordered by who is sharing them, with a recommended pick and the rest of its
@@ -132,7 +134,8 @@ Thanks to everyone who ran the betas, and to [TeoVeo](https://github.com/TeoVeo)
 - Skipping forward or back in a video could freeze the picture for good while
   the player went on.
 - Searching a name in Find showed one row of titles however many there were. Now
-  every one is there, and it looks further: "batman" went from 6 to dozens.
+  every one is there, and it looks further: "batman" went from 6 to dozens. The
+  ones people know come first; a namesake nobody rated no longer passes them.
 - Films no longer skip a few frames every few seconds while the app is working.
 - Heavy 4K files, with frames past 4 MB, did not open in the player.
 - A video that finished downloading while it played was copied whole just to be

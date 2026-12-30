@@ -2,8 +2,8 @@
 // Copyright (c) 2024-2026 Mateus Cruz
 // See LICENSE file for details
 
-// Title-disambiguation surface: the best match as a wide banner, the other
-// candidates as tiles, before drilling into one title's releases.
+// Title-disambiguation surface: the best match across the page, the other
+// candidates as tiles under it, before drilling into one title's releases.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -91,11 +91,17 @@ Item {
             x: Theme.sp5
             y: 20
             width: flick.width - 2 * Theme.sp5
-            spacing: 32
+            spacing: 12
 
             Rectangle {
+                id: hero
+                objectName: "hero"
                 width: col.width
-                height: 330
+                // Alone it takes the page. With others, it leaves room for the
+                // first row of them, so it is plain that there is more.
+                height: Math.round(Math.max(340, pane.others.length === 0
+                        ? Math.min(flick.height - 52, width * 9 / 16)
+                        : Math.min(flick.height * 0.62, width * 0.4)))
                 radius: Theme.rad(8)
                 color: Theme.stageBg
                 clip: true
@@ -103,13 +109,11 @@ Item {
                 TitleBanner {
                     anchors.fill: parent
                     item: pane.bestItem
-                    centered: true
-                    textWidth: 480
-                    logoWidth: 300
-                    logoHeight: 96
-                    kicker: pane.bestItem ? (i18n.language, i18n.t("search_best_match")).toUpperCase() + "  ·  "
-                                            + typeLabel(pane.bestItem.type || "").toUpperCase() : ""
-                    showType: false
+                    textWidth: body.length > 0 ? 580 : 400
+                    textShade: 0.7
+                    logoWidth: 400
+                    logoHeight: Math.max(90, Math.min(160, hero.height * 0.28))
+                    body: hero.height >= 400 && pane.bestItem ? (pane.bestItem.overview || "") : ""
                     extraFacts: {
                         var b = pane.bestItem
                         if (!b) return []
@@ -149,60 +153,39 @@ Item {
                 }
             }
 
-            Column {
-                width: col.width
-                spacing: 14
+            Grid {
+                id: grid
                 visible: pane.others.length > 0
-                Row {
-                    spacing: 12
-                    Text {
-                        id: othersTitle
-                        text: (i18n.language, i18n.t("find_other_matches"))
-                        color: Theme.t1
-                        font.pixelSize: 18; font.weight: Font.DemiBold
-                        font.letterSpacing: -0.2; font.family: Theme.fontSans
-                    }
-                    Text {
-                        objectName: "othersCount"
-                        readonly property int count: pane.others.length
-                        anchors.baseline: othersTitle.baseline
-                        text: (i18n.language, i18n.t("find_n_titles_relevance")).arg(count)
-                        color: Theme.t4
-                        font.pixelSize: 12; font.family: Theme.fontSans
-                    }
-                }
-                Grid {
-                    id: grid
-                    readonly property int cols: Math.max(2, Math.min(6, Math.floor((col.width + 12) / 212)))
-                    readonly property real cellW: (col.width - (cols - 1) * columnSpacing) / cols
-                    columns: cols
-                    columnSpacing: 10
-                    rowSpacing: 24
-                    Repeater {
-                        model: pane.others
-                        // A tile asks for its picture and lettering as it is made: those
-                        // below the fold are made when the page gets near them.
-                        Loader {
-                            id: cell
-                            required property var modelData
-                            width: grid.cellW
-                            height: item ? item.implicitHeight : Math.round(width * 9 / 16) + 27
-                            readonly property bool near: {
-                                grid.height; col.height
-                                return mapToItem(col, 0, 0).y + col.y < flick.contentY + flick.height * 1.5
-                            }
-                            property bool made: false
-                            onNearChanged: if (near) made = true
-                            Component.onCompleted: if (near) made = true
-                            active: made
-                            sourceComponent: TitleTile {
-                                width: cell.width
-                                item: cell.modelData
-                                saved: pane.savedOf(cell.modelData)
-                                owned: pane.sv.owned ? pane.sv.owned.stateOf(cell.modelData) : null
-                                onWatchlistToggle: pane.toggleSaved(cell.modelData)
-                                onActivated: pane.activate(cell.modelData)
-                            }
+                readonly property int cols: col.width < 900 ? 3 : col.width < 1900 ? 4 : 5
+                readonly property real cellW: (col.width - (cols - 1) * columnSpacing) / cols
+                columns: cols
+                columnSpacing: 12
+                rowSpacing: 12
+                Repeater {
+                    model: pane.others
+                    // A tile asks for its picture and lettering as it is made: those
+                    // below the fold are made when the page gets near them.
+                    Loader {
+                        id: cell
+                        required property var modelData
+                        width: grid.cellW
+                        height: item ? item.implicitHeight : Math.round(width * 9 / 16)
+                        readonly property bool near: {
+                            grid.height; col.height
+                            return mapToItem(col, 0, 0).y + col.y < flick.contentY + flick.height * 1.5
+                        }
+                        property bool made: false
+                        onNearChanged: if (near) made = true
+                        Component.onCompleted: if (near) made = true
+                        active: made
+                        sourceComponent: TitleTile {
+                            width: cell.width
+                            inset: true
+                            item: cell.modelData
+                            saved: pane.savedOf(cell.modelData)
+                            owned: pane.sv.owned ? pane.sv.owned.stateOf(cell.modelData) : null
+                            onWatchlistToggle: pane.toggleSaved(cell.modelData)
+                            onActivated: pane.activate(cell.modelData)
                         }
                     }
                 }

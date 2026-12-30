@@ -85,23 +85,44 @@ Item {
                     { k: "game",   lbl: i18n.t("cat_games") }
                 ]
                 delegate: Rectangle {
+                    id: pill
                     required property var modelData
                     // on a title's page the chip says what the title is
                     readonly property bool on: bar.sv.titlePicked && bar.sv.api
                                                ? bar.sv.api.workType === modelData.k
                                                : bar.sv.typeFilter === modelData.k
+                    // how many of the titles found are of this kind, -1 when none were asked for
+                    readonly property int count: {
+                        if (!bar.sv.isTitles || bar.sv.titlePicked || !bar.sv.api || bar.sv.api.searching) return -1
+                        var r = bar.sv.results
+                        if (r.length === 0) return -1
+                        return modelData.k === "all" ? r.length
+                                                     : r.filter(function (w) { return w.type === modelData.k }).length
+                    }
                     radius: Theme.rad(8)
                     implicitHeight: 32
-                    implicitWidth: pillTxt.implicitWidth + 24
+                    implicitWidth: pillRow.implicitWidth + 24
                     // selected is neutral: red is for acting, not for where you are
                     color: on ? Theme.selectedFill : (pillMa.containsMouse ? Theme.hover : "transparent")
                     Behavior on color { ColorAnimation { duration: Theme.durFast } }
-                    Text {
-                        id: pillTxt
+                    Row {
+                        id: pillRow
                         anchors.centerIn: parent
-                        text: (i18n.language, parent.modelData.lbl)
-                        color: parent.on ? Theme.t1 : (pillMa.containsMouse ? Theme.t2 : Theme.t3)
-                        font.pixelSize: 14; font.weight: parent.on ? Font.DemiBold : Font.Normal; font.family: Theme.fontSans
+                        spacing: 7
+                        Text {
+                            id: pillTxt
+                            text: (i18n.language, pill.modelData.lbl)
+                            color: pill.on ? Theme.t1 : (pillMa.containsMouse ? Theme.t2 : Theme.t3)
+                            font.pixelSize: 14; font.weight: pill.on ? Font.DemiBold : Font.Normal; font.family: Theme.fontSans
+                        }
+                        Text {
+                            objectName: "pillCount"
+                            visible: pill.count >= 0
+                            anchors.baseline: pillTxt.baseline
+                            text: pill.count
+                            color: Theme.t3
+                            font.pixelSize: 12; font.family: Theme.fontSans; font.features: Theme.tnum
+                        }
                     }
                     MouseArea {
                         id: pillMa; anchors.fill: parent

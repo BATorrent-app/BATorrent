@@ -71,6 +71,9 @@ static QVariantMap catalogCard(const QJsonObject &o,
     }
     m.insert(QStringLiteral("year"), yearFromDate(date));
     m.insert(QStringLiteral("rating"), o.value(QLatin1String("vote_average")).toDouble());
+    // How many people know it: who rated it, and for one just out, who is looking.
+    m.insert(QStringLiteral("known"), o.value(QLatin1String("vote_count")).toDouble()
+                                      + 20 * o.value(QLatin1String("popularity")).toDouble());
     m.insert(QStringLiteral("overview"), o.value(QLatin1String("overview")).toString());
     m.insert(QStringLiteral("type"), isTv ? QStringLiteral("series") : QStringLiteral("movie"));
     m.insert(QStringLiteral("tmdbId"), o.value(QLatin1String("id")).toInt());

@@ -18,7 +18,9 @@ Item {
     property bool saved: false
     // { text } from OwnedIndex.stateOf(item), or null when it is not in the library
     property var owned: null
-    property color metaInk: Theme.t3
+    // The line of facts on the art, under the lettering, instead of below it.
+    property bool inset: false
+    property color metaInk: inset ? Theme.stageInk : Theme.t3
 
     // A game has no TMDB id: its lettering is Steam's, found the way the
     // HUB's library tiles find it.
@@ -40,7 +42,7 @@ Item {
     readonly property real artH: Math.round(width * 9 / 16)
 
     implicitWidth: 252
-    implicitHeight: artH + 9 + meta.implicitHeight
+    implicitHeight: inset ? artH : artH + 9 + meta.implicitHeight
 
     function typeLabel(t) {
         return t === "movie" ? i18n.t("search_type_movie")
@@ -70,15 +72,17 @@ Item {
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0.45; color: Qt.rgba(0, 0, 0, 0) }
-                GradientStop { position: 1.0;  color: Qt.rgba(0, 0, 0, 0.65) }
+                GradientStop { position: tile.inset ? 0.25 : 0.45; color: Qt.rgba(0, 0, 0, 0) }
+                // two lines of a name start about here, and the art can be white
+                GradientStop { position: tile.inset ? 0.6 : 0.99; color: Qt.rgba(0, 0, 0, 0.64) }
+                GradientStop { position: 1.0;  color: Qt.rgba(0, 0, 0, tile.inset ? 0.88 : 0.65) }
             }
         }
         TitleMark {
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             anchors.leftMargin: 12
-            anchors.bottomMargin: 10
+            anchors.bottomMargin: tile.inset ? 10 + meta.implicitHeight + 8 : 10
             width: maxWidth
             height: maxHeight
             maxWidth: frame.width * 0.58
@@ -110,9 +114,9 @@ Item {
 
     Row {
         id: meta
-        anchors.top: frame.bottom
-        anchors.topMargin: 9
-        width: parent.width
+        x: tile.inset ? 12 : 0
+        y: tile.inset ? tile.artH - implicitHeight - 10 : tile.artH + 9
+        width: parent.width - 2 * x
         spacing: 6
         Rectangle {
             visible: !!tile.owned
@@ -134,7 +138,7 @@ Item {
                 if (!tile.owned) facts.push(tile.typeLabel(tile.item.type || ""))
                 facts = facts.filter(function (f) { return String(f).length > 0 })
                 if (!tile.owned) return facts.join(" · ")
-                return "<font color='" + Theme.t2 + "'>" + tile.owned.text + "</font>"
+                return "<font color='" + (tile.inset ? Theme.stageT1 : Theme.t2) + "'>" + tile.owned.text + "</font>"
                        + (facts.length ? " · " + facts.join(" · ") : "")
             }
         }

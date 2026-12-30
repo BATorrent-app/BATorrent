@@ -40,7 +40,7 @@ bool tryFinishShelves(int &pending,
                       QVariantList *heroOut);
 
 // Decrement pending. When it hits 0, write ranked search results and return true.
-// `more` holds what came on further pages, by page: it follows the first ones.
+// `more` holds what came on further pages, by page.
 bool tryFinishSearch(int &pending,
                      const QString &query,
                      const QVariantList &works,

@@ -27,11 +27,18 @@ Item {
     property string secondaryKind: "dark"
     property bool centered: false       // text block centred instead of resting on the bottom
     property real textWidth: 500
+    // How much of the art is dark behind the text, where the text ends. Low, the
+    // art is chosen to have a quiet side; a search shows whatever art comes.
+    property real textShade: 0
+    readonly property real textEnd: Math.min(0.68, (textCol.x + textCol.width) / Math.max(1, width))
     property real logoWidth: 380
     property real logoHeight: 120
     readonly property alias textBlock: textCol
     readonly property alias textShift: shift
     readonly property alias art: img
+    // No wide art: the poster stands whole on the right, over itself dimmed.
+    // Stretched across the banner it was a blur of its own middle.
+    readonly property bool posterOnly: !!item && (item.backdrop || "").length === 0 && (item.poster || "").length > 0
     // A game has no TMDB id: its lettering is Steam's, asked for by name the
     // way the tiles ask, and again when the banner moves to another title.
     readonly property bool isGameItem: !!item && (item.type || "") === "game"
@@ -68,7 +75,7 @@ Item {
         verticalAlignment: Image.AlignTop
         asynchronous: true
         cache: true
-        opacity: status === Image.Ready ? 1 : 0
+        opacity: status !== Image.Ready ? 0 : banner.posterOnly ? 0.25 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.durSlower } }
     }
     Rectangle {
@@ -76,8 +83,8 @@ Item {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0;  color: Theme.stageWash(0.92) }
-            GradientStop { position: 0.38; color: Theme.stageWash(0.58) }
-            GradientStop { position: 0.72; color: Theme.stageWash(0) }
+            GradientStop { position: banner.textShade > 0 ? banner.textEnd : 0.38; color: Theme.stageWash(banner.textShade || 0.58) }
+            GradientStop { position: banner.textShade > 0 ? banner.textEnd + 0.3 : 0.72; color: Theme.stageWash(0) }
         }
     }
     Rectangle {
@@ -87,6 +94,19 @@ Item {
             GradientStop { position: 0.6; color: Theme.stageWash(0) }
             GradientStop { position: 1.0; color: Theme.stageWash(0.7) }
         }
+    }
+
+    Image {
+        objectName: "wholePoster"
+        visible: banner.posterOnly
+        anchors.right: parent.right
+        anchors.rightMargin: 48
+        anchors.verticalCenter: parent.verticalCenter
+        height: parent.height - 64
+        width: height * 2 / 3
+        source: banner.posterOnly ? banner.item.poster : ""
+        fillMode: Image.PreserveAspectFit
+        asynchronous: true
     }
 
     ColumnLayout {
@@ -164,7 +184,7 @@ Item {
             }
             Text {
                 text: banner.status
-                color: Theme.stageMuted
+                color: banner.textShade > 0 ? Theme.stageT2 : Theme.stageMuted
                 font.pixelSize: 13; font.family: Theme.fontSans; font.features: Theme.tnum
             }
         }

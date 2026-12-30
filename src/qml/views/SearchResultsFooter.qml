@@ -2,7 +2,7 @@
 // Copyright (c) 2024-2026 Mateus Cruz
 // See LICENSE file for details
 
-// Search chrome footer: back, status, disk-fit warn, raw-results escape hatch.
+// Search chrome footer: back, status, disk-fit warn, straight-to-the-sites search.
 import QtQuick
 import QtQuick.Layouts
 import "../theme"
@@ -79,8 +79,13 @@ Rectangle {
             }
         }
         BtnFlat {
+            objectName: "searchSites"
             visible: root.sv.isTitles && root.sv.api && !root.sv.api.searching && root.sv.results.length > 0
-            text: (i18n.language, i18n.t("search_raw_results"))
+            text: {
+                i18n.language
+                var q = root.sv.api ? root.sv.api.activeQuery : ""
+                return i18n.t("find_search_sites").arg("“" + (q.length > 30 ? q.slice(0, 29) + "…" : q) + "”")
+            }
             onClicked: if (root.sv.api) root.sv.api.searchRaw()
         }
     }

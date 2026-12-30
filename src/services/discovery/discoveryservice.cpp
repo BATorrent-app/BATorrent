@@ -161,7 +161,6 @@ void DiscoveryService::refresh()
 
 // A name like "batman" has dozens of films and shows; TMDB hands out 20 a page.
 static constexpr int kSearchPages = 3;
-static constexpr int kIgdbFirst = 20;    // games ranked with the first page
 static constexpr int kIgdbLimit = 50;
 
 void DiscoveryService::searchTitles(const QString &query)
@@ -227,7 +226,7 @@ void DiscoveryService::searchIgdbTitles(const QString &query)
         // Costumes and episodes are left out here too, or they fill the 50 before the
         // games do. A record that names no type stays: asking for "main game" hid real ones.
         const QByteArray body = QStringLiteral(
-            "search \"%1\"; fields name,game_type,cover.image_id,first_release_date,total_rating,summary,"
+            "search \"%1\"; fields name,game_type,cover.image_id,first_release_date,total_rating,total_rating_count,hypes,summary,"
             "screenshots.image_id,artworks.image_id,genres.name,"
             "involved_companies.company.name,involved_companies.developer;"
             " where cover != null & (game_type = null | game_type != (1,6,13,14)); limit %2;").arg(safe).arg(kIgdbLimit).toUtf8();
@@ -240,11 +239,8 @@ void DiscoveryService::searchIgdbTitles(const QString &query)
                 qDebug() << "[search] IGDB title search error:" << reply->errorString();
                 noteSearchError(reply->error());
             }
-            QVariantList games;
             DiscoveryFinish::ingestIgdbSearch(
-                games, reply->error() == QNetworkReply::NoError, reply->readAll());
-            m_searchWorks += games.mid(0, kIgdbFirst);
-            m_searchMore[kSearchPages + 1] = games.mid(kIgdbFirst);
+                m_searchWorks, reply->error() == QNetworkReply::NoError, reply->readAll());
             maybeFinishSearch();
         });
     });

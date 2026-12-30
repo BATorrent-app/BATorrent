@@ -157,6 +157,8 @@ static QVariantMap titleRow(const QJsonObject &o)
     m.insert(QStringLiteral("year"), rel > 0
              ? QString::number(QDateTime::fromSecsSinceEpoch(rel).date().year()) : QString());
     m.insert(QStringLiteral("rating"), o.value(QLatin1String("total_rating")).toDouble() / 10.0);
+    m.insert(QStringLiteral("known"), o.value(QLatin1String("total_rating_count")).toDouble()
+                                      + o.value(QLatin1String("hypes")).toDouble());
     m.insert(QStringLiteral("overview"), o.value(QLatin1String("summary")).toString());
     m.insert(QStringLiteral("type"), QStringLiteral("game"));
     QStringList stills;

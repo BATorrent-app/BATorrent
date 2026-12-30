@@ -127,9 +127,29 @@ TEST_CASE("search finish ranks TMDB+IGDB and ignores error bodies", "[discoveryf
             == QLatin1String("game"));
 }
 
-// Only the first page of a search was ever asked for. The next ones go after
-// it, in their own order whichever arrives first, and repeat nothing.
-TEST_CASE("search finish puts the further pages after the first", "[discoveryfinish]") {
+// What the catalogs say of a title's audience reaches the order.
+TEST_CASE("search finish puts the title people know first", "[discoveryfinish]") {
+    QVariantList works;
+    DiscoveryFinish::ingestIgdbSearch(works, true, QByteArrayLiteral(R"([
+      { "name": "Batman", "total_rating": 95.0, "total_rating_count": 2, "cover": { "image_id": "a" } },
+      { "name": "Batman: Arkham City", "total_rating": 89.0, "total_rating_count": 2000, "cover": { "image_id": "b" } },
+      { "name": "Batman: Soon", "hypes": 300, "cover": { "image_id": "c" } } ])"));
+    DiscoveryFinish::ingestTmdbSearch(works, true, QByteArrayLiteral(R"({ "results": [
+      { "media_type": "movie", "id": 1, "title": "Batman Fan Film", "poster_path": "/a.jpg", "vote_count": 3, "popularity": 0.5 },
+      { "media_type": "movie", "id": 2, "title": "Batman: O Cavaleiro das Trevas", "poster_path": "/b.jpg", "vote_count": 34000, "popularity": 30 },
+      { "media_type": "movie", "id": 3, "title": "Batman Just Out", "poster_path": "/c.jpg", "vote_count": 10, "popularity": 200 } ] })"), Poster);
+    int pending = 1;
+    QVariantList ranked;
+    REQUIRE(DiscoveryFinish::tryFinishSearch(pending, QStringLiteral("batman"), works, &ranked));
+    QStringList got;
+    for (const QVariant &v : ranked) got << v.toMap().value("title").toString();
+    CHECK(got == QStringList({ "Batman: O Cavaleiro das Trevas", "Batman: Arkham City", "Batman Just Out",
+                               "Batman: Soon", "Batman", "Batman Fan Film" }));
+}
+
+// Only the first page of a search was ever asked for. The next ones are ranked
+// with it, whichever arrives first, and repeat nothing.
+TEST_CASE("search finish ranks the further pages with the first", "[discoveryfinish]") {
     auto film = [](const char *title, const char *year) {
         return QVariantMap{ { "title", title }, { "type", "movie" }, { "year", year } };
     };
@@ -143,7 +163,7 @@ TEST_CASE("search finish puts the further pages after the first", "[discoveryfin
     QStringList got;
     for (const QVariant &v : ranked)
         got << v.toMap().value("title").toString() + ' ' + v.toMap().value("year").toString();
-    CHECK(got == QStringList({ "Batman 1989", "The Batman 2022", "Batman 1943", "Batman Begins 2005", "Batman Ninja 2018" }));
+    CHECK(got == QStringList({ "The Batman 2022", "Batman 1989", "Batman 1943", "Batman Begins 2005", "Batman Ninja 2018" }));
 }
 
 TEST_CASE("search finish empty bodies still completes", "[discoveryfinish]") {
