@@ -4,4 +4,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    # One pull request a month with every update in it, never one per action.
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]
