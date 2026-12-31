@@ -1813,6 +1813,22 @@ TEST_CASE("AudioMode: Turkish", "[audiomode]") {
     CHECK(classify("Gladiator (2000) [EXTENDED] 1080p BrRip x264 - 1.6GB - YIFY", "TR") == Original);
 }
 
+TEST_CASE("AudioMode: subtitles in your language are not a dub", "[audiomode]") {
+    using namespace AudioMode;
+    for (const char *n : { "Dune 2021 1080p Subtitulado Español", "Dune.2021.1080p.Subtitulada.Espanol", "Dune 2021 Subtitulado al Español",
+                           "Dune 2021 1080p Subtitulado Latino", "Dune 2021 Subtítulos en Español", "Dune 2021 VOSE Español" })
+        { INFO(n); CHECK(classify(QString::fromUtf8(n), "ES") == Subbed); }
+    for (const char *n : { "Dune 2021 Turkce Altyazili", "Dune.2021.1080p.Turkce.Altyazi", "Dune 2021 Türkçe Altyazı", "Dune 2021 Altyazılı Türkçe" })
+        { INFO(n); CHECK(classify(QString::fromUtf8(n), "TR") == Subbed); }
+    for (const char *n : { "Dune 2021 Deutsche Untertitel", "Dune.2021.mit.deutschen.Untertiteln", "Dune 2021 Untertitel Deutsch" })
+        { INFO(n); CHECK(classify(QString::fromUtf8(n), "DE") == Subbed); }
+    // both said: still a dub
+    CHECK(classify("Dune 2021 Castellano Subtitulado", "ES") == Dubbed);
+    CHECK(classify("Dune 2021 Latino + Subtitulado Español", "ES") == Dubbed);
+    CHECK(classify("Dune 2021 Turkce Dublaj Altyazili", "TR") == Dubbed);
+    CHECK(classify("Dune 2021 Deutsch mit Untertitel", "DE") == Dubbed);
+}
+
 // The discs with ten audio tracks list them by code.
 TEST_CASE("AudioMode: a language in a list of codes", "[audiomode]") {
     using namespace AudioMode;

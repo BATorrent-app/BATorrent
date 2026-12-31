@@ -34,7 +34,7 @@ const QHash<QString, Tokens> &tables()
                 "legendad[oa]|legenda|\\bleg\\b|leg[ ._-]?pt|vost[ ._-]?pt|sub[ ._-]?pt"}},
         {"ES", {"castellano|latino|doblad[oa]|espa[nñ]ol|\\bspanish\\b|\\besp\\b|\\bcast\\b"
                 "|\\bdual[ ._-]*(lat|cast|esp|es\\b|yg)" BESIDE("spa|esp|es"),
-                "subtitulad[oa]|\\bvose\\b|\\bsubs?[ ._-]?es(p|pa[nñ]ol)?\\b|\\b(spanish|esp)[ ._-]?subs?\\b"}},
+                "subtitulad[oa]|subt[ií]tulos|\\bvose\\b|\\bsubs?[ ._-]?es(p|pa[nñ]ol)?\\b|\\b(spanish|esp)[ ._-]?subs?\\b"}},
         {"FR", {"truefrench|\\bvff\\b|\\bvf[fiq]?\\b|\\bfrench\\b|\\bfra\\b|multi",
                 "vostfr|\\bvost\\b|sub[ ._-]?fr|st[ ._-]?fr"}},
         {"DE", {"\\bgerman\\b|deutsch|\\bger\\b|\\bdeu\\b|synchro" BESIDE("ger|deu|de"),
@@ -129,13 +129,15 @@ FlagWord flagWord(const QString &text, const QString &lang, const QString &site)
 QString withoutSubs(const QString &text)
 {
     static const QString lang = QStringLiteral(
-        "(?:english|eng|en|ingles|spanish|espa[nñ]ol|esp|spa|es|german|deutsch|ger|deu|de|turkish|türkçe|turkce|tur|tr"
+        "(?:english|eng|en|ingles|spanish|espa[nñ]ol|esp|spa|es|german|deutsch(?:e[nrs]?)?|ger|deu|de|turkish|türkçe|turkce|tur|tr"
         "|polish|polskie?|pol|pl|french|fre|fra|fr|italian|ita|it|russian|rus|portuguese|por|pt)");
-    static const QString sub = QStringLiteral("(?:hard|multi)?(?:sub(?:s|bed|titles?)?|untertitel|napisy|altyaz)");
+    static const QString sub = QStringLiteral("(?:hard|multi)?(?:sub(?:s|bed|titles?|titulad[oa]s?|t[ií]tulos)?|untertiteln?|napisy|altyaz(?:[ıi](?:l[ıi])?)?)");
+    // Said only after the word: "Castellano Subtitulado" may well be both.
+    static const QString spoken = QStringLiteral("(?:%1|castellano|latino)").arg(lang);
     static const QRegularExpression before(
         QStringLiteral("\\b%1[ ._-]*%2(?![a-z])").arg(lang, sub), QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression after(
-        QStringLiteral("\\b%2(?![a-z])[ ._:&,/\\\\+-]*(?:%1\\b[ ._:&,/\\\\+-]*)+").arg(lang, sub),
+        QStringLiteral("\\b(?:%2|vose)(?![a-z])[ ._:&,/\\\\+-]*(?:(?:al|auf)[ ._-]+)?(?:%1\\b[ ._:&,/\\\\+-]*)+").arg(spoken, sub),
         QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression site(QStringLiteral("\\bwww\\.\\S+"), QRegularExpression::CaseInsensitiveOption);
     QString out = text;
