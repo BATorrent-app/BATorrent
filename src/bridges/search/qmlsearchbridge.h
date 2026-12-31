@@ -321,7 +321,8 @@ private:
     void huntUnder(const QStringList &titles, const QString &year, const QString &type);
     int m_huntTmdbId = 0;   // the TMDB work whose details may still add names to hunt under
 
-    int pickBestResult() const;       // index of the best release in m_results, or -1
+    // index of the best release in m_results, or -1; torrentOnly: a game with a magnet
+    int pickBestResult(bool torrentOnly = false) const;
     void gwResolve();                 // Get&Watch: pick + add once the search settles
     void setWorkContext(const QVariantMap &work);   // a titles-grid row (title/type/year/poster/tmdbId/stills)
     void clearWorkContext();

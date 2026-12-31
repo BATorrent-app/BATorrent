@@ -88,17 +88,8 @@ void QmlSearchBridge::gwResolve()
     int idx = pickBestResult();
     if (!hasMagnet(idx)
         && (m_gwType == QLatin1String("game") || m_isGameSearch
-            || m_workType == QLatin1String("game"))) {
-        QList<GameReleasePick::Candidate> cands;
-        QList<int> idxs;
-        for (int i = 0; i < m_results.size(); ++i) {
-            if (!hasMagnet(i)) continue;
-            idxs.append(i);
-            cands.append(SearchBridgeUtil::gameCandFromRow(m_results[i].toMap(), true));
-        }
-        const int local = GameReleasePick::best(cands);
-        idx = (local >= 0 && local < idxs.size()) ? idxs[local] : -1;
-    }
+            || m_workType == QLatin1String("game")))
+        idx = pickBestResult(true);
     if (!hasMagnet(idx)) {
         emit watchNoRelease(m_gwTitle);
         return;

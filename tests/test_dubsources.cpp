@@ -552,6 +552,42 @@ TEST_CASE("Any addon is set up on its own page and keeps its place", "[dubsource
     CHECK(m.addons().size() == 3);
 }
 
+// With nothing usable of the title, Get & Install took last year's game and Get & Watch another film.
+TEST_CASE("Nothing of the picked title is no pick, not another title", "[dubsources]")
+{
+    Server srv;
+    only(srv, {}, {});
+    AddonManager &m = updated();
+    const auto pick = [&](const QString &title, const QString &type, const QStringList &names) {
+        QmlSearchBridge bridge(nullptr);
+        bridge.openTitle({ { "title", title }, { "type", type } });
+        QList<TorrentSearchResult> found;
+        for (const QString &n : names) {
+            TorrentSearchResult t;
+            t.name = n;
+            t.infoHash = found.isEmpty() ? kHash : kHash2;
+            t.magnet = "magnet:?xt=urn:btih:" + t.infoHash;
+            t.seeders = found.isEmpty() ? 900 : 5;
+            t.size = 20LL << 30;
+            found << t;
+        }
+        emit m.torrentSearchResults(found);
+        REQUIRE(bridge.results().size() == names.size());
+        const int i = bridge.bestResultIndex();
+        return i < 0 ? QString() : bridge.results().at(i).toMap().value("name").toString();
+    };
+    CHECK(pick("Football Manager 2026", "game", { "Football Manager 2025 v25.4-FitGirl" }).isEmpty());
+    CHECK(pick("The Lion King", "movie", { "The Jungle Book 2016 1080p BluRay x264" }).isEmpty());
+    CHECK(pick("Football Manager 2026", "game", { "Football Manager 2025 v25.4-FitGirl", "Football Manager 2026-RUNE" })
+          .startsWith("Football Manager 2026"));
+
+    srv.pages["/other"].body = "{\"results\":[{\"title\":\"Football Manager 2025 v25.4-FitGirl\"}]}";
+    QmlSearchBridge bridge(nullptr);
+    QSignalSpy none(&bridge, &QmlSearchBridge::watchNoRelease);
+    bridge.getAndWatch("Football Manager 2026", "2026", "game");
+    CHECK(waitFor([&] { return none.size() == 1; }));
+}
+
 // BitSearch calls files nobody has 6000 seeds, and a game's page was full of
 // them. Saved in the settings and switched on, it still answers for films.
 TEST_CASE("A source full of fake games is not asked for games, and still is for films", "[dubsources]")

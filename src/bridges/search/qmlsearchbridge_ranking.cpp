@@ -102,7 +102,7 @@ QVariantList QmlSearchBridge::gameOrder() const
     return out;
 }
 
-int QmlSearchBridge::pickBestResult() const
+int QmlSearchBridge::pickBestResult(bool torrentOnly) const
 {
     if (m_isGameSearch || m_workType == QLatin1String("game")) {
         const QList<GameReleasePick::Candidate> cands = gameCandidates();
@@ -110,13 +110,17 @@ int QmlSearchBridge::pickBestResult() const
         // a known group and a higher version, is no pick for this one.
         const QVariantList sets = queryWordSets();
         QList<GameReleasePick::Candidate> named = cands;
-        for (int i = 0; i < named.size(); ++i)
-            if (relevanceMulti(m_results[i].toMap().value(QStringLiteral("name")).toString(), sets) < 100) {
+        for (int i = 0; i < named.size(); ++i) {
+            if (torrentOnly && (i >= m_resultMagnets.size() || m_resultMagnets[i].isEmpty())) named[i].hasUri = false;
+            if ((m_titleSources && named[i].otherName)
+                || relevanceMulti(m_results[i].toMap().value(QStringLiteral("name")).toString(), sets) < 100) {
                 named[i].hasUri = false;
                 named[i].sizeBytes = 0;
             }
+        }
         const int pick = GameReleasePick::best(named);
-        return pick >= 0 ? pick : GameReleasePick::best(cands);
+        // A picked title with nothing usable says so; it never becomes another game.
+        return pick >= 0 || m_titleSources ? pick : GameReleasePick::best(cands);
     }
 
     // The page only lists what names the whole title, and a pick it does not
@@ -129,7 +133,6 @@ int QmlSearchBridge::pickBestResult() const
             listed[i] = m.value(QStringLiteral("fromAddon")).toBool() || m.value(QStringLiteral("byId")).toBool()
                      || relevanceMulti(m.value(QStringLiteral("name")).toString(), sets) >= 100;
         }
-        if (!listed.contains(true)) listed.fill(true);
     }
 
     // A box set holds the film too (an addon names the file), but one film's
