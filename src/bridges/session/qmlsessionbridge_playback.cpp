@@ -126,6 +126,7 @@ int QmlSessionBridge::videoToPlay(const QString &infoHash, const std::vector<Fil
         v.episode = pn.episode;
         v.size = f.size;
         v.resumeMs = s.value(key, 0).toLongLong();
+        v.durMs = s.value(key + QStringLiteral("_dur"), 0).toLongLong();
         v.lastAt = s.value(key + QStringLiteral("_at"), 0).toLongLong();
         v.watched = s.value(key + QStringLiteral("_watched"), false).toBool();
         v.here = f.priority > 0 || f.progress >= 0.02f;

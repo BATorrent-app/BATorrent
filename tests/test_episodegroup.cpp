@@ -249,6 +249,19 @@ TEST_CASE("playing a series torrent goes on from where it was", "[episodegroup]"
     e1.watched = e2.watched = e3.watched = true;         // all of it: from the start
     CHECK(EpisodeGroup::fileToContinue({ e2, e1, e3 }) == 3);
 
+    // 1 left in its credits for 2, and 2 seen to the end: 3, not the credits again
+    e1 = v(3, 1, 1, 4487); e2 = v(0, 1, 2, 4673); e3 = v(5, 1, 3, 100);
+    e1.durMs = e2.durMs = 1000000; e1.resumeMs = 950000; e1.lastAt = 100;
+    CHECK(EpisodeGroup::fileToContinue({ e2, e1, e3 }) == 0);
+    e2.watched = true; e2.lastAt = 200;
+    CHECK(EpisodeGroup::fileToContinue({ e2, e1, e3 }) == 5);
+    e1.resumeMs = 300000;                                // given up on halfway, 2 watched since
+    CHECK(EpisodeGroup::fileToContinue({ e2, e1, e3 }) == 5);
+    e1.lastAt = 300;                                     // gone back to: that one
+    CHECK(EpisodeGroup::fileToContinue({ e2, e1, e3 }) == 3);
+    e1.lastAt = 100; e3.watched = true; e3.lastAt = 250; // the last one seen: what was left behind
+    CHECK(EpisodeGroup::fileToContinue({ e2, e1, e3 }) == 3);
+
     // a special and a sample don't jump the queue
     CHECK(EpisodeGroup::fileToContinue({ v(1, 0, 1, 900), v(2, 1, 1, 5), v(4, 1, 1, 800), v(6, 1, 2, 800) }) == 4);
 

@@ -30,6 +30,7 @@ struct WatchedVideo {
     int season = -1, episode = -1;
     qint64 size = 0;
     qint64 resumeMs = 0;    // where it stopped; 0 when never started or watched to the end
+    qint64 durMs = 0;       // how long it is; 0 when unknown
     qint64 lastAt = 0;      // when it last played
     bool watched = false;
     bool here = false;      // wanted, or already downloaded
@@ -50,8 +51,9 @@ public:
                                 int fileIdx, const QString &fileName, int season, int episode);
 
     // Which video opens when the torrent is played as a whole: the one left in
-    // the middle, else the episode after the last one watched, else the first
-    // episode that is here. The largest only when nothing is an episode.
+    // the middle, or the episode after the last one watched, whichever is more
+    // recent; else the first episode that is here. Stopped in the last tenth
+    // (the credits) counts as watched, as in the HUB. The largest only when nothing is an episode.
     static int fileToContinue(QList<WatchedVideo> videos);
 };
 

@@ -218,12 +218,18 @@ int EpisodeGroup::fileToContinue(QList<WatchedVideo> videos)
 {
     const WatchedVideo *paused = nullptr, *last = nullptr, *largest = nullptr;
     int episodes = 0;
+    for (WatchedVideo &v : videos)
+        if (v.durMs > 0 && v.resumeMs * 10 >= v.durMs * 9) v.watched = true;
     for (const WatchedVideo &v : std::as_const(videos)) {
         if (v.resumeMs > 0 && !v.watched && (!paused || v.lastAt > paused->lastAt)) paused = &v;
         if (!largest || v.size > largest->size) largest = &v;
         if (v.episode > 0) ++episodes;
+        if (v.watched && v.episode > 0 && (!last || v.lastAt > last->lastAt)) last = &v;
     }
-    if (paused) return paused->index;
+    // One given up on weeks ago does not hold back a show watched on since.
+    if (paused && (!last || paused->lastAt >= last->lastAt)) return paused->index;
+    const int left = paused ? paused->index : -1;
+    last = nullptr;   // the list is about to be sorted
     if (!largest) return -1;
     if (episodes < 2) return largest->index;
 
@@ -239,6 +245,7 @@ int EpisodeGroup::fileToContinue(QList<WatchedVideo> videos)
     if (last)
         for (const WatchedVideo &v : std::as_const(videos))
             if (!v.watched && place(v) > place(*last)) return v.index;
+    if (left >= 0) return left;
     for (const WatchedVideo &v : std::as_const(videos))
         if (!v.watched && v.here) return v.index;
     return videos.first().index;
