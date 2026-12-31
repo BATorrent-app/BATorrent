@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** September 23, 2026
+**Last updated:** December 30, 2026
 
 ## Summary
 
@@ -24,11 +24,22 @@ BATorrent only connects to the network to perform a feature you're using. Most a
 | BitTorrent peers | Download/upload torrent data | When you add a torrent | Remove the torrent |
 | Tracker announces | Find peers for your torrents | When a torrent is active | Remove trackers |
 | DHT network | Decentralized peer discovery | When DHT is enabled | Settings → Network → uncheck DHT |
-| Search providers | Run a torrent/game search | Only when you search | Searching is opt-in; manage in Settings → Add-ons |
-| The Movie Database (TMDB) | Movie/series titles, posters and details | When you use Discover or title search | Don't use Discover/Search |
-| IGDB | Game titles, covers and details | When you use game discovery/search | Don't use game search |
+| Search sources and add-ons (some are on from the start) | Find releases: they get the title or its IMDb number | When you search, or open a title's page | Settings → Add-ons |
+| Public trackers, for a game's page | Count who is sharing each release listed: they get the releases' hashes | When you open a game's page or install one from it | Don't open a game's page |
+| fitgirl-repacks.site | Find the group's own release of a game: it gets the game's title | When you open a game's page or install one from it | Don't open a game's page |
+| Cinemeta (Stremio) | Episode numbers and dates of a series | When you open a series' page | Don't open a series' page |
+| The Movie Database (TMDB) | Movie/series titles, posters and details | When you use Discover or title search, and when a film or series is added, for its poster | No setting yet |
+| IGDB | Game titles, covers and details | When you use game discovery/search, and when a game is added, for its cover | No setting yet |
+| Steam | A game's art, and the names and icons of its achievements | When a game is in your library, or you open its page | No setting yet |
+| OpenSubtitles, SubDL, Gestdown | Find a subtitle: they get the title, season and episode | When you look for one, or a video has none in your language | Settings → uncheck "Download subtitles automatically" |
+| AniList and AniSkip | When an anime's opening and ending start: they get its title and episode number | When you play an animated series | No setting yet |
 | ipinfo.io | Resolve a peer's country flag in the Peers tab | Only while the Peers tab is open | Don't open the Peers tab |
-| Community game catalogs | Game search sources you add yourself | When you use game search | Remove the catalog in Settings |
+| db-ip.com | Download a country list, looked up on your machine to prefer nearby peers | Once, on the first start | No setting yet |
+| Game catalogs (one comes with the app, on GitHub; you can add others) | Download the list searched for games | When the app loads its catalogs | Remove the catalog in Settings |
+| Public tracker list (GitHub) | Download a list of trackers added to new torrents | On startup | No setting yet; "Add public trackers automatically to new torrents" only decides whether it is used |
+| iblocklist.com | Download a list of known bad peers | Only if "Block known bad peers" is on (off by default) | Settings → uncheck "Block known bad peers" |
+| Real-Debrid, TorBox | Fetch a torrent through your own account there: they get its magnet | Only if you add your key | Remove the key in Settings |
+| Your VPN's server | Carry the torrents' traffic | Only if you import a profile and connect | Disconnect in Settings → VPN |
 | GitHub API | Check for app updates | On startup (silent) | Settings → Update source → Disabled |
 | Gitee API | Check for app updates (China mirror) | Only if selected | Settings → Update source |
 | Plex / Jellyfin | Send finished media to your own server | Only if you configure a server | Don't configure a media server |
