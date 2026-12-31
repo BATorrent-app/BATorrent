@@ -1,6 +1,6 @@
 # Changelog
 
-## v5.0.0 (2026-12-29)
+## v5.0.0 (2026-12-31)
 
 The biggest release BATorrent has had. Almost every screen was redrawn, the
 VPN was rebuilt from scratch, and a show or a film now has a page of its own.
